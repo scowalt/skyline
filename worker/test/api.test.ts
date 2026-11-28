@@ -1,0 +1,252 @@
+import { describe, expect, test } from "bun:test";
+import { handleRequest } from "../src/router";
+import type { TrackedFlight } from "../src/types";
+import { API_TOKEN, FLIGHT_ID, Harness, scheduledAeroFlight } from "./support/harness";
+
+const NOW = "2026-11-30T12:00:00Z";
+
+async function harnessWithFlight(): Promise<Harness> {
+  const harness = await Harness.create({ now: NOW });
+  harness.searchResults = [scheduledAeroFlight()];
+  return harness;
+}
+
+async function errorCode(response: Response): Promise<string> {
+  const body = (await response.json()) as { error: string };
+  return body.error;
+}
+
+describe("auth", () => {
+  test("health answers without a token", async () => {
+    const harness = await Harness.create({ now: NOW });
+    const response = await harness.request("GET", "/health", undefined, null);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, service: "skyline-worker" });
+  });
+
+  test.each([
+    ["missing", null],
+    ["wrong", "not-the-token"],
+    ["empty", ""],
+  ])("a %s bearer token gets 401", async (_label, token) => {
+    const harness = await Harness.create({ now: NOW });
+    const response = await harness.request("GET", "/v1/flights", undefined, token);
+    expect(response.status).toBe(401);
+    expect(await errorCode(response)).toBe("unauthorized");
+  });
+
+  test("a non-bearer scheme gets 401", async () => {
+    const harness = await Harness.create({ now: NOW });
+    const request = new Request("https://skyline.test/v1/flights", { headers: { authorization: `Basic ${API_TOKEN}` } });
+    expect((await handleRequest(request, harness.context())).status).toBe(401);
+  });
+
+  test("unknown routes are 404 and wrong methods are 405", async () => {
+    const harness = await Harness.create({ now: NOW });
+    expect((await harness.request("GET", "/v1/nope")).status).toBe(404);
+    expect((await harness.request("PUT", "/v1/flights")).status).toBe(405);
+  });
+});
+
+describe("POST /v1/flights", () => {
+  test("resolves the flight from FlightAware and returns 201", async () => {
+    const harness = await harnessWithFlight();
+    const flight = await harness.addFlight({ seat: "12A", confirmation_code: "ABC123" });
+    expect(flight.id).toMatch(/^flt_[0-9a-z]+$/);
+    expect(flight.ident).toBe("UA123");
+    expect(flight.flight_date).toBe("2026-12-01");
+    expect(flight.source).toBe("scobot");
+    expect(flight.seat).toBe("12A");
+    expect(flight.confirmation_code).toBe("ABC123");
+    expect(flight.archived).toBe(false);
+    expect(flight.status?.fa_flight_id).toBe(FLIGHT_ID);
+    expect(flight.status?.origin.code).toBe("SFO");
+    expect(flight.status?.origin.latitude).toBeNumber();
+    expect(flight.status?.destination.timezone).toBe("America/New_York");
+    expect(flight.last_polled_at).toBe(NOW);
+  });
+
+  test("adding the same ident and date twice keeps one row, merges details and returns 200", async () => {
+    const harness = await harnessWithFlight();
+    const first = await harness.addFlight({ seat: "12A" });
+    const second = await harness.request("POST", "/v1/flights", {
+      ident: "ua 123",
+      date: "2026-12-01",
+      source: "app",
+      notes: "Window please",
+    });
+    expect(second.status).toBe(200);
+    const { flight } = (await second.json()) as { flight: TrackedFlight };
+    expect(flight.id).toBe(first.id);
+    expect(flight.seat).toBe("12A");
+    expect(flight.notes).toBe("Window please");
+    expect(harness.row<{ count: number }>("SELECT COUNT(*) AS count FROM flights")?.count).toBe(1);
+  });
+
+  test("a matching fa_flight_id under another ident reuses the existing row", async () => {
+    const harness = await harnessWithFlight();
+    const first = await harness.addFlight();
+    harness.network.clear();
+    const response = await harness.request("POST", "/v1/flights", {
+      ident: "UAL123",
+      date: "2026-12-01",
+      source: "app",
+      fa_flight_id: FLIGHT_ID,
+    });
+    expect(response.status).toBe(200);
+    const { flight } = (await response.json()) as { flight: TrackedFlight };
+    expect(flight.id).toBe(first.id);
+    expect(harness.aeroRequests()).toHaveLength(0);
+  });
+
+  test("an unknown flight is 404 unless forced", async () => {
+    const harness = await Harness.create({ now: NOW });
+    const missing = await harness.request("POST", "/v1/flights", { ident: "UA999", date: "2026-12-01", source: "scobot" });
+    expect(missing.status).toBe(404);
+    expect(await errorCode(missing)).toBe("flight_not_found");
+    expect(harness.row<{ count: number }>("SELECT COUNT(*) AS count FROM flights")?.count).toBe(0);
+
+    const forced = await harness.request("POST", "/v1/flights", {
+      ident: "UA999",
+      date: "2026-12-01",
+      source: "scobot",
+      force: true,
+    });
+    expect(forced.status).toBe(201);
+    const { flight } = (await forced.json()) as { flight: TrackedFlight };
+    expect(flight.status).toBeNull();
+    expect(flight.last_polled_at).toBeNull();
+  });
+
+  test("forcing through a FlightAware outage stores an unresolved flight", async () => {
+    const harness = await Harness.create({ now: NOW });
+    harness.aeroFailure = 503;
+    const unforced = await harness.request("POST", "/v1/flights", { ident: "UA123", date: "2026-12-01", source: "scobot" });
+    expect(unforced.status).toBe(502);
+    expect(await errorCode(unforced)).toBe("upstream_unavailable");
+    const forced = await harness.request("POST", "/v1/flights", {
+      ident: "UA123",
+      date: "2026-12-01",
+      source: "scobot",
+      force: true,
+    });
+    expect(forced.status).toBe(201);
+  });
+
+  test("a date beyond the /flights horizon falls back to schedules", async () => {
+    const harness = await Harness.create({ now: "2027-03-01T12:00:00Z" });
+    const flight = await harness.addFlight({ date: "2027-03-10" });
+    expect(flight.status?.schedule_only).toBe(true);
+    expect(flight.status?.fa_flight_id).toBeNull();
+    expect(flight.status?.times.out.scheduled).toBe("2027-03-10T18:00:00Z");
+    expect(harness.aeroRequests().some((request) => request.url.pathname.includes("/schedules/"))).toBe(true);
+  });
+
+  test.each([
+    ["bad JSON", "{not json", "Body must be valid JSON."],
+    ["an array", [], "Body must be a JSON object."],
+    ["a bad ident", { ident: "123", date: "2026-12-01", source: "scobot" }, "ident must look like UA123, UA 123 or UAL123."],
+    ["a bad date", { ident: "UA123", date: "12/01/2026", source: "scobot" }, "date must be a calendar date in YYYY-MM-DD form."],
+    ["no source", { ident: "UA123", date: "2026-12-01" }, "source is required."],
+    ["a non-boolean force", { ident: "UA123", date: "2026-12-01", source: "scobot", force: "yes" }, "force must be a boolean."],
+  ])("rejects %s with 400", async (_label, body, message) => {
+    const harness = await Harness.create({ now: NOW });
+    const response = await harness.request("POST", "/v1/flights", body);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid_request", message });
+  });
+});
+
+describe("GET /v1/flights/search", () => {
+  test("returns matches without storing anything", async () => {
+    const harness = await harnessWithFlight();
+    const response = await harness.request("GET", "/v1/flights/search?ident=UA123&date=2026-12-01");
+    expect(response.status).toBe(200);
+    const { matches } = (await response.json()) as { matches: { fa_flight_id: string }[] };
+    expect(matches.map((match) => match.fa_flight_id)).toEqual([FLIGHT_ID]);
+    expect(harness.row<{ count: number }>("SELECT COUNT(*) AS count FROM flights")?.count).toBe(0);
+  });
+
+  test("requires ident and date", async () => {
+    const harness = await Harness.create({ now: NOW });
+    expect((await harness.request("GET", "/v1/flights/search?ident=UA123")).status).toBe(400);
+  });
+});
+
+describe("GET /v1/flights", () => {
+  test("lists active flights plus archived flights that departed in the last 48 hours", async () => {
+    const harness = await harnessWithFlight();
+    const upcoming = await harness.addFlight();
+    const recent = await harness.addFlight({ ident: "UA200", date: "2026-11-29", force: true });
+    const old = await harness.addFlight({ ident: "UA300", date: "2026-11-27", force: true });
+    harness.db.sqlite.run("UPDATE flights SET archived = 1 WHERE id IN (?, ?)", [recent.id, old.id]);
+
+    const flights = await harness.listFlights();
+    expect(flights.map((flight) => flight.id)).toEqual([recent.id, upcoming.id]);
+    expect(flights[0]?.archived).toBe(true);
+  });
+});
+
+describe("DELETE /v1/flights/:id", () => {
+  test("removes the flight with its tokens and alerts, then 404s", async () => {
+    const harness = await harnessWithFlight();
+    const flight = await harness.addFlight();
+    await harness.request("POST", "/v1/devices", { device_id: "phone", apns_token: "aa", environment: "sandbox" });
+    await harness.request("POST", `/v1/flights/${flight.id}/live-activity`, { device_id: "phone", push_token: "la" });
+    harness.db.sqlite.run("INSERT INTO sent_alerts (flight_id, alert_key, sent_at) VALUES (?, 'x', 0)", [flight.id]);
+
+    expect((await harness.request("DELETE", `/v1/flights/${flight.id}`)).status).toBe(204);
+    expect(await harness.listFlights()).toEqual([]);
+    expect(harness.row<{ count: number }>("SELECT COUNT(*) AS count FROM live_activity_tokens")?.count).toBe(0);
+    expect(harness.row<{ count: number }>("SELECT COUNT(*) AS count FROM sent_alerts")?.count).toBe(0);
+    expect((await harness.request("DELETE", `/v1/flights/${flight.id}`)).status).toBe(404);
+  });
+});
+
+describe("POST /v1/devices", () => {
+  test("registers and re-registers a device", async () => {
+    const harness = await Harness.create({ now: NOW });
+    const register = (body: Record<string, unknown>) => harness.request("POST", "/v1/devices", body);
+    expect((await register({ device_id: "phone", apns_token: "aa", environment: "sandbox" })).status).toBe(204);
+    expect(
+      (await register({ device_id: "phone", apns_token: "bb", live_activity_start_token: "start", environment: "production" }))
+        .status,
+    ).toBe(204);
+    expect(harness.row("SELECT apns_token, live_activity_start_token, environment FROM devices WHERE id = 'phone'")).toEqual({
+      apns_token: "bb",
+      live_activity_start_token: "start",
+      environment: "production",
+    });
+  });
+
+  test("rejects an unknown environment", async () => {
+    const harness = await Harness.create({ now: NOW });
+    const response = await harness.request("POST", "/v1/devices", { device_id: "phone", apns_token: "aa", environment: "dev" });
+    expect(response.status).toBe(400);
+  });
+});
+
+describe("live activity tokens", () => {
+  test("registers, replaces and removes a token for a tracked flight", async () => {
+    const harness = await harnessWithFlight();
+    const flight = await harness.addFlight();
+    await harness.request("POST", "/v1/devices", { device_id: "phone", apns_token: "aa", environment: "sandbox" });
+    const path = `/v1/flights/${flight.id}/live-activity`;
+
+    expect((await harness.request("POST", path, { device_id: "phone", push_token: "one" })).status).toBe(204);
+    expect((await harness.request("POST", path, { device_id: "phone", push_token: "two" })).status).toBe(204);
+    expect(harness.db.sqlite.query("SELECT push_token FROM live_activity_tokens").all()).toEqual([{ push_token: "two" }]);
+
+    expect((await harness.request("DELETE", `${path}?device_id=phone`)).status).toBe(204);
+    expect(harness.row<{ count: number }>("SELECT COUNT(*) AS count FROM live_activity_tokens")?.count).toBe(0);
+  });
+
+  test("an unknown flight is 404", async () => {
+    const harness = await Harness.create({ now: NOW });
+    const response = await harness.request("POST", "/v1/flights/flt_missing/live-activity", {
+      device_id: "phone",
+      push_token: "one",
+    });
+    expect(response.status).toBe(404);
+  });
+});

@@ -5,13 +5,15 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test",
+    "test": "bun test",
     "db:migrate:local": "wrangler d1 migrations apply skyline --local",
     "db:migrate:remote": "wrangler d1 migrations apply skyline --remote"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20250214.0",
-    "typescript": "^5.7.3",
-    "wrangler": "^3.109.0"
+    "@cloudflare/workers-types": "^5.20261128.1",
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.169.0"
   }
 }

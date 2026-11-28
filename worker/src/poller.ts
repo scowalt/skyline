@@ -1,0 +1,186 @@
+import { AeroApiError } from "./aeroapi";
+import { statusAlerts, type Alert } from "./alerts";
+import type { Context } from "./context";
+import {
+  activeResolvedFlights,
+  deferPoll,
+  dueFlights,
+  findFlightByFaFlightId,
+  listDevices,
+  liveActivityTokens,
+  savePollResult,
+  type StoredFlight,
+} from "./db";
+import { parseIdent } from "./ident";
+import {
+  activityAttributes,
+  activityContent,
+  endPayload,
+  sameActivityContent,
+  startPayload,
+  updatePayload,
+} from "./liveActivity";
+import type { FlightLookup } from "./lookup";
+import { createNotifier, type Notifier } from "./notifier";
+import { flightPhase, type FlightPhase } from "./phase";
+import { dueReminders } from "./reminders";
+import { resolvedPollDecision, unresolvedPollDecision, type PollDecision } from "./schedule";
+import { flightLookupFor } from "./services";
+import { departureAt } from "./status";
+import { HOUR, MINUTE, clockTime } from "./time";
+import type { FlightStatus, UnixSeconds } from "./types";
+
+export const POLL_BATCH_SIZE = 25;
+const TRANSIENT_RETRY = 5 * MINUTE;
+const FAILED_RETRY = 30 * MINUTE;
+const LIVE_ACTIVITY_START_WINDOW = 3 * HOUR;
+const LIVE_PHASES: ReadonlySet<FlightPhase> = new Set(["scheduled", "boarding", "taxiing", "enRoute"]);
+
+export async function runPollerTick(context: Context): Promise<void> {
+  const notifier = createNotifier(context);
+  const lookup = flightLookupFor(context);
+  for (const flight of await dueFlights(context.env.DB, context.now, POLL_BATCH_SIZE)) {
+    try {
+      await pollFlight(context, lookup, notifier, flight);
+    } catch (error) {
+      console.error(`Polling ${flight.id} failed`, error);
+      const retry = error instanceof AeroApiError && error.transient ? TRANSIENT_RETRY : FAILED_RETRY;
+      await deferPoll(context.env.DB, flight.id, context.now + retry);
+    }
+  }
+  await sendTimedNotifications(context, notifier);
+}
+
+async function refreshedStatus(lookup: FlightLookup, flight: StoredFlight): Promise<FlightStatus | null> {
+  const current = flight.status;
+  if (current !== null && !current.schedule_only && current.fa_flight_id !== null) {
+    return (await lookup.refresh(current.fa_flight_id)) ?? current;
+  }
+  const ident = parseIdent(flight.ident);
+  if (ident === null) return current;
+  const matches = await lookup.search(ident, flight.flightDate);
+  const wanted = current?.fa_flight_id ?? flight.faFlightId;
+  return matches.find((match) => wanted !== null && match.fa_flight_id === wanted) ?? matches[0] ?? current;
+}
+
+async function refreshedInbound(
+  lookup: FlightLookup,
+  previous: FlightStatus | null,
+  next: FlightStatus,
+  stored: FlightStatus | null,
+  now: UnixSeconds,
+): Promise<FlightStatus | null> {
+  const inboundId = next.inbound_fa_flight_id;
+  if (inboundId === null) return null;
+  const current = stored?.fa_flight_id === inboundId ? stored : null;
+  const decision = resolvedPollDecision(next, current, now);
+  const needsFetch =
+    (decision.kind === "poll" && decision.includeInbound) || inboundId !== previous?.inbound_fa_flight_id;
+  if (!needsFetch) return current;
+  try {
+    return (await lookup.refresh(inboundId)) ?? current;
+  } catch {
+    return current;
+  }
+}
+
+async function storableFaFlightId(context: Context, flight: StoredFlight, status: FlightStatus): Promise<string | null> {
+  const candidate = status.fa_flight_id;
+  if (candidate === null || candidate === flight.faFlightId) return flight.faFlightId;
+  const owner = await findFlightByFaFlightId(context.env.DB, candidate);
+  return owner === null ? candidate : flight.faFlightId;
+}
+
+function nextPollAt(decision: PollDecision, now: UnixSeconds, fallback: UnixSeconds): UnixSeconds {
+  return decision.kind === "poll" ? now + decision.afterSeconds : fallback;
+}
+
+async function sendAlerts(notifier: Notifier, flightId: string, alerts: Alert[]): Promise<void> {
+  for (const alert of alerts) {
+    if (await notifier.claim(flightId, alert.key)) await notifier.alert(flightId, alert);
+  }
+}
+
+async function pollFlight(
+  context: Context,
+  lookup: FlightLookup,
+  notifier: Notifier,
+  flight: StoredFlight,
+): Promise<void> {
+  const { now } = context;
+  const db = context.env.DB;
+  const previous = flight.status;
+  const next = await refreshedStatus(lookup, flight);
+
+  if (next === null) {
+    const decision = unresolvedPollDecision(flight.flightDate, now);
+    await savePollResult(db, flight.id, {
+      faFlightId: flight.faFlightId,
+      status: null,
+      inbound: null,
+      nextPollAt: nextPollAt(decision, now, flight.nextPollAt),
+      archived: decision.kind === "archive",
+      baselines: flight.baselines,
+      polledAt: now,
+    });
+    return;
+  }
+
+  const inbound = await refreshedInbound(lookup, previous, next, flight.inbound, now);
+  const decision = resolvedPollDecision(next, inbound, now);
+  const archived = decision.kind === "archive";
+  const { alerts, baselines } = statusAlerts({ previous, next, inbound, now, baselines: flight.baselines });
+
+  await savePollResult(db, flight.id, {
+    faFlightId: await storableFaFlightId(context, flight, next),
+    status: next,
+    inbound,
+    nextPollAt: nextPollAt(decision, now, flight.nextPollAt),
+    archived,
+    baselines,
+    polledAt: now,
+  });
+
+  await sendAlerts(notifier, flight.id, alerts);
+
+  const content = activityContent(next, now);
+  if (archived) {
+    await notifier.endActivity(flight.id, endPayload(content, now));
+  } else if (previous !== null && !sameActivityContent(activityContent(previous, flight.lastPolledAt ?? now), content)) {
+    await notifier.updateActivity(flight.id, updatePayload(content, now));
+  }
+}
+
+function wantsActivityStart(status: FlightStatus, now: UnixSeconds): boolean {
+  return (
+    !status.schedule_only &&
+    LIVE_PHASES.has(flightPhase(status, now)) &&
+    now >= departureAt(status) - LIVE_ACTIVITY_START_WINDOW
+  );
+}
+
+function activityStartAlert(status: FlightStatus): { title: string; body: string } {
+  const gate = status.origin.gate === null ? "" : `, gate ${status.origin.gate}`;
+  return {
+    title: `${status.ident} to ${status.destination.code}`,
+    body: `Departs ${clockTime(departureAt(status), status.origin.timezone)} from ${status.origin.code}${gate}.`,
+  };
+}
+
+async function sendTimedNotifications(context: Context, notifier: Notifier): Promise<void> {
+  const { now } = context;
+  const db = context.env.DB;
+  const devices = await listDevices(db);
+  const canStartActivities = devices.some((device) => device.liveActivityStartToken !== null);
+  for (const flight of await activeResolvedFlights(db)) {
+    const status = flight.status;
+    if (status === null) continue;
+    await sendAlerts(notifier, flight.id, dueReminders(status, now));
+    if (!canStartActivities || !wantsActivityStart(status, now)) continue;
+    if ((await liveActivityTokens(db, flight.id)).length > 0) continue;
+    if (!(await notifier.claim(flight.id, "la_start"))) continue;
+    await notifier.startActivity(
+      startPayload(activityAttributes(flight.id, status), activityContent(status, now), activityStartAlert(status), now),
+    );
+  }
+}

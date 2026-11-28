@@ -10,3 +10,6 @@ binding = "DB"
 database_name = "skyline"
 database_id = "REPLACE_WITH_D1_DATABASE_ID"
 migrations_dir = "migrations"
+
+[vars]
+APNS_BUNDLE_ID = "com.scowalt.skyline"

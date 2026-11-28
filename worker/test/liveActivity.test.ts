@@ -1,0 +1,71 @@
+import { describe, expect, test } from "bun:test";
+import {
+  activityAttributes,
+  activityContent,
+  endPayload,
+  sameActivityContent,
+  startPayload,
+  updatePayload,
+  type FlightActivityContent,
+} from "../src/liveActivity";
+import type { FlightStatus } from "../src/types";
+import { at, scheduledStatus, sharedFixture } from "./support/fixtures";
+
+interface LiveActivityVector {
+  now: string;
+  status: FlightStatus;
+  content: FlightActivityContent;
+}
+
+const vector = sharedFixture<LiveActivityVector>("live-activity-content.json");
+const now = at(vector.now);
+
+describe("fixtures/live-activity-content.json", () => {
+  test("builds the FlightActivityContent vector", () => {
+    expect(activityContent(vector.status, now)).toEqual(vector.content);
+  });
+
+  test("encodes keys in camelCase with Unix-second times", () => {
+    expect(JSON.parse(JSON.stringify(activityContent(vector.status, now)))).toEqual(vector.content);
+  });
+});
+
+describe("live activity payloads", () => {
+  test("update carries the API.md timestamp and stale date", () => {
+    expect(updatePayload(vector.content, now)).toEqual({
+      aps: { timestamp: 1796152200, event: "update", "content-state": vector.content, "stale-date": 1796155800 },
+    });
+  });
+
+  test("push-to-start names the attributes type and includes an alert", () => {
+    const alert = { title: "UA123 to EWR", body: "Departs 10:00 AM from SFO, gate F12." };
+    const payload = startPayload(activityAttributes("flt_3k9x2m", vector.status), vector.content, alert, now);
+    expect(payload.aps).toMatchObject({
+      event: "start",
+      "attributes-type": "FlightActivityAttributes",
+      attributes: { flightID: "flt_3k9x2m", ident: "UA123", originCode: "SFO", destinationCode: "EWR" },
+      alert,
+      "content-state": vector.content,
+    });
+  });
+
+  test("end carries a dismissal date", () => {
+    const payload = endPayload(vector.content, now);
+    expect(payload.aps.event).toBe("end");
+    expect(payload.aps["dismissal-date"]).toBeGreaterThan(now);
+  });
+
+  test("progress is clamped to 0...1 and missing progress is zero", () => {
+    expect(activityContent({ ...vector.status, progress_percent: 140 }, now).progress).toBe(1);
+    expect(activityContent({ ...vector.status, progress_percent: null }, now).progress).toBe(0);
+  });
+
+  test("content comparison ignores updatedAt but sees phase changes", () => {
+    const status = scheduledStatus();
+    const early = activityContent(status, at("2026-12-01T16:00:00Z"));
+    const later = activityContent(status, at("2026-12-01T16:30:00Z"));
+    const boarding = activityContent(status, at("2026-12-01T17:30:00Z"));
+    expect(sameActivityContent(early, later)).toBe(true);
+    expect(sameActivityContent(early, boarding)).toBe(false);
+  });
+});

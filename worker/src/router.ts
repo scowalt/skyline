@@ -1,0 +1,214 @@
+import { AeroApiError } from "./aeroapi";
+import { isAuthorized } from "./auth";
+import type { Context } from "./context";
+import {
+  deleteFlight,
+  deleteLiveActivityToken,
+  findFlight,
+  findFlightByFaFlightId,
+  findFlightByIdentDate,
+  flightsDepartingSince,
+  insertFlight,
+  mergeFlightDetails,
+  upsertDevice,
+  upsertLiveActivityToken,
+  type StoredFlight,
+} from "./db";
+import { errorResponse, json, noContent } from "./http";
+import {
+  parseAddFlight,
+  parseDeviceRegistration,
+  parseFlightQuery,
+  parseLiveActivityRegistration,
+  type AddFlightRequest,
+  type Parsed,
+} from "./requests";
+import { resolvedPollDecision, unresolvedPollDecision } from "./schedule";
+import { flightLookupFor } from "./services";
+import { DAY, toIso } from "./time";
+import { RECENT_PAST, newFlightId, toTrackedFlight, visibleFlights } from "./tracked";
+import type { FlightStatus } from "./types";
+
+type Handler = (context: Context, request: Request, url: URL, id: string) => Promise<Response>;
+
+interface Route {
+  method: string;
+  pattern: RegExp;
+  handler: Handler;
+}
+
+const FLIGHT_ID = "([A-Za-z0-9_]+)";
+
+const routes: Route[] = [
+  { method: "GET", pattern: /^\/v1\/flights$/, handler: listFlights },
+  { method: "POST", pattern: /^\/v1\/flights$/, handler: addFlight },
+  { method: "GET", pattern: /^\/v1\/flights\/search$/, handler: searchFlights },
+  { method: "DELETE", pattern: new RegExp(`^/v1/flights/${FLIGHT_ID}$`), handler: removeFlight },
+  { method: "POST", pattern: /^\/v1\/devices$/, handler: registerDevice },
+  { method: "POST", pattern: new RegExp(`^/v1/flights/${FLIGHT_ID}/live-activity$`), handler: registerLiveActivity },
+  { method: "DELETE", pattern: new RegExp(`^/v1/flights/${FLIGHT_ID}/live-activity$`), handler: removeLiveActivity },
+];
+
+export async function handleRequest(request: Request, context: Context): Promise<Response> {
+  const url = new URL(request.url);
+  if (request.method === "GET" && url.pathname === "/health") {
+    return json({ ok: true, service: "skyline-worker" });
+  }
+  if (!url.pathname.startsWith("/v1/")) return errorResponse(404, "not_found");
+  if (!(await isAuthorized(request, context.env.SKYLINE_API_TOKEN))) return errorResponse(401, "unauthorized");
+
+  const matching = routes.filter((route) => route.pattern.test(url.pathname));
+  const route = matching.find((candidate) => candidate.method === request.method);
+  if (route === undefined) {
+    return matching.length > 0 ? errorResponse(405, "method_not_allowed") : errorResponse(404, "not_found");
+  }
+  const id = route.pattern.exec(url.pathname)?.[1] ?? "";
+  try {
+    return await route.handler(context, request, url, id);
+  } catch (error) {
+    if (error instanceof AeroApiError) {
+      return errorResponse(502, "upstream_unavailable", "FlightAware did not answer. Try again shortly.");
+    }
+    console.error("Request failed", error);
+    return errorResponse(500, "internal_error");
+  }
+}
+
+async function readJson(request: Request): Promise<Parsed<unknown>> {
+  try {
+    return { ok: true, value: await request.json() };
+  } catch {
+    return { ok: false, message: "Body must be valid JSON." };
+  }
+}
+
+async function parsedBody<T>(request: Request, parse: (raw: unknown) => Parsed<T>): Promise<Parsed<T>> {
+  const body = await readJson(request);
+  return body.ok ? parse(body.value) : body;
+}
+
+function invalid(message: string): Response {
+  return errorResponse(400, "invalid_request", message);
+}
+
+async function listFlights(context: Context): Promise<Response> {
+  const earliest = toIso(context.now - RECENT_PAST - DAY).slice(0, 10);
+  const flights = visibleFlights(await flightsDepartingSince(context.env.DB, earliest), context.now);
+  return json({ flights: flights.map(toTrackedFlight) });
+}
+
+async function searchFlights(context: Context, _request: Request, url: URL): Promise<Response> {
+  const query = parseFlightQuery(url.searchParams);
+  if (!query.ok) return invalid(query.message);
+  const matches = await flightLookupFor(context).search(query.value.ident, query.value.date);
+  return json({ matches });
+}
+
+async function existingFlight(context: Context, request: AddFlightRequest): Promise<StoredFlight | null> {
+  const db = context.env.DB;
+  const byIdent = await findFlightByIdentDate(db, request.ident.normalized, request.date);
+  if (byIdent !== null || request.faFlightId === null) return byIdent;
+  return findFlightByFaFlightId(db, request.faFlightId);
+}
+
+async function mergedResponse(context: Context, flight: StoredFlight, request: AddFlightRequest): Promise<Response> {
+  await mergeFlightDetails(context.env.DB, flight.id, request.details, context.now);
+  const merged = (await findFlight(context.env.DB, flight.id)) ?? flight;
+  return json({ flight: toTrackedFlight(merged) }, 200);
+}
+
+async function lookupMatches(context: Context, request: AddFlightRequest): Promise<FlightStatus[]> {
+  try {
+    return await flightLookupFor(context).search(request.ident, request.date);
+  } catch (error) {
+    if (request.force && error instanceof AeroApiError) return [];
+    throw error;
+  }
+}
+
+function newFlight(context: Context, request: AddFlightRequest, status: FlightStatus | null): StoredFlight {
+  const { now } = context;
+  const decision =
+    status === null ? unresolvedPollDecision(request.date, now) : resolvedPollDecision(status, null, now);
+  return {
+    id: newFlightId(),
+    faFlightId: status?.fa_flight_id ?? request.faFlightId,
+    ident: request.ident.normalized,
+    flightDate: request.date,
+    source: request.source,
+    confirmationCode: request.details.confirmationCode,
+    seat: request.details.seat,
+    notes: request.details.notes,
+    status,
+    inbound: null,
+    nextPollAt: decision.kind === "poll" ? now + decision.afterSeconds : now,
+    archived: decision.kind === "archive",
+    lastPolledAt: status === null ? null : now,
+    baselines: { departure: null, arrival: null, inboundProjection: null },
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+async function addFlight(context: Context, request: Request): Promise<Response> {
+  const parsed = await parsedBody(request, parseAddFlight);
+  if (!parsed.ok) return invalid(parsed.message);
+  const add = parsed.value;
+
+  const existing = await existingFlight(context, add);
+  if (existing !== null) return mergedResponse(context, existing, add);
+
+  const matches = await lookupMatches(context, add);
+  const status = add.faFlightId === null
+    ? (matches[0] ?? null)
+    : (matches.find((match) => match.fa_flight_id === add.faFlightId) ?? null);
+  if (status === null && !add.force) {
+    return errorResponse(404, "flight_not_found", `FlightAware has no ${add.ident.normalized} on ${add.date}.`);
+  }
+
+  if (status !== null && status.fa_flight_id !== null) {
+    const sameFlight = await findFlightByFaFlightId(context.env.DB, status.fa_flight_id);
+    if (sameFlight !== null) return mergedResponse(context, sameFlight, add);
+  }
+
+  const flight = newFlight(context, add, status);
+  if (await insertFlight(context.env.DB, flight)) return json({ flight: toTrackedFlight(flight) }, 201);
+  const racer = await existingFlight(context, { ...add, faFlightId: flight.faFlightId });
+  return racer === null ? errorResponse(409, "conflict") : mergedResponse(context, racer, add);
+}
+
+async function removeFlight(context: Context, _request: Request, _url: URL, id: string): Promise<Response> {
+  return (await deleteFlight(context.env.DB, id)) ? noContent() : errorResponse(404, "not_found");
+}
+
+async function registerDevice(context: Context, request: Request): Promise<Response> {
+  const parsed = await parsedBody(request, parseDeviceRegistration);
+  if (!parsed.ok) return invalid(parsed.message);
+  const device = parsed.value;
+  await upsertDevice(
+    context.env.DB,
+    {
+      id: device.deviceId,
+      apnsToken: device.apnsToken,
+      liveActivityStartToken: device.liveActivityStartToken,
+      environment: device.environment,
+    },
+    context.now,
+  );
+  return noContent();
+}
+
+async function registerLiveActivity(context: Context, request: Request, _url: URL, id: string): Promise<Response> {
+  const parsed = await parsedBody(request, parseLiveActivityRegistration);
+  if (!parsed.ok) return invalid(parsed.message);
+  if ((await findFlight(context.env.DB, id)) === null) return errorResponse(404, "not_found");
+  await upsertLiveActivityToken(context.env.DB, id, parsed.value.deviceId, parsed.value.pushToken, context.now);
+  return noContent();
+}
+
+async function removeLiveActivity(context: Context, _request: Request, url: URL, id: string): Promise<Response> {
+  const deviceId = url.searchParams.get("device_id");
+  if (deviceId === null || deviceId === "") return invalid("device_id is required.");
+  await deleteLiveActivityToken(context.env.DB, id, deviceId);
+  return noContent();
+}

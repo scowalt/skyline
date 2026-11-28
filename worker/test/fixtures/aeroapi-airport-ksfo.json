@@ -1,0 +1,18 @@
+{
+  "airport_code": "KSFO",
+  "code_icao": "KSFO",
+  "code_iata": "SFO",
+  "code_lid": "SFO",
+  "name": "San Francisco Int'l",
+  "type": "Airport",
+  "elevation": 13,
+  "city": "San Francisco",
+  "state": "CA",
+  "longitude": -122.375,
+  "latitude": 37.6189,
+  "timezone": "America/Los_Angeles",
+  "country_code": "US",
+  "wiki_url": "https://en.wikipedia.org/wiki/San_Francisco_International_Airport",
+  "airport_flights_url": "/airports/KSFO/flights",
+  "alternatives": []
+}

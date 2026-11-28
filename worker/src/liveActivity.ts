@@ -1,0 +1,89 @@
+import { flightPhase, type FlightPhase } from "./phase";
+import { arrivalAt, departureAt } from "./status";
+import { HOUR, toSeconds } from "./time";
+import type { FlightStatus, UnixSeconds } from "./types";
+
+export interface FlightActivityContent {
+  phase: FlightPhase;
+  departureGate: string | null;
+  departureTerminal: string | null;
+  arrivalGate: string | null;
+  arrivalTerminal: string | null;
+  baggageClaim: string | null;
+  scheduledDeparture: UnixSeconds;
+  departure: UnixSeconds;
+  scheduledArrival: UnixSeconds;
+  arrival: UnixSeconds;
+  progress: number;
+  updatedAt: UnixSeconds;
+}
+
+export interface FlightActivityAttributes {
+  flightID: string;
+  ident: string;
+  originCode: string;
+  destinationCode: string;
+}
+
+const STALE_AFTER = HOUR;
+
+export function activityContent(status: FlightStatus, now: UnixSeconds): FlightActivityContent {
+  return {
+    phase: flightPhase(status, now),
+    departureGate: status.origin.gate,
+    departureTerminal: status.origin.terminal,
+    arrivalGate: status.destination.gate,
+    arrivalTerminal: status.destination.terminal,
+    baggageClaim: status.destination.baggage_claim,
+    scheduledDeparture: toSeconds(status.times.out.scheduled),
+    departure: departureAt(status),
+    scheduledArrival: toSeconds(status.times.in.scheduled),
+    arrival: arrivalAt(status),
+    progress: Math.min(1, Math.max(0, (status.progress_percent ?? 0) / 100)),
+    updatedAt: now,
+  };
+}
+
+export function sameActivityContent(a: FlightActivityContent, b: FlightActivityContent): boolean {
+  return JSON.stringify({ ...a, updatedAt: 0 }) === JSON.stringify({ ...b, updatedAt: 0 });
+}
+
+export function activityAttributes(flightId: string, status: FlightStatus): FlightActivityAttributes {
+  return {
+    flightID: flightId,
+    ident: status.ident,
+    originCode: status.origin.code,
+    destinationCode: status.destination.code,
+  };
+}
+
+export function updatePayload(content: FlightActivityContent, now: UnixSeconds) {
+  return {
+    aps: { timestamp: now, event: "update", "content-state": content, "stale-date": now + STALE_AFTER },
+  };
+}
+
+export function startPayload(
+  attributes: FlightActivityAttributes,
+  content: FlightActivityContent,
+  alert: { title: string; body: string },
+  now: UnixSeconds,
+) {
+  return {
+    aps: {
+      timestamp: now,
+      event: "start",
+      "content-state": content,
+      "stale-date": now + STALE_AFTER,
+      "attributes-type": "FlightActivityAttributes",
+      attributes,
+      alert,
+    },
+  };
+}
+
+export function endPayload(content: FlightActivityContent, now: UnixSeconds) {
+  return {
+    aps: { timestamp: now, event: "end", "content-state": content, "dismissal-date": now + HOUR },
+  };
+}
