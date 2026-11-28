@@ -34,6 +34,7 @@ final class AppModel {
 
     init(launchArguments: [String]) {
         let preferences = Preferences()
+        if !launchArguments.contains("-demo") { KeychainVault().seedBundledServer(preferences: preferences) }
         if launchArguments.contains("-demo") {
             preferences.usesDemoData = true
             connection = .demo

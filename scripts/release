@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+config=${SKYLINE_CONFIG_DIR:-$HOME/.config/skyline}
+host=${SKYLINE_RELEASE_HOST:-minith}
+worker_url=${SKYLINE_WORKER_URL:-https://skyline-worker.scowalt.workers.dev}
+ssh_cmd="ssh -o BatchMode=yes -o RemoteCommand=none -o ClearAllForwardings=yes -T"
+
+set -a
+. "$config/asc.env"
+. "$config/deploy.env"
+set +a
+: "${ASC_KEY_ID:?}" "${ASC_ISSUER_ID:?}" "${ASC_KEY_PATH:?}" "${SKYLINE_API_TOKEN:?}"
+
+build=${SKYLINE_BUILD:-$(date -u +%Y%m%d%H%M)}
+plists=("$root/Support/Skyline-Info.plist" "$root/Support/SkylineWidget-Info.plist")
+backup=$(mktemp -d)
+remote_dir=
+
+cleanup() {
+  for plist in "${plists[@]}"; do cp "$backup/$(basename "$plist")" "$plist"; done
+  rm -rf "$backup"
+  [[ -z $remote_dir ]] || $ssh_cmd "$host" "rm -rf '$remote_dir'"
+}
+for plist in "${plists[@]}"; do cp "$plist" "$backup/"; done
+trap cleanup EXIT
+
+python3 -I - "$build" "$worker_url" "${plists[@]}" <<'PY'
+import os, plistlib, sys
+build, url, app, *rest = sys.argv[1:]
+for path in [app, *rest]:
+    with open(path, "rb") as f:
+        info = plistlib.load(f)
+    info["CFBundleVersion"] = build
+    info.setdefault("CFBundleShortVersionString", "1.0")
+    if path == app:
+        info["SkylineServerURL"] = url
+        info["SkylineServerToken"] = os.environ["SKYLINE_API_TOKEN"]
+    with open(path, "wb") as f:
+        plistlib.dump(info, f)
+PY
+
+(cd "$root" && xtool dev build --configuration release --ipa)
+for plist in "${plists[@]}"; do cp "$backup/$(basename "$plist")" "$plist"; done
+
+remote_dir=$($ssh_cmd "$host" 'mktemp -d /tmp/skyline-release.XXXXXX')
+rsync -a -e "$ssh_cmd" "$root/scripts" "$root/Support" "$root/xtool/Skyline.ipa" "$host:$remote_dir/"
+rsync -a -e "$ssh_cmd" "$config/signing/" "$host:$remote_dir/signing/"
+rsync -a -e "$ssh_cmd" "$ASC_KEY_PATH" "$host:$remote_dir/signing/AuthKey.p8"
+$ssh_cmd "$host" bash -s -- "$remote_dir" "$ASC_KEY_ID" "$ASC_ISSUER_ID" <<'SH'
+export PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
+set -euo pipefail
+cd "$1"
+export SKYLINE_SIGNING_DIR=$1/signing ASC_KEY_ID=$2 ASC_ISSUER_ID=$3 ASC_KEY_PATH=$1/signing/AuthKey.p8
+scripts/testflight sign Skyline.ipa "$1/Skyline-AppStore.ipa"
+scripts/testflight upload "$1/Skyline-AppStore.ipa"
+SH
+echo "Uploaded build $build"

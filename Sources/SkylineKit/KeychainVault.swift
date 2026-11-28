@@ -11,6 +11,18 @@ public struct ServerConfig: Codable, Hashable, Sendable {
     }
 }
 
+extension ServerConfig {
+    public static func bundled(in bundle: Bundle = .main) -> ServerConfig? {
+        guard
+            let urlString = bundle.object(forInfoDictionaryKey: "SkylineServerURL") as? String,
+            let token = bundle.object(forInfoDictionaryKey: "SkylineServerToken") as? String,
+            !token.isEmpty,
+            let url = URL(string: urlString), url.host() != nil
+        else { return nil }
+        return ServerConfig(baseURL: url, token: token)
+    }
+}
+
 public struct KeychainVault: Sendable {
     public enum Item: String, Sendable {
         case server
@@ -21,6 +33,12 @@ public struct KeychainVault: Sendable {
 
     public init(accessGroup: String = AppGroup.identifier) {
         self.accessGroup = accessGroup
+    }
+
+    public func seedBundledServer(preferences: Preferences = Preferences()) {
+        guard !preferences.seededBundledServer, let bundled = ServerConfig.bundled() else { return }
+        if serverConfig == nil, !saveServerConfig(bundled) { return }
+        preferences.seededBundledServer = true
     }
 
     public var serverConfig: ServerConfig? {
