@@ -1,6 +1,8 @@
 name = "skyline-worker"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
 
 [triggers]
 crons = ["*/5 * * * *"]
@@ -8,7 +10,7 @@ crons = ["*/5 * * * *"]
 [[d1_databases]]
 binding = "DB"
 database_name = "skyline"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "61e5fd43-8469-46f5-a6f5-516e3df6792f"
 migrations_dir = "migrations"
 
 [vars]
