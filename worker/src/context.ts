@@ -1,9 +1,9 @@
+import type { Sleep } from "./relay";
 import type { UnixSeconds } from "./types";
 
 export interface Env {
   DB: D1Database;
   SKYLINE_API_TOKEN: string;
-  FLIGHTAWARE_API_KEY: string;
   APNS_KEY_ID?: string;
   APNS_TEAM_ID?: string;
   APNS_PRIVATE_KEY?: string;
@@ -16,4 +16,5 @@ export interface Context {
   env: Env;
   fetch: FetchFn;
   now: UnixSeconds;
+  sleep: Sleep;
 }

@@ -37,7 +37,7 @@ struct FlightCard: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             } else {
-                Text("\(flight.flightDate.description) · waiting for FlightAware")
+                Text("\(flight.flightDate.description) · waiting for the airline")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

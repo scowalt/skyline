@@ -59,7 +59,7 @@ private let now = Date.iso("2026-12-01T18:00:00Z")
     #expect(abs(fix.coordinate.latitude - expected.latitude) < 1e-9)
 }
 
-@Test func progressFallsBackToElapsedTimeWhenAeroAPIHasNoPercent() {
+@Test func progressFallsBackToElapsedTimeWhenProgressIsMissing() {
     var status = SampleFlights.inFlight(now: now).status!
     status.progressPercent = nil
     let takeoff = status.times.takeoff.best

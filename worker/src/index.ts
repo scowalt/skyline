@@ -1,9 +1,10 @@
 import type { Context, Env } from "./context";
 import { runPollerTick } from "./poller";
+import { realSleep } from "./relay";
 import { handleRequest } from "./router";
 
 function contextFor(env: Env, nowMillis: number): Context {
-  return { env, fetch: (url, init) => fetch(url, init), now: Math.floor(nowMillis / 1000) };
+  return { env, fetch: (url, init) => fetch(url, init), now: Math.floor(nowMillis / 1000), sleep: realSleep };
 }
 
 export type { Env };

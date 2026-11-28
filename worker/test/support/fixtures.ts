@@ -17,18 +17,6 @@ export function workerFixture<T>(name: string): T {
   return loadJson<T>(join(import.meta.dir, "..", "fixtures", name));
 }
 
-export type AeroFlight = Record<string, unknown>;
-
-export function aeroFlights(): AeroFlight[] {
-  return workerFixture<{ flights: AeroFlight[] }>("aeroapi-flights-ua123.json").flights;
-}
-
-export function aeroFlight(faFlightId = "UAL123-1796000000-airline-0123"): AeroFlight {
-  const flight = aeroFlights().find((candidate) => candidate["fa_flight_id"] === faFlightId);
-  if (flight === undefined) throw new Error(`No AeroAPI fixture flight ${faFlightId}`);
-  return flight;
-}
-
 export function expectedStatus(): FlightStatus {
   const response = sharedFixture<{ flights: { status: FlightStatus }[] }>("flights-response.json");
   const first = response.flights[0];

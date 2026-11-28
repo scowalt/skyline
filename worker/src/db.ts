@@ -1,4 +1,3 @@
-import type { AirportInfo } from "./normalize";
 import type { DelayBaselines, FlightStatus, UnixSeconds } from "./types";
 
 export interface StoredFlight {
@@ -311,42 +310,4 @@ export async function liveActivityTokens(db: D1Database, flightId: string): Prom
     pushToken: row.push_token,
     environment: environmentOf(row.environment),
   }));
-}
-
-interface AirportRow {
-  code: string;
-  icao: string | null;
-  iata: string | null;
-  name: string | null;
-  city: string | null;
-  timezone: string | null;
-  latitude: number | null;
-  longitude: number | null;
-}
-
-export function getCachedAirport(db: D1Database, code: string): Promise<AirportInfo | null> {
-  return db
-    .prepare("SELECT code, icao, iata, name, city, timezone, latitude, longitude FROM airports WHERE code = ?")
-    .bind(code)
-    .first<AirportRow>();
-}
-
-export async function putCachedAirport(db: D1Database, airport: AirportInfo, now: UnixSeconds): Promise<void> {
-  await db
-    .prepare(
-      `INSERT OR REPLACE INTO airports (code, icao, iata, name, city, timezone, latitude, longitude, fetched_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .bind(
-      airport.code,
-      airport.icao,
-      airport.iata,
-      airport.name,
-      airport.city,
-      airport.timezone,
-      airport.latitude,
-      airport.longitude,
-      now,
-    )
-    .run();
 }

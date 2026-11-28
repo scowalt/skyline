@@ -1,93 +1,109 @@
 import { describe, expect, test } from "bun:test";
-import { createAeroApi } from "../src/aeroapi";
-import { createAirportDirectory } from "../src/airports";
-import { createFlightLookup, departsOnLocalDate, flightsSearchWindow } from "../src/lookup";
+import { createAdsbSources } from "../src/adsb";
+import { parseAirlineStatus, parseFlightKeyId } from "../src/airlines";
 import { parseIdent, type FlightIdent } from "../src/ident";
-import { D1Shim } from "./support/d1";
-import { aeroFlights, at, scheduledStatus, workerFixture } from "./support/fixtures";
+import { createFlightLookup, UnsupportedAirlineError } from "../src/lookup";
+import type { AirlineFeed } from "../src/relay";
+import { at, workerFixture } from "./support/fixtures";
 import { FakeNetwork } from "./support/network";
 
-function ua123(): FlightIdent {
-  const ident = parseIdent("UA123");
-  if (ident === null) throw new Error("UA123 should parse");
-  return ident;
+const NOW = at("2026-11-28T20:00:00Z");
+
+function ident(text: string): FlightIdent {
+  const parsed = parseIdent(text);
+  if (parsed === null) throw new Error(`${text} should parse`);
+  return parsed;
 }
 
-describe("local departure date matching", () => {
-  test("a late-evening Los Angeles departure belongs to the local date, not the UTC date", () => {
-    const status = scheduledStatus({ times: { out: { scheduled: "2026-12-02T07:30:00Z" } } });
-    expect(departsOnLocalDate(status, "2026-12-01")).toBe(true);
-    expect(departsOnLocalDate(status, "2026-12-02")).toBe(false);
+function feedOf(bodies: Record<string, unknown>): AirlineFeed & { asked: string[] } {
+  const asked: string[] = [];
+  return {
+    asked,
+    async status(query) {
+      const key = `${query.airline}${query.number}:${query.date}`;
+      asked.push(key);
+      return bodies[key] ?? null;
+    },
+  };
+}
+
+describe("United flight status", () => {
+  const legs = parseAirlineStatus({ airline: "UA", number: "2380", date: "2026-11-28" }, workerFixture("united-status-ua2380.json"), NOW);
+
+  test("each leg becomes its own flight keyed by route", () => {
+    expect(legs.map((leg) => leg.fa_flight_id)).toEqual(["UA2380:2026-11-28:MSP:SFO", "UA2380:2026-11-28:SFO:HNL"]);
   });
 
-  test("an early-morning Tokyo departure belongs to the next local date", () => {
-    const status = scheduledStatus({
-      origin: { code: "NRT", timezone: "Asia/Tokyo" },
-      times: { out: { scheduled: "2026-11-30T23:30:00Z" } },
-    });
-    expect(departsOnLocalDate(status, "2026-12-01")).toBe(true);
+  test("an airborne leg carries actual out and off, the arrival estimate, and its inbound flight", () => {
+    const leg = legs[1];
+    expect(leg?.times.out.actual).toBe("2026-11-28T18:55:00Z");
+    expect(leg?.times.off.actual).toBe("2026-11-28T19:13:00Z");
+    expect(leg?.times.in.estimated).toBe("2026-11-29T00:43:00Z");
+    expect(leg?.registration).toBe("N17438");
+    expect(leg?.destination).toMatchObject({ code: "HNL", gate: "G1", baggage_claim: "Carousel 31", timezone: "Pacific/Honolulu" });
+    expect(leg?.inbound_fa_flight_id).toBe("UA2661:2026-11-28:PHL:SFO");
+    expect(leg?.progress_percent).toBe(15);
   });
 
-  test("an unknown timezone falls back to UTC", () => {
-    const status = scheduledStatus({ origin: { timezone: "Mars/Olympus" }, times: { out: { scheduled: "2026-12-01T23:30:00Z" } } });
-    expect(departsOnLocalDate(status, "2026-12-01")).toBe(true);
+  test("an arrived leg is complete", () => {
+    expect(legs[0]?.progress_percent).toBe(100);
+    expect(legs[0]?.status_text).toBe("Arrived Gate 8 Minutes Early");
   });
 });
 
-describe("flights search window", () => {
-  test("covers the local day on both sides of UTC", () => {
-    expect(flightsSearchWindow("2026-12-01", at("2026-11-30T12:00:00Z"))).toEqual({
-      start: "2026-11-30T00:00:00Z",
-      end: "2026-12-02T11:55:00Z",
-    });
+describe("American flight status", () => {
+  const [leg] = parseAirlineStatus({ airline: "AA", number: "1", date: "2026-11-28" }, workerFixture("american-flightinfo-aa1.json"), NOW);
+
+  test("local times with offsets become UTC", () => {
+    expect(leg?.times.out).toEqual({ scheduled: "2026-11-28T14:00:00Z", estimated: "2026-11-28T13:59:00Z", actual: "2026-11-28T13:59:00Z" });
+    expect(leg?.times.in.actual).toBe("2026-11-28T19:47:00Z");
   });
 
-  test("returns null beyond AeroAPI's two-day horizon", () => {
-    expect(flightsSearchWindow("2026-12-20", at("2026-12-01T00:00:00Z"))).toBeNull();
+  test("the prior leg is the inbound flight, arriving at this origin", () => {
+    expect(leg?.inbound_fa_flight_id).toBe("AA95:2026-11-24::JFK");
+    expect(parseFlightKeyId("AA95:2026-11-24::JFK")).toEqual({ airline: "AA", number: "95", date: "2026-11-24", origin: null, destination: "JFK" });
+  });
+
+  test("the ship number is not reported as a registration", () => {
+    expect(leg?.registration).toBeNull();
   });
 });
-
-function lookupWith(network: FakeNetwork, now: number) {
-  const api = createAeroApi("test-key", network.fetch);
-  return createFlightLookup(api, createAirportDirectory(new D1Shim().asD1(), api, now), now);
-}
-
-function withAirports(network: FakeNetwork): FakeNetwork {
-  return network
-    .onJson("GET", /\/airports\/KSFO$/, workerFixture("aeroapi-airport-ksfo.json"))
-    .onJson("GET", /\/airports\/KEWR$/, workerFixture("aeroapi-airport-kewr.json"));
-}
 
 describe("flight lookup", () => {
-  test("picks only the flight departing on the requested local date", async () => {
-    const network = withAirports(new FakeNetwork()).onJson("GET", /\/flights\/UA123\?/, { flights: aeroFlights() });
-    const matches = await lookupWith(network, at("2026-11-30T12:00:00Z")).search(ua123(), "2026-12-01");
-    expect(matches.map((match) => match.fa_flight_id)).toEqual(["UAL123-1796000000-airline-0123"]);
-    const request = network.requests[0];
-    expect(request?.headers.get("x-apikey")).toBe("test-key");
-    expect(request?.url.searchParams.get("start")).toBe("2026-11-30T00:00:00Z");
+  const united = { "UA2380:2026-11-28": workerFixture("united-status-ua2380.json") };
+
+  test("search returns every leg of the flight number on that date", async () => {
+    const feed = feedOf(united);
+    const lookup = createFlightLookup(feed, createAdsbSources(new FakeNetwork().fetch, NOW), NOW);
+    const results = await lookup.search(ident("UAL2380"), "2026-11-28");
+    expect(results.map((leg) => leg.origin.code)).toEqual(["MSP", "SFO"]);
+    expect(feed.asked).toEqual(["UA2380:2026-11-28"]);
   });
 
-  test("falls back to schedules for far-future flights", async () => {
-    const network = withAirports(new FakeNetwork()).onJson(
-      "GET",
-      /\/schedules\/2027-03-09\/2027-03-11\?airline=UA&flight_number=123$/,
-      workerFixture("aeroapi-schedules-ua123.json"),
-    );
-    const matches = await lookupWith(network, at("2026-12-01T00:00:00Z")).search(ua123(), "2027-03-10");
-    expect(matches).toHaveLength(1);
-    expect(matches[0]).toMatchObject({ schedule_only: true, times: { out: { scheduled: "2027-03-10T18:00:00Z" } } });
-    expect(network.requests.some((request) => request.url.pathname.includes("/flights/"))).toBe(false);
+  test("an airline Skyline can't read is refused", async () => {
+    const lookup = createFlightLookup(feedOf({}), createAdsbSources(new FakeNetwork().fetch, NOW), NOW);
+    expect(lookup.search(ident("DL400"), "2026-11-28")).rejects.toBeInstanceOf(UnsupportedAirlineError);
   });
 
-  test("caches airports in D1 across lookups", async () => {
-    const db = new D1Shim();
-    const network = withAirports(new FakeNetwork()).onJson("GET", /\/flights\/UA123\?/, { flights: aeroFlights() });
-    const now = at("2026-11-30T12:00:00Z");
-    for (let round = 0; round < 2; round += 1) {
-      const api = createAeroApi("test-key", network.fetch);
-      await createFlightLookup(api, createAirportDirectory(db.asD1(), api, now), now).search(ua123(), "2026-12-01");
-    }
-    expect(network.requests.filter((request) => request.url.pathname.includes("/airports/"))).toHaveLength(2);
+  test("refresh picks the leg by route and adds the live position while airborne", async () => {
+    const network = new FakeNetwork().onJson("GET", /api\.adsb\.lol\/v2\/reg\/N17438$/, workerFixture("adsblol-reg-n17438.json"));
+    const lookup = createFlightLookup(feedOf(united), createAdsbSources(network.fetch, NOW), NOW);
+    const leg = await lookup.refresh("UA2380:2026-11-28:SFO:HNL");
+    expect(leg?.destination.code).toBe("HNL");
+    expect(leg?.position).toMatchObject({ latitude: 35.893616, longitude: -125.466156, altitude_ft: 32000 });
+  });
+
+  test("refresh of a landed leg fetches no position", async () => {
+    const network = new FakeNetwork();
+    const lookup = createFlightLookup(feedOf(united), createAdsbSources(network.fetch, NOW), NOW);
+    const leg = await lookup.refresh("UA2380:2026-11-28:MSP:SFO");
+    expect(leg?.position).toBeNull();
+    expect(network.requests).toEqual([]);
+  });
+
+  test("refresh of an unknown key or a vanished leg is null", async () => {
+    const lookup = createFlightLookup(feedOf(united), createAdsbSources(new FakeNetwork().fetch, NOW), NOW);
+    expect(await lookup.refresh("not-a-key")).toBeNull();
+    expect(await lookup.refresh("UA2380:2026-11-28:SFO:LAX")).toBeNull();
   });
 });

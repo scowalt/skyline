@@ -10,7 +10,7 @@ struct RouteMapView: View {
         if let origin = status.origin.coordinate, let destination = status.destination.coordinate {
             map(origin: origin, destination: destination)
         } else {
-            ContentUnavailableView("No Route", systemImage: "map", description: Text("FlightAware hasn't sent airport coordinates yet."))
+            ContentUnavailableView("No Route", systemImage: "map", description: Text("Skyline doesn't have coordinates for these airports."))
         }
     }
 

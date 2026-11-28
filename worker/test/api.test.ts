@@ -1,13 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { handleRequest } from "../src/router";
 import type { TrackedFlight } from "../src/types";
-import { API_TOKEN, FLIGHT_ID, Harness, scheduledAeroFlight } from "./support/harness";
+import { ua123, unitedBody } from "./support/airline";
+import { API_TOKEN, FLIGHT_ID, Harness } from "./support/harness";
 
 const NOW = "2026-11-30T12:00:00Z";
 
 async function harnessWithFlight(): Promise<Harness> {
   const harness = await Harness.create({ now: NOW });
-  harness.searchResults = [scheduledAeroFlight()];
+  harness.setLeg(ua123());
   return harness;
 }
 
@@ -49,7 +50,7 @@ describe("auth", () => {
 });
 
 describe("POST /v1/flights", () => {
-  test("resolves the flight from FlightAware and returns 201", async () => {
+  test("resolves the flight from the airline and returns 201", async () => {
     const harness = await harnessWithFlight();
     const flight = await harness.addFlight({ seat: "12A", confirmation_code: "ABC123" });
     expect(flight.id).toMatch(/^flt_[0-9a-z]+$/);
@@ -86,7 +87,7 @@ describe("POST /v1/flights", () => {
   test("a matching fa_flight_id under another ident reuses the existing row", async () => {
     const harness = await harnessWithFlight();
     const first = await harness.addFlight();
-    harness.network.clear();
+    harness.relayFetches.length = 0;
     const response = await harness.request("POST", "/v1/flights", {
       ident: "UAL123",
       date: "2026-12-01",
@@ -96,7 +97,7 @@ describe("POST /v1/flights", () => {
     expect(response.status).toBe(200);
     const { flight } = (await response.json()) as { flight: TrackedFlight };
     expect(flight.id).toBe(first.id);
-    expect(harness.aeroRequests()).toHaveLength(0);
+    expect(harness.relayFetches).toHaveLength(0);
   });
 
   test("an unknown flight is 404 unless forced", async () => {
@@ -118,9 +119,9 @@ describe("POST /v1/flights", () => {
     expect(flight.last_polled_at).toBeNull();
   });
 
-  test("forcing through a FlightAware outage stores an unresolved flight", async () => {
+  test("forcing through an airline outage stores an unresolved flight", async () => {
     const harness = await Harness.create({ now: NOW });
-    harness.aeroFailure = 503;
+    harness.relayFailure = 503;
     const unforced = await harness.request("POST", "/v1/flights", { ident: "UA123", date: "2026-12-01", source: "scobot" });
     expect(unforced.status).toBe(502);
     expect(await errorCode(unforced)).toBe("upstream_unavailable");
@@ -133,13 +134,21 @@ describe("POST /v1/flights", () => {
     expect(forced.status).toBe(201);
   });
 
-  test("a date beyond the /flights horizon falls back to schedules", async () => {
-    const harness = await Harness.create({ now: "2027-03-01T12:00:00Z" });
-    const flight = await harness.addFlight({ date: "2027-03-10" });
-    expect(flight.status?.schedule_only).toBe(true);
-    expect(flight.status?.fa_flight_id).toBeNull();
-    expect(flight.status?.times.out.scheduled).toBe("2027-03-10T18:00:00Z");
-    expect(harness.aeroRequests().some((request) => request.url.pathname.includes("/schedules/"))).toBe(true);
+  test("an airline Skyline can't read is 422 unless forced", async () => {
+    const harness = await Harness.create({ now: NOW });
+    const response = await harness.request("POST", "/v1/flights", { ident: "DL400", date: "2026-12-01", source: "scobot" });
+    expect(response.status).toBe(422);
+    expect(await errorCode(response)).toBe("unsupported_airline");
+    const forced = await harness.request("POST", "/v1/flights", { ident: "DL400", date: "2026-12-01", source: "scobot", force: true });
+    expect(forced.status).toBe(201);
+  });
+
+  test("with the relay offline and nothing cached, the airline is unavailable", async () => {
+    const harness = await Harness.create({ now: NOW });
+    harness.relayDown = true;
+    const response = await harness.request("POST", "/v1/flights", { ident: "UA123", date: "2026-12-01", source: "scobot" });
+    expect(response.status).toBe(502);
+    expect(await errorCode(response)).toBe("upstream_unavailable");
   });
 
   test.each([
@@ -248,5 +257,38 @@ describe("live activity tokens", () => {
       push_token: "one",
     });
     expect(response.status).toBe(404);
+  });
+});
+
+describe("relay", () => {
+  test("hands out queued airline requests and stores what the relay fetched", async () => {
+    const harness = await Harness.create({ now: NOW });
+    harness.relayDown = true;
+    await harness.request("POST", "/v1/flights", { ident: "UA123", date: "2026-12-01", source: "scobot" });
+
+    const polled = await harness.request("GET", "/v1/relay/requests?wait=0");
+    expect(polled.status).toBe(200);
+    expect(await polled.json()).toEqual({
+      requests: [{ key: "UA123:2026-12-01", airline: "UA", flight_number: "123", date: "2026-12-01" }],
+    });
+
+    const posted = await harness.request("POST", "/v1/relay/results", {
+      results: [{ key: "UA123:2026-12-01", status: 200, body: JSON.stringify(unitedBody([ua123()])) }],
+    });
+    expect(posted.status).toBe(204);
+    const search = await harness.request("GET", "/v1/flights/search?ident=UA123&date=2026-12-01");
+    const { matches } = (await search.json()) as { matches: { fa_flight_id: string }[] };
+    expect(matches.map((match) => match.fa_flight_id)).toEqual([FLIGHT_ID]);
+  });
+
+  test("rejects malformed results", async () => {
+    const harness = await Harness.create({ now: NOW });
+    const response = await harness.request("POST", "/v1/relay/results", { results: [{ key: "UA1:2026-12-01", status: "ok" }] });
+    expect(response.status).toBe(400);
+  });
+
+  test("requires the API token", async () => {
+    const harness = await Harness.create({ now: NOW });
+    expect((await harness.request("GET", "/v1/relay/requests?wait=0", undefined, null)).status).toBe(401);
   });
 });

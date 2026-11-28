@@ -1,4 +1,4 @@
-import { AeroApiError } from "./aeroapi";
+import { UpstreamError } from "./adsb";
 import { statusAlerts, type Alert } from "./alerts";
 import type { Context } from "./context";
 import {
@@ -44,7 +44,7 @@ export async function runPollerTick(context: Context): Promise<void> {
       await pollFlight(context, lookup, notifier, flight);
     } catch (error) {
       console.error(`Polling ${flight.id} failed`, error);
-      const retry = error instanceof AeroApiError && error.transient ? TRANSIENT_RETRY : FAILED_RETRY;
+      const retry = error instanceof UpstreamError && error.transient ? TRANSIENT_RETRY : FAILED_RETRY;
       await deferPoll(context.env.DB, flight.id, context.now + retry);
     }
   }

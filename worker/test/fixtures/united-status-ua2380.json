@@ -1,0 +1,1454 @@
+{
+ "response": {
+  "data": {
+   "Flight": {
+    "flightNumber": "2380",
+    "FlightOriginationDate": "2026-11-28"
+   },
+   "flightLegs": [
+    {
+     "OperationalFlightSegments": [
+      {
+       "ActualArrivalTime": "2026-11-28T09:27:00",
+       "ActualDepartureTime": "2026-11-28T06:52:00",
+       "ActualDepartureUTCTime": "2026-11-28T12:52:00",
+       "ArrivalAirport": {
+        "Address": {
+         "City": "SAN FRANCISCO",
+         "StateProvince": {
+          "Name": "CA"
+         }
+        },
+        "IATACode": "SFO",
+        "ICAOCode": "KSFO",
+        "IATACountryCode": {
+         "CountryCode": "USA"
+        },
+        "Name": "San Francisco, CA, US (SFO)",
+        "ShortName": "SAN FRANCISCO INTL"
+       },
+       "ArrivalDelayMinutes": "-8",
+       "ArrivalBagClaimUnit": "Carousel D4",
+       "ArrivalDateTime": "2026-11-28T09:35:00",
+       "ArrivalGate": "D7",
+       "ArrivalTermimal": "Terminal 2, Concourse D",
+       "ArrivalUTCDateTime": "2026-11-28T17:35:00",
+       "BoardTime": "06:25:00",
+       "Characteristic": [
+        {
+         "Code": "DisplayInd",
+         "Value": "1"
+        },
+        {
+         "Code": "ActvInd",
+         "Value": "1"
+        },
+        {
+         "Code": "FltOutInd",
+         "Value": "1"
+        },
+        {
+         "Code": "FltOffInd",
+         "Value": "1"
+        },
+        {
+         "Code": "FltOnInd",
+         "Value": "1"
+        },
+        {
+         "Code": "FltInInd",
+         "Value": "1"
+        },
+        {
+         "Code": "FltCnclInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltDcsnInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltDepXstpInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltArrXstpInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltDepDvrtInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltArrDvrtInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltArrRTBLInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltDepRTBLInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltArrRTFLInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltDepRTFLInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltDepNstpInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltArrNstpInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltOverflyInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltIrropsCnclInd",
+         "Value": "0"
+        },
+        {
+         "Code": "DestOccurNbr",
+         "Value": "0"
+        },
+        {
+         "Code": "OrigOccurNbr",
+         "Value": "0"
+        },
+        {
+         "Code": "StarInd",
+         "Value": "0"
+        },
+        {
+         "Code": "PriorityFltInd",
+         "Value": "0"
+        },
+        {
+         "Code": "ArrZone",
+         "Value": "4"
+        },
+        {
+         "Code": "ArrBagClaimTerminal",
+         "Value": "Terminal 2"
+        },
+        {
+         "Code": "ShipAsgnInd",
+         "Value": "1"
+        },
+        {
+         "Code": "EquipmentModelCode",
+         "Value": "A1C"
+        },
+        {
+         "Code": "FltMishapInd",
+         "Value": "0"
+        },
+        {
+         "Code": "DomesticInternationalIndicator",
+         "Value": "DD"
+        },
+        {
+         "Code": "LocalEstimatedOnTime",
+         "Value": "2026-11-28T09:21:00"
+        },
+        {
+         "Code": "GmtEstimatedOnTime ",
+         "Value": "2026-11-28T17:21:00"
+        },
+        {
+         "Code": "LocalEstimatedBoardStartDateTime",
+         "Value": "2026-11-28T06:25:00"
+        },
+        {
+         "Code": "LocalEstimatedBoardEndDateTime",
+         "Value": "2026-11-28T06:45:00"
+        },
+        {
+         "Code": "GmtEstimatedBoardStartDateTime",
+         "Value": "2026-11-28T12:25:00"
+        },
+        {
+         "Code": "GmtEstimatedBoardEndDateTime",
+         "Value": "2026-11-28T12:45:00"
+        },
+        {
+         "Code": "LocalScheduledBoardStartDateTime",
+         "Value": "2026-11-28T06:25:00"
+        },
+        {
+         "Code": "LocalScheduledBoardEndDateTime",
+         "Value": "2026-11-28T06:45:00"
+        },
+        {
+         "Code": "lclGsiTugDateTime",
+         "Value": "2026-11-28T06:53:00"
+        },
+        {
+         "Code": "gmtGsiTugDateTime",
+         "Value": "2026-11-28T12:53:00"
+        },
+        {
+         "Code": "lclCrewStartPayDateTime",
+         "Value": "2026-11-28T06:52:00"
+        },
+        {
+         "Code": "gmtCrewStartPayDateTime",
+         "Value": "2026-11-28T12:52:00"
+        },
+        {
+         "Code": "lclAllPsgrDoorClsDateTime",
+         "Value": "2026-11-28T06:47:00"
+        },
+        {
+         "Code": "gmtAllPsgrDoorClsDateTime",
+         "Value": "2026-11-28T12:47:00"
+        },
+        {
+         "Code": "lclPsgrDoorOpnDateTime",
+         "Value": "2026-11-28T09:32:00"
+        },
+        {
+         "Code": "gmtPsgrDoorOpnDateTime",
+         "Value": "2026-11-28T17:32:00"
+        },
+        {
+         "Code": "lclBrkSetnDateTime",
+         "Value": "2026-11-28T09:27:00"
+        },
+        {
+         "Code": "gmtBrkSetDateTime",
+         "Value": "2026-11-28T17:27:00"
+        },
+        {
+         "Code": "lclCrgoDoorClsDateTime",
+         "Value": "2026-11-28T06:49:00"
+        },
+        {
+         "Code": "gmtCrgoDoorClsDateTime",
+         "Value": "2026-11-28T12:49:00"
+        },
+        {
+         "Code": "lclCrgoDoorOpnDateTime",
+         "Value": "2026-11-28T09:27:00"
+        },
+        {
+         "Code": "gmtCrgoDoorOpnDateTime",
+         "Value": "2026-11-28T17:27:00"
+        },
+        {
+         "Code": "lclPsgrDoorClsDateTime",
+         "Value": "2026-11-28T06:47:00"
+        },
+        {
+         "Code": "gmtPsgrDoorClsDateTime",
+         "Value": "2026-11-28T12:47:00"
+        },
+        {
+         "Code": "lclCrewEndPayDateTime",
+         "Value": "2026-11-28T09:27:00"
+        },
+        {
+         "Code": "gmtCrewEndPayDateTime",
+         "Value": "2026-11-28T17:27:00"
+        },
+        {
+         "Code": "secondLclOutOfBlkDateTime",
+         "Value": "2026-11-28T06:52:00"
+        },
+        {
+         "Code": "secondGmtOutOfBlkDateTime",
+         "Value": "2026-11-28T12:52:00"
+        },
+        {
+         "Code": "lclAcarsInitDateTime",
+         "Value": "2026-11-28T06:10:00"
+        },
+        {
+         "Code": "gmtAcarsInitDateTime",
+         "Value": "2026-11-28T12:10:00"
+        },
+        {
+         "Code": "lclBrkRlseDateTime",
+         "Value": "2026-11-28T06:52:00"
+        },
+        {
+         "Code": "gmtBrkRlseDDateTime",
+         "Value": "2026-11-28T12:52:00"
+        },
+        {
+         "Code": "lclAdcBrlDateTime",
+         "Value": "2026-11-28T06:52:00"
+        },
+        {
+         "Code": "gmtAdcBrlDateTime",
+         "Value": "2026-11-28T12:52:00"
+        },
+        {
+         "Code": "MstCalcMinutes",
+         "Value": "49"
+        },
+        {
+         "Code": "IsRollingDelay",
+         "Value": "0"
+        },
+        {
+         "Code": "IsAIEtd",
+         "Value": "0"
+        },
+        {
+         "Code": "SuppressDlyRsn",
+         "Value": "0"
+        },
+        {
+         "Code": "BoardDelayInd",
+         "Value": "0"
+        },
+        {
+         "Code": "EGateInd",
+         "Value": "0"
+        },
+        {
+         "Code": "BiometricGateInd",
+         "Value": "0"
+        },
+        {
+         "Code": "DepartureDispatcherDeskNbr",
+         "Value": "1"
+        },
+        {
+         "Code": "ArrivalDispatcherDeskNbr",
+         "Value": "1"
+        },
+        {
+         "Code": "LocalEstimatedOffTheFieldDateTime",
+         "Value": "2026-11-28T07:38:00"
+        },
+        {
+         "Code": "GMTEstimatedOffTheFieldDateTime",
+         "Value": "2026-11-28T13:38:00"
+        },
+        {
+         "Code": "FlightTypeDescription",
+         "Value": "UA Scheduled Passenger Flying"
+        }
+       ],
+       "DepartureAirport": {
+        "Address": {
+         "City": "MINNEAPOLIS",
+         "StateProvince": {
+          "Name": "MN"
+         }
+        },
+        "IATACode": "MSP",
+        "ICAOCode": "KMSP",
+        "IATACountryCode": {
+         "CountryCode": "USA"
+        },
+        "Name": "Minneapolis/St. Paul, MN, US (MSP)",
+        "ShortName": "MINNEAPOLIS-ST PAUL INTL/WOLD-"
+       },
+       "DepartureDateTime": "2026-11-28T07:00:00",
+       "DepartureDelayMinutes": "-8",
+       "DepartureGate": "E10",
+       "DepartureTerminal": "Terminal 1, Concourse E",
+       "DepartureUTCDateTime": "2026-11-28T13:00:00",
+       "Equipment": {
+        "CabinCount": 2.0,
+        "Cabins": [
+         {
+          "Name": "J",
+          "TotalSeats": 12.0
+         },
+         {
+          "Name": "Y",
+          "TotalSeats": 114.0
+         },
+         {
+          "Name": "TotalCabinCapacity",
+          "TotalSeats": 126.0
+         }
+        ],
+        "Model": {
+         "Description": "Airbus A319",
+         "Fleet": "319",
+         "Genre": "319",
+         "Key": "19F",
+         "SubFleet": "131",
+         "VendorName": "Airbus"
+        },
+        "NoseNumber": "4050",
+        "OwnerAirlineCode": "UA",
+        "ShipNumber": "A319",
+        "TailNumber": "N850UA",
+        "Amenities": {
+         "WifiPrvdr": "Panasonic"
+        },
+        "ListOfCabinsAmenities": [
+         {
+          "CabinType": "UF",
+          "CabinTabName": "United First",
+          "CabinHeader": "United First\u00ae",
+          "Amenities": [
+           {
+            "Name": "WiFi",
+            "Value": "Internet by Panasonic from $8",
+            "IconName": "wifi",
+            "Alert": ""
+           },
+           {
+            "Name": "Entertainment",
+            "Value": "Free personal device entertainment",
+            "ButtonLink": "https://unitedprivatescreening.com:443/?departure_date=2026-11-28&flight_number=2380&departure_airport=MSP",
+            "ButtonText": "See what's playing",
+            "IconName": "movies"
+           },
+           {
+            "Name": "InseatPower",
+            "Value": "110V power outlets",
+            "IconName": "in-seat-power"
+           },
+           {
+            "Name": "Aircraft specs",
+            "Value": "Cruise speed: 515 mph\n\nPropulsion: 2 International Aero Engines IAE V2527-A5 rated at 26,500 lbf of thrust each\n\nWingspan: 117 feet, 5 inches",
+            "IconName": "plane"
+           }
+          ]
+         },
+         {
+          "CabinType": "UE",
+          "CabinTabName": "United Economy",
+          "CabinHeader": "United Economy\u00ae",
+          "Amenities": [
+           {
+            "Name": "WiFi",
+            "Value": "Internet by Panasonic from $8",
+            "IconName": "wifi",
+            "Alert": ""
+           },
+           {
+            "Name": "Entertainment",
+            "Value": "Free personal device entertainment",
+            "ButtonLink": "https://unitedprivatescreening.com:443/?departure_date=2026-11-28&flight_number=2380&departure_airport=MSP",
+            "ButtonText": "See what's playing",
+            "IconName": "movies"
+           },
+           {
+            "Name": "InseatPower",
+            "Value": "110V power outlets in Economy Plus",
+            "IconName": "in-seat-power"
+           },
+           {
+            "Name": "Aircraft specs",
+            "Value": "Cruise speed: 515 mph\n\nPropulsion: 2 International Aero Engines IAE V2527-A5 rated at 26,500 lbf of thrust each\n\nWingspan: 117 feet, 5 inches",
+            "IconName": "plane"
+           }
+          ]
+         }
+        ]
+       },
+       "EstimatedArrivalDelayMinutes": "-9",
+       "EstimatedArrivalTime": "2026-11-28T09:26:00",
+       "EstimatedArrivalUTCTime": "2026-11-28T17:26:00",
+       "EstimatedDepartureDelayMinutes": "0",
+       "EstimatedDepartureTime": "2026-11-28T07:00:00",
+       "EstimatedDepartureUTCTime": "2026-11-28T13:00:00",
+       "FlightNumber": "2380",
+       "FlightStatuses": [
+        {
+         "Code": "ERL",
+         "Description": "Early",
+         "StatusType": "DepartureStatus"
+        },
+        {
+         "Code": "ERL",
+         "Description": "Early",
+         "StatusType": "ArrivalStatus"
+        },
+        {
+         "Code": "IN",
+         "Description": "Arrived at Gate",
+         "StatusType": "LegStatus"
+        },
+        {
+         "Code": "ArrivedGateEarly",
+         "Description": "Arrived Gate 8 Minutes Early",
+         "StatusType": "FlightStatus"
+        },
+        {
+         "Code": "ArrivedGateEarly",
+         "Description": "Arrived Gate 8 Minutes Early",
+         "StatusType": "ShortFlightStatus"
+        }
+       ],
+       "InboundFlightSegment": {
+        "ArrivalAirport": "MSP",
+        "ArrivalAirportName": "Minneapolis/St. Paul, MN, US (MSP)",
+        "ArrivalDate": "2026-11-28T05:31:00",
+        "CarrierCode": "UA",
+        "DepartureAirport": "SFO",
+        "DepartureAirportName": "San Francisco, CA, US (SFO)",
+        "DepartureDate": "2026-11-27T23:50:00",
+        "FlightNumber": "1936",
+        "FlightOriginationDate": "2026-11-27"
+       },
+       "InTime": "2026-11-28T09:27:00",
+       "InUTCTime": "2026-11-28T17:27:00",
+       "IsInternational": "False",
+       "LOFNumber": 0,
+       "OperatingAirline": {
+        "IATACode": "UA",
+        "Name": "United Airlines",
+        "Telephone": [
+         {
+          "PhoneNumber": "800.241.6522"
+         }
+        ],
+        "WebSite": "http://www.united.com"
+       },
+       "OffTime": "2026-11-28T07:25:00",
+       "OffUTCTime": "2026-11-28T13:25:00",
+       "OnTime": "2026-11-28T09:21:00",
+       "OnUTCTime": "2026-11-28T17:21:00",
+       "OutTime": "2026-11-28T06:52:00",
+       "OutUTCTime": "2026-11-28T12:52:00",
+       "PlannedTaxiIn": "PT8M",
+       "PlannedTaxiOut": "PT18M",
+       "ReasonStatuses": [],
+       "SpclTerminalMsgsDetails": [],
+       "FareComponentSequenceNumber": 0,
+       "WifiCoverage": "WiFi Full Coverage",
+       "WifiOutageMsg": ""
+      }
+     ],
+     "ScheduledFlightSegments": [
+      {
+       "ArrivalAirport": {
+        "IATACode": "SFO",
+        "ICAOCode": "KSFO"
+       },
+       "ArrivalDateTime": "2026-11-28T09:35:00",
+       "ArrivalUTCDateTime": "2026-11-28T17:35:00",
+       "Characteristic": [
+        {
+         "Code": "CacheResponseTime",
+         "Value": "149"
+        },
+        {
+         "Code": "CacheTransformationExecutionTime",
+         "Value": "0"
+        },
+        {
+         "Code": "FltRangeCarrierExecutionTime",
+         "Value": "0"
+        },
+        {
+         "Code": "OAUAProviderExecutionTime",
+         "Value": "0"
+        },
+        {
+         "Code": "AirportProviderExecutionTime",
+         "Value": "0"
+        },
+        {
+         "Code": "DeriveOaStatusExecutionTime",
+         "Value": "0"
+        },
+        {
+         "Code": "TranslateFlightStatusExecutionTime",
+         "Value": "0"
+        },
+        {
+         "Code": "ApplyOverrideMessageExecutionTime",
+         "Value": "0"
+        },
+        {
+         "Code": "CustDelayReasonExecutionTime",
+         "Value": "0"
+        },
+        {
+         "Code": "ShipExecutionTime",
+         "Value": "0"
+        },
+        {
+         "Code": "CarrierDetailsExecutionTime",
+         "Value": "0"
+        },
+        {
+         "Code": "BagPolicyExecutionTime",
+         "Value": "0"
+        },
+        {
+         "Code": "RecentSearchExecutionTime",
+         "Value": "0"
+        },
+        {
+         "Code": "MarketFlightExecutionTime",
+         "Value": "0"
+        },
+        {
+         "Code": "CodeShareFlightRangeExecutionTime",
+         "Value": "0"
+        },
+        {
+         "Code": "OAUACacheExceutionTime",
+         "Value": "0"
+        },
+        {
+         "Code": "RemainingFlightExecutionTime",
+         "Value": "0"
+        }
+       ],
+       "DepartureAirport": {
+        "IATACode": "MSP",
+        "ICAOCode": "KMSP"
+       },
+       "DepartureDateTime": "2026-11-28T07:00:00",
+       "DepartureUTCDateTime": "2026-11-28T13:00:00",
+       "Equipment": {
+        "Model": {
+         "Description": "Airbus A319",
+         "Fleet": "319",
+         "Genre": "319",
+         "Key": "19F",
+         "VendorName": "Airbus"
+        },
+        "OwnerAirlineCode": "CO",
+        "ShipNumber": "Airbus A319"
+       },
+       "FlightNumber": "2380",
+       "LOFNumber": 0,
+       "MarketedFlightSegment": [
+        {
+         "FlightNumber": "7266",
+         "MarketingAirlineCode": "CA"
+        },
+        {
+         "FlightNumber": "9418",
+         "MarketingAirlineCode": "NZ"
+        },
+        {
+         "FlightNumber": "8119",
+         "MarketingAirlineCode": "VA"
+        }
+       ],
+       "OperatingAirline": {
+        "IATACode": "UA"
+       },
+       "OperatingAirlineCode": "UA",
+       "SegmentNumber": "1",
+       "FareComponentSequenceNumber": 0
+      }
+     ]
+    },
+    {
+     "OperationalFlightSegments": [
+      {
+       "ActualDepartureTime": "2026-11-28T10:55:00",
+       "ActualDepartureUTCTime": "2026-11-28T18:55:00",
+       "ArrivalAirport": {
+        "Address": {
+         "City": "HONOLULU",
+         "StateProvince": {
+          "Name": "HI"
+         }
+        },
+        "IATACode": "HNL",
+        "ICAOCode": "PHNL",
+        "IATACountryCode": {
+         "CountryCode": "USA"
+        },
+        "Name": "Honolulu, HI, US (HNL)",
+        "ShortName": "DANIEL K INOUYE INTL"
+       },
+       "ArrivalBagClaimUnit": "Carousel 31",
+       "ArrivalDateTime": "2026-11-28T14:40:00",
+       "ArrivalGate": "G1",
+       "ArrivalTermimal": "Terminal 2, Concourse G",
+       "ArrivalUTCDateTime": "2026-11-29T00:40:00",
+       "BoardTime": "10:15:00",
+       "Characteristic": [
+        {
+         "Code": "DisplayInd",
+         "Value": "1"
+        },
+        {
+         "Code": "ActvInd",
+         "Value": "1"
+        },
+        {
+         "Code": "FltOutInd",
+         "Value": "1"
+        },
+        {
+         "Code": "FltOffInd",
+         "Value": "1"
+        },
+        {
+         "Code": "FltOnInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltInInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltCnclInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltDcsnInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltDepXstpInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltArrXstpInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltDepDvrtInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltArrDvrtInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltArrRTBLInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltDepRTBLInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltArrRTFLInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltDepRTFLInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltDepNstpInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltArrNstpInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltOverflyInd",
+         "Value": "0"
+        },
+        {
+         "Code": "FltIrropsCnclInd",
+         "Value": "0"
+        },
+        {
+         "Code": "DestOccurNbr",
+         "Value": "0"
+        },
+        {
+         "Code": "OrigOccurNbr",
+         "Value": "0"
+        },
+        {
+         "Code": "StarInd",
+         "Value": "0"
+        },
+        {
+         "Code": "PriorityFltInd",
+         "Value": "0"
+        },
+        {
+         "Code": "AtwDiffInd",
+         "Value": "M"
+        },
+        {
+         "Code": "AtwDiffDrivers",
+         "Value": "Wheelchair"
+        },
+        {
+         "Code": "BtwDiffInd",
+         "Value": "M"
+        },
+        {
+         "Code": "BtwDiffDrivers",
+         "Value": "Total Bags"
+        },
+        {
+         "Code": "DepZone",
+         "Value": "4"
+        },
+        {
+         "Code": "ArrZone",
+         "Value": "1"
+        },
+        {
+         "Code": "ArrBagClaimTerminal",
+         "Value": "Terminal 2"
+        },
+        {
+         "Code": "ShipAsgnInd",
+         "Value": "1"
+        },
+        {
+         "Code": "EquipmentModelCode",
+         "Value": "B3D"
+        },
+        {
+         "Code": "FltMishapInd",
+         "Value": "0"
+        },
+        {
+         "Code": "DomesticInternationalIndicator",
+         "Value": "DD"
+        },
+        {
+         "Code": "ShrGateInhbtInd",
+         "Value": "1"
+        },
+        {
+         "Code": "LocalEstimatedOnTime",
+         "Value": "2026-11-28T14:39:00"
+        },
+        {
+         "Code": "GmtEstimatedOnTime ",
+         "Value": "2026-11-29T00:39:00"
+        },
+        {
+         "Code": "LocalEstimatedBoardStartDateTime",
+         "Value": "2026-11-28T10:15:00"
+        },
+        {
+         "Code": "LocalEstimatedBoardEndDateTime",
+         "Value": "2026-11-28T10:40:00"
+        },
+        {
+         "Code": "GmtEstimatedBoardStartDateTime",
+         "Value": "2026-11-28T18:15:00"
+        },
+        {
+         "Code": "GmtEstimatedBoardEndDateTime",
+         "Value": "2026-11-28T18:40:00"
+        },
+        {
+         "Code": "LocalScheduledBoardStartDateTime",
+         "Value": "2026-11-28T10:15:00"
+        },
+        {
+         "Code": "LocalScheduledBoardEndDateTime",
+         "Value": "2026-11-28T10:40:00"
+        },
+        {
+         "Code": "lclGsiTugDateTime",
+         "Value": "2026-11-28T10:56:00"
+        },
+        {
+         "Code": "gmtGsiTugDateTime",
+         "Value": "2026-11-28T18:56:00"
+        },
+        {
+         "Code": "lclCrewStartPayDateTime",
+         "Value": "2026-11-28T10:55:00"
+        },
+        {
+         "Code": "gmtCrewStartPayDateTime",
+         "Value": "2026-11-28T18:55:00"
+        },
+        {
+         "Code": "lclAllPsgrDoorClsDateTime",
+         "Value": "2026-11-28T10:53:00"
+        },
+        {
+         "Code": "gmtAllPsgrDoorClsDateTime",
+         "Value": "2026-11-28T18:53:00"
+        },
+        {
+         "Code": "lclCrgoDoorClsDateTime",
+         "Value": "2026-11-28T10:50:00"
+        },
+        {
+         "Code": "gmtCrgoDoorClsDateTime",
+         "Value": "2026-11-28T18:50:00"
+        },
+        {
+         "Code": "lclPsgrDoorClsDateTime",
+         "Value": "2026-11-28T10:53:00"
+        },
+        {
+         "Code": "gmtPsgrDoorClsDateTime",
+         "Value": "2026-11-28T18:53:00"
+        },
+        {
+         "Code": "secondLclOutOfBlkDateTime",
+         "Value": "2026-11-28T10:55:00"
+        },
+        {
+         "Code": "secondGmtOutOfBlkDateTime",
+         "Value": "2026-11-28T18:55:00"
+        },
+        {
+         "Code": "lclAcarsInitDateTime",
+         "Value": "2026-11-28T10:09:00"
+        },
+        {
+         "Code": "gmtAcarsInitDateTime",
+         "Value": "2026-11-28T18:09:00"
+        },
+        {
+         "Code": "lclBrkRlseDateTime",
+         "Value": "2026-11-28T10:55:00"
+        },
+        {
+         "Code": "gmtBrkRlseDDateTime",
+         "Value": "2026-11-28T18:55:00"
+        },
+        {
+         "Code": "lclAdcBrlDateTime",
+         "Value": "2026-11-28T10:55:00"
+        },
+        {
+         "Code": "gmtAdcBrlDateTime",
+         "Value": "2026-11-28T18:55:00"
+        },
+        {
+         "Code": "MstCalcMinutes",
+         "Value": "56"
+        },
+        {
+         "Code": "IsRollingDelay",
+         "Value": "0"
+        },
+        {
+         "Code": "IsAIEtd",
+         "Value": "0"
+        },
+        {
+         "Code": "SuppressDlyRsn",
+         "Value": "0"
+        },
+        {
+         "Code": "BoardDelayInd",
+         "Value": "0"
+        },
+        {
+         "Code": "EGateInd",
+         "Value": "0"
+        },
+        {
+         "Code": "BiometricGateInd",
+         "Value": "0"
+        },
+        {
+         "Code": "DepartureDispatcherDeskNbr",
+         "Value": "56"
+        },
+        {
+         "Code": "ArrivalDispatcherDeskNbr",
+         "Value": "56"
+        },
+        {
+         "Code": "LocalEstimatedOffTheFieldDateTime",
+         "Value": "2026-11-28T11:17:00"
+        },
+        {
+         "Code": "GMTEstimatedOffTheFieldDateTime",
+         "Value": "2026-11-28T19:17:00"
+        },
+        {
+         "Code": "FlightTypeDescription",
+         "Value": "UA Scheduled Passenger Flying"
+        }
+       ],
+       "DepartureAirport": {
+        "Address": {
+         "City": "SAN FRANCISCO",
+         "StateProvince": {
+          "Name": "CA"
+         }
+        },
+        "IATACode": "SFO",
+        "ICAOCode": "KSFO",
+        "IATACountryCode": {
+         "CountryCode": "USA"
+        },
+        "Name": "San Francisco, CA, US (SFO)",
+        "ShortName": "SAN FRANCISCO INTL"
+       },
+       "DepartureDateTime": "2026-11-28T10:55:00",
+       "DepartureDelayMinutes": "0",
+       "DepartureGate": "D9",
+       "DepartureTerminal": "Terminal 2, Concourse D",
+       "DepartureUTCDateTime": "2026-11-28T18:55:00",
+       "Equipment": {
+        "CabinCount": 2.0,
+        "Cabins": [
+         {
+          "Name": "J",
+          "TotalSeats": 20.0
+         },
+         {
+          "Name": "Y",
+          "TotalSeats": 159.0
+         },
+         {
+          "Name": "TotalCabinCapacity",
+          "TotalSeats": 179.0
+         }
+        ],
+        "Model": {
+         "Description": "Boeing 737 MAX 9",
+         "Fleet": "737",
+         "Genre": "7M9",
+         "Key": "37X",
+         "SubFleet": "922",
+         "VendorName": "B"
+        },
+        "NoseNumber": "7438",
+        "OwnerAirlineCode": "CO",
+        "ShipNumber": "B737-M9",
+        "TailNumber": "N17438",
+        "Amenities": {
+         "WifiPrvdr": "Viasat"
+        },
+        "ListOfCabinsAmenities": [
+         {
+          "CabinType": "UF",
+          "CabinTabName": "United First",
+          "CabinHeader": "United First\u00ae",
+          "Amenities": [
+           {
+            "Name": "WiFi",
+            "Value": "Streaming-capable internet by Viasat",
+            "IconName": "wifi",
+            "Alert": ""
+           },
+           {
+            "Name": "Entertainment",
+            "Value": "Free personal device entertainment\n\nFree on-demand seatback entertainment  with Bluetooth audio",
+            "ButtonLink": "https://unitedprivatescreening.com:443/?departure_date=2026-11-28&flight_number=2380&departure_airport=SFO",
+            "ButtonText": "See what's playing",
+            "IconName": "movies"
+           },
+           {
+            "Name": "InseatPower",
+            "Value": "110V power outlets\n\nUSB outlets\n\nWireless charging",
+            "IconName": "in-seat-power"
+           },
+           {
+            "Name": "Aircraft specs",
+            "Value": "Cruise speed: 521 mph\n\nPropulsion: 2 CFM International LEAP-1B rated at 28,000 lbf of thrust each\n\nWingspan: 117 feet, 10 inches",
+            "IconName": "plane"
+           }
+          ]
+         },
+         {
+          "CabinType": "UE",
+          "CabinTabName": "United Economy",
+          "CabinHeader": "United Economy\u00ae",
+          "Amenities": [
+           {
+            "Name": "WiFi",
+            "Value": "Streaming-capable internet by Viasat",
+            "IconName": "wifi",
+            "Alert": ""
+           },
+           {
+            "Name": "Entertainment",
+            "Value": "Free personal device entertainment\n\nFree on-demand seatback entertainment  with Bluetooth audio",
+            "ButtonLink": "https://unitedprivatescreening.com:443/?departure_date=2026-11-28&flight_number=2380&departure_airport=SFO",
+            "ButtonText": "See what's playing",
+            "IconName": "movies"
+           },
+           {
+            "Name": "InseatPower",
+            "Value": "110V power outlets\n\nUSB outlets",
+            "IconName": "in-seat-power"
+           },
+           {
+            "Name": "Aircraft specs",
+            "Value": "Cruise speed: 521 mph\n\nPropulsion: 2 CFM International LEAP-1B rated at 28,000 lbf of thrust each\n\nWingspan: 117 feet, 10 inches",
+            "IconName": "plane"
+           }
+          ]
+         }
+        ]
+       },
+       "EstimatedArrivalDelayMinutes": "3",
+       "EstimatedArrivalTime": "2026-11-28T14:43:00",
+       "EstimatedArrivalUTCTime": "2026-11-29T00:43:00",
+       "EstimatedDepartureDelayMinutes": "0",
+       "EstimatedDepartureTime": "2026-11-28T10:55:00",
+       "EstimatedDepartureUTCTime": "2026-11-28T18:55:00",
+       "FlightNumber": "2380",
+       "FlightStatuses": [
+        {
+         "Code": "OT",
+         "Description": "On Time",
+         "StatusType": "DepartureStatus"
+        },
+        {
+         "Code": "DLY",
+         "Description": "Delayed",
+         "StatusType": "ArrivalStatus"
+        },
+        {
+         "Code": "OFF",
+         "Description": "In Flight",
+         "StatusType": "LegStatus"
+        },
+        {
+         "Code": "InFlightEstimatedToArriveLate",
+         "StatusType": "FlightStatus"
+        },
+        {
+         "Code": "InFlightEstimatedToArriveLate",
+         "StatusType": "ShortFlightStatus"
+        }
+       ],
+       "InboundFlightSegment": {
+        "ArrivalAirport": "SFO",
+        "ArrivalAirportName": "San Francisco, CA, US (SFO)",
+        "ArrivalDate": "2026-11-28T09:22:00",
+        "CarrierCode": "UA",
+        "DepartureAirport": "PHL",
+        "DepartureAirportName": "Philadelphia, PA, US (PHL)",
+        "DepartureDate": "2026-11-28T06:00:00",
+        "FlightNumber": "2661",
+        "FlightOriginationDate": "2026-11-28"
+       },
+       "IsInternational": "False",
+       "LOFNumber": 0,
+       "OperatingAirline": {
+        "IATACode": "UA",
+        "Name": "United Airlines",
+        "Telephone": [
+         {
+          "PhoneNumber": "800.241.6522"
+         }
+        ],
+        "WebSite": "http://www.united.com"
+       },
+       "OffTime": "2026-11-28T11:13:00",
+       "OffUTCTime": "2026-11-28T19:13:00",
+       "OutTime": "2026-11-28T10:55:00",
+       "OutUTCTime": "2026-11-28T18:55:00",
+       "PlannedTaxiIn": "PT4M",
+       "PlannedTaxiOut": "PT27M",
+       "ReasonStatuses": [],
+       "SpclTerminalMsgsDetails": [],
+       "FareComponentSequenceNumber": 0,
+       "WifiCoverage": "WiFi Full Coverage",
+       "WifiOutageMsg": ""
+      }
+     ],
+     "ScheduledFlightSegments": [
+      {
+       "ArrivalAirport": {
+        "IATACode": "HNL",
+        "ICAOCode": "PHNL"
+       },
+       "ArrivalDateTime": "2026-11-28T14:40:00",
+       "ArrivalUTCDateTime": "2026-11-29T00:40:00",
+       "DepartureAirport": {
+        "IATACode": "SFO",
+        "ICAOCode": "KSFO"
+       },
+       "DepartureDateTime": "2026-11-28T10:55:00",
+       "DepartureUTCDateTime": "2026-11-28T18:55:00",
+       "Equipment": {
+        "Model": {
+         "Description": "Boeing 737 MAX 9",
+         "Fleet": "737",
+         "Genre": "7M9",
+         "Key": "37X",
+         "VendorName": "B"
+        },
+        "OwnerAirlineCode": "CO",
+        "ShipNumber": "Boeing 737 MAX 9"
+       },
+       "FlightNumber": "2380",
+       "LOFNumber": 0,
+       "MarketedFlightSegment": [
+        {
+         "FlightNumber": "3506",
+         "MarketingAirlineCode": "AC"
+        },
+        {
+         "FlightNumber": "9145",
+         "MarketingAirlineCode": "NZ"
+        }
+       ],
+       "OperatingAirline": {
+        "IATACode": "UA"
+       },
+       "OperatingAirlineCode": "UA",
+       "SegmentNumber": "2",
+       "FareComponentSequenceNumber": 0
+      }
+     ]
+    }
+   ],
+   "currentWeather": [
+    {
+     "AirportCode": "SFO",
+     "Barometer": {
+      "Inches": 29.97,
+      "Millibars": 1014.9,
+      "Trend": "Falling"
+     },
+     "Ceiling": {},
+     "City": {
+      "CityCode": "",
+      "ISOAlpha3Code": "",
+      "Name": "San Francisco",
+      "PhoneCityCode": "",
+      "ShortName": "",
+      "Status": {}
+     },
+     "Clouds": "BKN",
+     "Country": {
+      "CountryCode": "USA",
+      "DefaultCurrency": {},
+      "DefaultLanguage": {},
+      "ISOAlpha3Code": "",
+      "Name": "",
+      "PhoneCountryCode": "",
+      "ShortName": "",
+      "Status": {}
+     },
+     "DayOrNightIndicator": "D",
+     "Description": "",
+     "DewPoint": {
+      "Celsius": 11.0,
+      "Farenheit": 51.0
+     },
+     "GMT": {
+      "Code": "",
+      "DiscontinueDate": "01/01/0001",
+      "EffectiveDate": "01/01/0001",
+      "GMTOffset": "",
+      "IsDaylightSavings": "False",
+      "LocationCode": "",
+      "Time": "11/28/2026"
+     },
+     "HeatIndex": {
+      "Celsius": 17.0,
+      "Farenheit": 63.0
+     },
+     "IsUVWarning": "False",
+     "LocalDateTime": "11/28/2026",
+     "RelativeHumidity": 66.0,
+     "SkyDesc": "Cloudy",
+     "Sky": 26.0,
+     "State": {
+      "CountryCode": {
+       "CountryCode": "USA"
+      },
+      "StateProvinceCode": "CA"
+     },
+     "Sunrise": "7:03 am",
+     "Sunset": "4:51 pm",
+     "Temperature": {
+      "Celsius": 17.0,
+      "Farenheit": 63.0
+     },
+     "UVDescription": "Low",
+     "Visibility": {
+      "NauticalMiles": 10.0,
+      "StatuteMiles": 10.0
+     },
+     "WeatherCondition": "Cloudy",
+     "WindChill": {
+      "Celsius": 17.0,
+      "Farenheit": 63.0
+     },
+     "WindDegrees": 110.0,
+     "WindDirection": "ESE",
+     "WindGust": {},
+     "WindSpeed": {
+      "KilometersPerHour": 8.0,
+      "MilesPerHour": 5.0
+     }
+    },
+    {
+     "AirportCode": "MSP",
+     "Barometer": {
+      "Inches": 29.64,
+      "Millibars": 1003.73,
+      "Trend": "Falling"
+     },
+     "Ceiling": {},
+     "City": {
+      "CityCode": "",
+      "ISOAlpha3Code": "",
+      "Name": "Minneapolis/St. Paul",
+      "PhoneCityCode": "",
+      "ShortName": "",
+      "Status": {}
+     },
+     "Clouds": "SCT",
+     "Country": {
+      "CountryCode": "USA",
+      "DefaultCurrency": {},
+      "DefaultLanguage": {},
+      "ISOAlpha3Code": "",
+      "Name": "",
+      "PhoneCountryCode": "",
+      "ShortName": "",
+      "Status": {}
+     },
+     "DayOrNightIndicator": "D",
+     "Description": "",
+     "DewPoint": {
+      "Celsius": 1.0,
+      "Farenheit": 33.0
+     },
+     "GMT": {
+      "Code": "",
+      "DiscontinueDate": "01/01/0001",
+      "EffectiveDate": "01/01/0001",
+      "GMTOffset": "",
+      "IsDaylightSavings": "False",
+      "LocationCode": "",
+      "Time": "11/28/2026"
+     },
+     "HeatIndex": {
+      "Celsius": 11.0,
+      "Farenheit": 52.0
+     },
+     "IsUVWarning": "False",
+     "LocalDateTime": "11/28/2026",
+     "RelativeHumidity": 48.0,
+     "SkyDesc": "Partly Cloudy",
+     "Sky": 30.0,
+     "State": {
+      "CountryCode": {
+       "CountryCode": "USA"
+      },
+      "StateProvinceCode": "MN"
+     },
+     "Sunrise": "7:27 am",
+     "Sunset": "4:34 pm",
+     "Temperature": {
+      "Celsius": 11.0,
+      "Farenheit": 52.0
+     },
+     "UVDescription": "Low",
+     "Visibility": {
+      "NauticalMiles": 10.0,
+      "StatuteMiles": 10.0
+     },
+     "WeatherCondition": "Partly Cloudy",
+     "WindChill": {
+      "Celsius": 9.0,
+      "Farenheit": 49.0
+     },
+     "WindDegrees": 250.0,
+     "WindDirection": "WSW",
+     "WindGust": {
+      "KilometersPerHour": 29,
+      "MilesPerHour": 18
+     },
+     "WindSpeed": {
+      "KilometersPerHour": 16.0,
+      "MilesPerHour": 10.0
+     }
+    },
+    {
+     "AirportCode": "HNL",
+     "Barometer": {
+      "Inches": 30.12,
+      "Millibars": 1019.98,
+      "Trend": "Rising"
+     },
+     "Ceiling": {},
+     "City": {
+      "CityCode": "",
+      "ISOAlpha3Code": "",
+      "Name": "Honolulu",
+      "PhoneCityCode": "",
+      "ShortName": "",
+      "Status": {}
+     },
+     "Clouds": "BKN",
+     "Country": {
+      "CountryCode": "USA",
+      "DefaultCurrency": {},
+      "DefaultLanguage": {},
+      "ISOAlpha3Code": "",
+      "Name": "",
+      "PhoneCountryCode": "",
+      "ShortName": "",
+      "Status": {}
+     },
+     "DayOrNightIndicator": "D",
+     "Description": "",
+     "DewPoint": {
+      "Celsius": 15.0,
+      "Farenheit": 59.0
+     },
+     "GMT": {
+      "Code": "",
+      "DiscontinueDate": "01/01/0001",
+      "EffectiveDate": "01/01/0001",
+      "GMTOffset": "",
+      "IsDaylightSavings": "False",
+      "LocationCode": "",
+      "Time": "11/28/2026"
+     },
+     "HeatIndex": {
+      "Celsius": 23.0,
+      "Farenheit": 74.0
+     },
+     "IsUVWarning": "False",
+     "LocalDateTime": "11/28/2026",
+     "RelativeHumidity": 59.0,
+     "SkyDesc": "Cloudy",
+     "Sky": 28.0,
+     "State": {
+      "CountryCode": {
+       "CountryCode": "USA"
+      },
+      "StateProvinceCode": "HI"
+     },
+     "Sunrise": "6:50 am",
+     "Sunset": "5:48 pm",
+     "Temperature": {
+      "Celsius": 23.0,
+      "Farenheit": 74.0
+     },
+     "UVDescription": "Low",
+     "Visibility": {
+      "NauticalMiles": 10.0,
+      "StatuteMiles": 10.0
+     },
+     "WeatherCondition": "Mostly Cloudy",
+     "WindChill": {
+      "Celsius": 23.0,
+      "Farenheit": 74.0
+     },
+     "WindDegrees": 50.0,
+     "WindDirection": "NE",
+     "WindGust": {},
+     "WindSpeed": {
+      "KilometersPerHour": 13.0,
+      "MilesPerHour": 8.0
+     }
+    }
+   ]
+  }
+ }
+}

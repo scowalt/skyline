@@ -36,7 +36,7 @@ extension FlightPhase {
 
 extension TrackedFlight {
     public func headline(at now: Date) -> String {
-        guard let status else { return "Waiting for FlightAware" }
+        guard let status else { return "Waiting for the airline" }
         let phase = status.phase(at: now)
         switch phase {
         case .scheduled:

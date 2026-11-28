@@ -1,6 +1,6 @@
 # Skyline
 
-A personal native iPhone flight tracker (Swift 6, SwiftUI, WidgetKit, ActivityKit) backed by Cloudflare Workers + D1 and FlightAware AeroAPI.
+A personal native iPhone flight tracker (Swift 6, SwiftUI, WidgetKit, ActivityKit) backed by Cloudflare Workers + D1. Flight data comes from the airlines' own status pages and adsb.lol.
 
 See [docs/SPEC.md](docs/SPEC.md) for the v1 requirements and architecture.
 
@@ -13,7 +13,7 @@ See [docs/SPEC.md](docs/SPEC.md) for the v1 requirements and architecture.
 | `Sources/Skyline/` | The SwiftUI iOS app. |
 | `Sources/SkylineWidget/` | WidgetKit widgets and ActivityKit Live Activities. |
 | `Support/` | Info.plist and entitlement files. |
-| `worker/` | Cloudflare Worker (TypeScript) + D1 schema, AeroAPI poller, APNs sender, ScoBot REST API. |
+| `worker/` | Cloudflare Worker (TypeScript) + D1 schema, airline-status poller, APNs sender, ScoBot REST API, and the relay that fetches airline pages from a residential IP. |
 
 ## Build and test
 

@@ -1,14 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { POLL_BATCH_SIZE } from "../src/poller";
 import { at } from "./support/fixtures";
-import {
-  APPLE_SANDBOX,
-  FLIGHT_ID,
-  Harness,
-  inboundAeroFlight,
-  pushBody,
-  scheduledAeroFlight,
-} from "./support/harness";
+import { ua123, ua456 } from "./support/airline";
+import { APPLE_SANDBOX, Harness, pushBody } from "./support/harness";
 import type { RecordedRequest } from "./support/network";
 
 const ADDED_AT = "2026-11-30T12:00:00Z";
@@ -21,9 +15,8 @@ interface Tracked {
 
 async function trackedFlight(options: { apns?: boolean; startToken?: boolean } = {}): Promise<Tracked> {
   const harness = await Harness.create({ now: ADDED_AT, ...(options.apns === undefined ? {} : { apns: options.apns }) });
-  harness.searchResults = [scheduledAeroFlight()];
-  harness.setFlight(scheduledAeroFlight());
-  harness.setFlight(inboundAeroFlight());
+  harness.setLeg(ua123());
+  harness.setLeg(ua456());
   const flight = await harness.addFlight();
   await harness.request("POST", "/v1/devices", {
     device_id: "phone",
@@ -32,6 +25,7 @@ async function trackedFlight(options: { apns?: boolean; startToken?: boolean } =
     ...(options.startToken === false ? {} : { live_activity_start_token: "phone-start" }),
   });
   harness.network.clear();
+  harness.relayFetches.length = 0;
   return { harness, flightId: flight.id };
 }
 
@@ -90,7 +84,7 @@ describe("alerts", () => {
 
   test("a gate change two hours out alerts with the old and new gate", async () => {
     const { harness } = await trackedFlight();
-    harness.setFlight(scheduledAeroFlight({ gate_origin: "F14" }));
+    harness.setLeg(ua123({ gateOrigin: "F14" }));
     harness.advanceTo(TWO_HOURS_OUT);
     await harness.tick();
     expect(alertPushes(harness).filter((push) => push.kind === "gate_change")).toEqual([
@@ -105,7 +99,7 @@ describe("alerts", () => {
 
   test("a 25 minute departure delay alerts with the new time", async () => {
     const { harness } = await trackedFlight();
-    harness.setFlight(scheduledAeroFlight({ estimated_out: "2026-12-01T18:25:00Z" }));
+    harness.setLeg(ua123({ estimatedOut: "2026-12-01T18:25:00Z" }));
     harness.advanceTo(TWO_HOURS_OUT);
     await harness.tick();
     expect(alertPushes(harness).filter((push) => push.kind === "delay")).toEqual([
@@ -120,7 +114,7 @@ describe("alerts", () => {
 
   test("a late inbound plane alerts with the projected departure", async () => {
     const { harness, flightId } = await trackedFlight();
-    harness.setFlight(inboundAeroFlight({ estimated_in: "2026-12-01T17:50:00Z" }));
+    harness.setLeg(ua456({ estimatedIn: "2026-12-01T17:50:00Z" }));
     harness.advanceTo(TWO_HOURS_OUT);
     await harness.tick();
     expect(alertPushes(harness).filter((push) => push.kind === "inbound_delay")).toEqual([
@@ -131,22 +125,20 @@ describe("alerts", () => {
         body: "Your plane from Denver gets in at 9:50 AM. Expect to leave around 10:25 AM.",
       },
     ]);
-    const inboundFetches = harness.aeroRequests().filter((request) => request.url.pathname.endsWith("/UAL456-1795990000-airline-0456"));
-    expect(inboundFetches).toHaveLength(1);
+    expect(harness.relayFetches.filter((key) => key === "UA456:2026-12-01")).toHaveLength(1);
     expect(harness.row<{ inbound_json: string | null }>("SELECT inbound_json FROM flights WHERE id = ?", flightId)?.inbound_json).toContain(
-      "UAL456",
+      "UA456",
     );
   });
 
   test("a landing alerts with the arrival gate and baggage claim", async () => {
     const { harness } = await trackedFlight();
-    harness.setFlight(
-      scheduledAeroFlight({
-        actual_out: "2026-12-01T18:05:00Z",
-        actual_off: "2026-12-01T18:20:00Z",
-        actual_on: "2026-12-01T20:45:00Z",
-        status: "Landed",
-        progress_percent: 100,
+    harness.setLeg(
+      ua123({
+        actualOut: "2026-12-01T18:05:00Z",
+        actualOff: "2026-12-01T18:20:00Z",
+        actualOn: "2026-12-01T20:45:00Z",
+        statuses: [["FlightStatus", "LND", "Landed"]],
       }),
     );
     harness.advanceTo("2026-12-01T20:50:00Z");
@@ -163,16 +155,17 @@ describe("alerts", () => {
 
   test("a second tick with the same data sends nothing new", async () => {
     const { harness } = await trackedFlight();
-    harness.setFlight(scheduledAeroFlight({ gate_origin: "F14" }));
+    harness.setLeg(ua123({ gateOrigin: "F14" }));
     harness.advanceTo(TWO_HOURS_OUT);
     await harness.tick();
     const firstCount = harness.pushes().length;
     expect(firstCount).toBeGreaterThan(0);
 
     harness.network.clear();
+    harness.relayFetches.length = 0;
     harness.advanceTo("2026-12-01T16:05:00Z");
     await harness.tick();
-    expect(harness.aeroRequests().length).toBeGreaterThan(0);
+    expect(harness.relayFetches.length).toBeGreaterThan(0);
     expect(harness.pushes()).toEqual([]);
   });
 
@@ -187,7 +180,7 @@ describe("alerts", () => {
 
   test("without APNs secrets alerts are recorded but nothing is pushed", async () => {
     const { harness, flightId } = await trackedFlight({ apns: false });
-    harness.setFlight(scheduledAeroFlight({ gate_origin: "F14" }));
+    harness.setLeg(ua123({ gateOrigin: "F14" }));
     harness.advanceTo(TWO_HOURS_OUT);
     await harness.tick();
     expect(harness.pushes()).toEqual([]);
@@ -269,7 +262,7 @@ describe("live activities", () => {
     const { harness, flightId } = await trackedFlight({ startToken: false });
     await harness.request("POST", `/v1/flights/${flightId}/live-activity`, { device_id: "phone", push_token: "la-token" });
     harness.network.clear();
-    harness.setFlight(scheduledAeroFlight({ gate_origin: "F14" }));
+    harness.setLeg(ua123({ gateOrigin: "F14" }));
     harness.advanceTo(TWO_HOURS_OUT);
     await harness.tick();
 
@@ -296,14 +289,13 @@ describe("live activities", () => {
     const { harness, flightId } = await trackedFlight({ startToken: false });
     await harness.request("POST", `/v1/flights/${flightId}/live-activity`, { device_id: "phone", push_token: "la-token" });
     harness.network.clear();
-    harness.setFlight(
-      scheduledAeroFlight({
-        actual_out: "2026-12-01T18:05:00Z",
-        actual_off: "2026-12-01T18:20:00Z",
-        actual_on: "2026-12-01T20:45:00Z",
-        actual_in: "2026-12-01T20:55:00Z",
-        status: "Arrived / Gate Arrival",
-        progress_percent: 100,
+    harness.setLeg(
+      ua123({
+        actualOut: "2026-12-01T18:05:00Z",
+        actualOff: "2026-12-01T18:20:00Z",
+        actualOn: "2026-12-01T20:45:00Z",
+        actualIn: "2026-12-01T20:55:00Z",
+        statuses: [["FlightStatus", "ARR", "Arrived at gate"]],
       }),
     );
     harness.advanceTo("2026-12-01T21:30:00Z");
@@ -324,35 +316,56 @@ describe("live activities", () => {
 });
 
 describe("polling", () => {
-  test("a FlightAware 503 retries in five minutes", async () => {
+  test("an airline 503 retries in five minutes", async () => {
     const { harness, flightId } = await trackedFlight();
-    harness.aeroFailure = 503;
+    harness.relayFailure = 503;
     harness.advanceTo(TWO_HOURS_OUT);
     await harness.tick();
     expect(storedFlight(harness, flightId)?.next_poll_at).toBe(at(TWO_HOURS_OUT) + 300);
     expect(storedFlight(harness, flightId)?.last_polled_at).toBe(at(ADDED_AT));
   });
 
-  test("a resolved flight refreshes by fa_flight_id and fetches no position on the ground", async () => {
+  test("a flight on the ground refreshes from the airline without fetching a position", async () => {
     const { harness } = await trackedFlight();
     harness.advanceTo("2026-11-30T18:30:00Z");
     await harness.tick();
-    const paths = harness.aeroRequests().map((request) => request.url.pathname);
-    expect(paths).toContain(`/aeroapi/flights/${FLIGHT_ID}`);
-    expect(paths.some((path) => path.endsWith("/position"))).toBe(false);
+    expect(harness.relayFetches).toContain("UA123:2026-12-01");
+    expect(harness.adsbRequests()).toEqual([]);
+  });
+
+  test("a failed airline answer is not cached, so the next request asks again", async () => {
+    const { harness, flightId } = await trackedFlight();
+    harness.relayFailure = 503;
+    harness.advanceTo(TWO_HOURS_OUT);
+    await harness.tick();
+    harness.relayFailure = null;
+    harness.relayFetches.length = 0;
+    const response = await harness.request("GET", "/v1/flights/search?ident=UA123&date=2026-12-01");
+    expect(response.status).toBe(200);
+    expect(harness.relayFetches).toEqual(["UA123:2026-12-01"]);
+    expect(storedFlight(harness, flightId)?.next_poll_at).toBe(at(TWO_HOURS_OUT) + 300);
+  });
+
+  test("with the relay offline the poll fails and retries in five minutes", async () => {
+    const { harness, flightId } = await trackedFlight();
+    harness.relayDown = true;
+    harness.advanceTo(TWO_HOURS_OUT);
+    await harness.tick();
+    expect(harness.relayFetches).toEqual([]);
+    expect(storedFlight(harness, flightId)?.next_poll_at).toBe(at(TWO_HOURS_OUT) + 300);
   });
 
   test("an airborne flight also fetches its position", async () => {
     const { harness, flightId } = await trackedFlight();
-    harness.setFlight(
-      scheduledAeroFlight({ actual_out: "2026-12-01T18:05:00Z", actual_off: "2026-12-01T18:20:00Z", progress_percent: 42 }),
+    harness.setLeg(
+      ua123({ actualOut: "2026-12-01T18:05:00Z", actualOff: "2026-12-01T18:20:00Z" }),
     );
     harness.advanceTo("2026-12-01T19:10:00Z");
     await harness.tick();
-    expect(harness.aeroRequests().some((request) => request.url.pathname === `/aeroapi/flights/${FLIGHT_ID}/position`)).toBe(true);
+    expect(harness.adsbRequests().map((request) => request.url.pathname)).toEqual(["/v2/reg/N37522"]);
     const [flight] = await harness.listFlights();
     expect(flight?.id).toBe(flightId);
-    expect(flight?.status?.position?.altitude_ft).toBe(36000);
+    expect(flight?.status?.position?.altitude_ft).toBe(32000);
   });
 
   test("a tick polls at most the batch size", async () => {

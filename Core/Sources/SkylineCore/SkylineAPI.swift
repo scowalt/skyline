@@ -16,7 +16,7 @@ public enum SkylineAPIError: Error, Hashable, Sendable {
         case .notConfigured: "Add your Skyline server and token in Settings."
         case .unauthorized: "The Skyline server rejected the API token."
         case .notFound: "That flight is no longer tracked."
-        case .flightNotFound: "FlightAware has no flight with that number on that date."
+        case .flightNotFound: "The airline has no flight with that number on that date."
         case .invalidRequest(let message): message
         case .server(let status): "The Skyline server returned an error (\(status))."
         case .offline: "You're offline."
@@ -169,7 +169,7 @@ public struct SkylineAPI: Hashable, Sendable {
         case (401, _): throw .unauthorized
         case (404, "flight_not_found"): throw .flightNotFound
         case (404, _): throw .notFound
-        case (400, _): throw .invalidRequest(error?.message ?? "The Skyline server rejected that request.")
+        case (400, _), (422, _), (502, _): throw .invalidRequest(error?.message ?? "The Skyline server rejected that request.")
         default: throw .server(status: response.status)
         }
     }

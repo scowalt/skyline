@@ -53,6 +53,8 @@ private let api = SkylineAPI(baseURL: URL(string: "https://skyline.example.worke
     (404, #"{"error":"flight_not_found"}"#, .flightNotFound),
     (404, #"{"error":"not_found"}"#, .notFound),
     (400, #"{"error":"invalid_request","message":"date must be YYYY-MM-DD"}"#, .invalidRequest("date must be YYYY-MM-DD")),
+    (422, #"{"error":"unsupported_airline","message":"Skyline can't look up DL flights yet."}"#, .invalidRequest("Skyline can't look up DL flights yet.")),
+    (502, #"{"error":"upstream_unavailable","message":"The airline did not answer."}"#, .invalidRequest("The airline did not answer.")),
     (503, "upstream", .server(status: 503)),
 ])
 func mapsErrorResponses(status: Int, body: String, expected: SkylineAPIError) {

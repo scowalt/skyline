@@ -40,7 +40,7 @@ struct SettingsView: View {
                 Section {
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—")
                 } footer: {
-                    Text("Flight data from FlightAware AeroAPI, via your Skyline Worker.")
+                    Text("Flight data from United and American, with live positions from adsb.lol, via your Skyline Worker.")
                 }
             }
             .navigationTitle("Settings")

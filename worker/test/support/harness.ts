@@ -3,65 +3,15 @@ import { runPollerTick } from "../../src/poller";
 import { handleRequest } from "../../src/router";
 import type { TrackedFlight } from "../../src/types";
 import { D1Shim } from "./d1";
-import { aeroFlight, at, workerFixture, type AeroFlight } from "./fixtures";
+import { unitedBody, type LegSpec } from "./airline";
+import { at, workerFixture } from "./fixtures";
 import { generateSigningKey } from "./keys";
 import { FakeNetwork, jsonResponse, type RecordedRequest } from "./network";
 
 export const API_TOKEN = "test-api-token";
-export const FLIGHT_ID = "UAL123-1796000000-airline-0123";
-export const INBOUND_ID = "UAL456-1795990000-airline-0456";
+export const FLIGHT_ID = "UA123:2026-12-01:SFO:EWR";
+export const INBOUND_ID = "UA456:2026-12-01:DEN:SFO";
 export const APPLE_SANDBOX = "api.sandbox.push.apple.com";
-
-const SCHEDULED_FIELDS = {
-  estimated_out: null,
-  actual_out: null,
-  estimated_off: null,
-  actual_off: null,
-  estimated_on: null,
-  actual_on: null,
-  estimated_in: null,
-  actual_in: null,
-  progress_percent: 0,
-  status: "Scheduled",
-};
-
-export function scheduledAeroFlight(overrides: AeroFlight = {}): AeroFlight {
-  return { ...aeroFlight(), ...SCHEDULED_FIELDS, ...overrides };
-}
-
-export function inboundAeroFlight(overrides: AeroFlight = {}): AeroFlight {
-  return {
-    ...aeroFlight(),
-    ...SCHEDULED_FIELDS,
-    ident: "UAL456",
-    ident_iata: "UA456",
-    ident_icao: "UAL456",
-    flight_number: "456",
-    fa_flight_id: INBOUND_ID,
-    inbound_fa_flight_id: null,
-    origin: { code: "KDEN", code_icao: "KDEN", code_iata: "DEN", timezone: "America/Denver", name: "Denver Intl", city: "Denver" },
-    destination: { code: "KSFO", code_icao: "KSFO", code_iata: "SFO", timezone: "America/Los_Angeles", name: "San Francisco Int'l", city: "San Francisco" },
-    scheduled_out: "2026-12-01T14:30:00Z",
-    scheduled_off: "2026-12-01T14:45:00Z",
-    scheduled_on: "2026-12-01T16:45:00Z",
-    scheduled_in: "2026-12-01T17:00:00Z",
-    gate_origin: "B20",
-    gate_destination: "F12",
-    terminal_destination: "3",
-    baggage_claim: null,
-    ...overrides,
-  };
-}
-
-const DENVER = {
-  code_icao: "KDEN",
-  code_iata: "DEN",
-  name: "Denver Intl",
-  city: "Denver",
-  timezone: "America/Denver",
-  latitude: 39.8617,
-  longitude: -104.6731,
-};
 
 interface ApnsReply {
   status: number;
@@ -70,10 +20,11 @@ interface ApnsReply {
 
 export class Harness {
   readonly network = new FakeNetwork();
-  readonly flights = new Map<string, AeroFlight>();
+  readonly legs = new Map<string, LegSpec[]>();
   readonly apnsReplies = new Map<string, ApnsReply>();
-  searchResults: AeroFlight[] = [];
-  aeroFailure: number | null = null;
+  readonly relayFetches: string[] = [];
+  relayFailure: number | null = null;
+  relayDown = false;
   now: number;
 
   private constructor(
@@ -82,7 +33,7 @@ export class Harness {
     now: string,
   ) {
     this.now = at(now);
-    this.network.on("GET", /^https:\/\/aeroapi\.flightaware\.com\//, (request) => this.aeroapi(request));
+    this.network.onJson("GET", /^https:\/\/api\.adsb\.lol\/v2\//, workerFixture("adsblol-reg-n17438.json"));
     this.network.on("POST", /^https:\/\/api(\.sandbox)?\.push\.apple\.com\/3\/device\//, (request) => {
       const token = request.url.pathname.split("/").pop() ?? "";
       const reply = this.apnsReplies.get(token) ?? { status: 200 };
@@ -95,7 +46,6 @@ export class Harness {
     const env: Env = {
       DB: db.asD1(),
       SKYLINE_API_TOKEN: API_TOKEN,
-      FLIGHTAWARE_API_KEY: "aero-key",
       APNS_BUNDLE_ID: "com.scowalt.skyline",
       ...(options.apns === false
         ? {}
@@ -104,10 +54,10 @@ export class Harness {
     return new Harness(db, env, options.now);
   }
 
-  setFlight(flight: AeroFlight): void {
-    const id = flight["fa_flight_id"];
-    if (typeof id !== "string") throw new Error("AeroAPI fixture flight needs an fa_flight_id");
-    this.flights.set(id, flight);
+  setLeg(leg: LegSpec): void {
+    const key = `UA${leg.number}:${leg.date}`;
+    const others = (this.legs.get(key) ?? []).filter((existing) => existing.origin !== leg.origin);
+    this.legs.set(key, [...others, leg]);
   }
 
   advanceTo(iso: string): void {
@@ -115,7 +65,30 @@ export class Harness {
   }
 
   context(): Context {
-    return { env: this.env, fetch: this.network.fetch, now: this.now };
+    if (!this.relayDown) {
+      this.db.sqlite.run(
+        "INSERT INTO relay_heartbeat (id, last_seen) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET last_seen = excluded.last_seen",
+        [this.now],
+      );
+    }
+    return { env: this.env, fetch: this.network.fetch, now: this.now, sleep: async () => this.serveRelay() };
+  }
+
+  private serveRelay(): void {
+    if (this.relayDown) return;
+    const pending = this.db.sqlite
+      .query<{ query_key: string }, []>("SELECT query_key FROM airline_fetches WHERE fetched_at IS NULL")
+      .all();
+    for (const { query_key: key } of pending) {
+      this.relayFetches.push(key);
+      const legs = this.legs.get(key);
+      const status = this.relayFailure ?? (legs === undefined ? 404 : 200);
+      const body = status === 200 ? JSON.stringify(unitedBody(legs ?? [])) : null;
+      this.db.sqlite.run(
+        "UPDATE airline_fetches SET fetched_at = ?, http_status = ?, body = CASE ? WHEN 200 THEN ? WHEN 404 THEN NULL ELSE body END WHERE query_key = ?",
+        [this.now, status, status, body, key],
+      );
+    }
   }
 
   request(method: string, path: string, body?: unknown, token: string | null = API_TOKEN): Promise<Response> {
@@ -148,30 +121,12 @@ export class Harness {
     return this.network.requests.filter((request) => request.url.host.endsWith("push.apple.com"));
   }
 
-  aeroRequests(): RecordedRequest[] {
-    return this.network.sent("aeroapi.flightaware.com");
+  adsbRequests(): RecordedRequest[] {
+    return this.network.sent("api.adsb.lol");
   }
 
   row<T>(sql: string, ...params: (string | number)[]): T | null {
     return this.db.sqlite.query<T, (string | number)[]>(sql).get(...params);
-  }
-
-  private aeroapi(request: RecordedRequest): Response {
-    if (this.aeroFailure !== null) return jsonResponse({ title: "unavailable" }, this.aeroFailure);
-    const path = request.url.pathname.replace(/^\/aeroapi/, "");
-    const airport = /^\/airports\/(\w+)$/.exec(path)?.[1];
-    if (airport === "KSFO") return jsonResponse(workerFixture("aeroapi-airport-ksfo.json"));
-    if (airport === "KEWR") return jsonResponse(workerFixture("aeroapi-airport-kewr.json"));
-    if (airport === "KDEN") return jsonResponse(DENVER);
-    if (airport !== undefined) return jsonResponse({ title: "not found" }, 404);
-    if (/^\/schedules\//.test(path)) return jsonResponse(workerFixture("aeroapi-schedules-ua123.json"));
-    const position = /^\/flights\/([^/]+)\/position$/.exec(path)?.[1];
-    if (position !== undefined) return jsonResponse(workerFixture("aeroapi-position.json"));
-    const ident = decodeURIComponent(/^\/flights\/([^/]+)$/.exec(path)?.[1] ?? "");
-    const flight = this.flights.get(ident);
-    if (flight !== undefined) return jsonResponse({ flights: [flight], links: null, num_pages: 1 });
-    if (/^[A-Z0-9]{2,3}\d+$/.test(ident)) return jsonResponse({ flights: this.searchResults, links: null, num_pages: 1 });
-    return jsonResponse({ title: "not found" }, 404);
   }
 }
 

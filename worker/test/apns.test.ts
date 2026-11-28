@@ -84,7 +84,7 @@ describe("APNs client", () => {
   });
 
   test("config is null until every secret is set and defaults the bundle id", () => {
-    const env: Env = { DB: new D1Shim().asD1(), SKYLINE_API_TOKEN: "t", FLIGHTAWARE_API_KEY: "k" };
+    const env: Env = { DB: new D1Shim().asD1(), SKYLINE_API_TOKEN: "t" };
     expect(apnsConfig(env)).toBeNull();
     expect(apnsConfig({ ...env, APNS_KEY_ID: "K", APNS_TEAM_ID: "T" })).toBeNull();
     expect(apnsConfig({ ...env, APNS_KEY_ID: "K", APNS_TEAM_ID: "T", APNS_PRIVATE_KEY: "P" })?.bundleId).toBe("com.scowalt.skyline");

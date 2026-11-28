@@ -1,0 +1,98 @@
+{
+ "flights": [
+  {
+   "flightStatus": "Arrived at gate",
+   "flightStatusKey": "flight.status.arrivedAtGate",
+   "flightStatusParam": "",
+   "flightStatusColor": "GREEN",
+   "flightNumber": "1",
+   "wifiAvailable": true,
+   "powerPortAvailable": true,
+   "airlineCode": "AA",
+   "flightStatusInfo": {
+    "inFlight": false,
+    "landed": true,
+    "diverted": false,
+    "canceled": false,
+    "priorTakeoff": false,
+    "flifoFlightStatusPrimary": "ARRIVED AT GATE",
+    "flifoFlightStatusSecondary": "",
+    "flifoFlightStatusPrimaryColor": "#FF008712",
+    "flifoFlightStatusSecondaryColor": "",
+    "flightBoardingStatus": null
+   },
+   "disruptionMessage": {
+    "teamMemberMessage": {
+     "longMessage": "",
+     "shortMessage": ""
+    },
+    "passengerMessage": {
+     "longMessage": "",
+     "mediumCondensedMessage": "",
+     "mediumFullMessage": "",
+     "shortMessage": "",
+     "shortAdditionalInfoMessage": "",
+     "rebookMessage": ""
+    }
+   },
+   "codeShareInfo": {
+    "operatedBy": null,
+    "operatedByIATACode": "AA",
+    "regionalCarrier": null,
+    "marketCode": "AA",
+    "marketingCarrier": "American Airlines"
+   },
+   "arrivalInfo": {
+    "airportCode": "LAX",
+    "cityName": "Los Angeles",
+    "gate": "43",
+    "terminal": "4",
+    "state": "CA",
+    "country": "United States",
+    "baggageClaim": "T4C2",
+    "estimatedArrivalTime": "2026-11-28T11:47:00.000-08:00",
+    "scheduledArrivalTime": "2026-11-28T12:18:00.000-08:00",
+    "actualArrivalTime": "2026-11-28T11:47:00.000-08:00",
+    "actualOnTime": "2026-11-28T11:38:00.000-08:00",
+    "actualInTime": "2026-11-28T11:47:00.000-08:00"
+   },
+   "departureInfo": {
+    "airportCode": "JFK",
+    "cityName": "New York",
+    "gate": "31",
+    "terminal": "8",
+    "state": "NY",
+    "country": "United States",
+    "estimatedDepartureTime": "2026-11-28T08:59:00.000-05:00",
+    "scheduledDepartureTime": "2026-11-28T09:00:00.000-05:00",
+    "actualDepartureTime": "2026-11-28T08:59:00.000-05:00",
+    "scheduledBoardingTime": null,
+    "estimatedBoardingTime": null,
+    "actualOffTime": "2026-11-28T09:24:00.000-05:00",
+    "actualOutTime": "2026-11-28T08:59:00.000-05:00"
+   },
+   "previousFlightInfo": {
+    "priorLegFlightNumber": "0095",
+    "priorLegOriginDate": "2026-11-24"
+   },
+   "stopOverInfo": "NONE",
+   "dupDepStaNum": "0",
+   "legStatusInfo": {
+    "legStatus": " ",
+    "depStatus": "F",
+    "arrStatus": "I",
+    "legStatusDescription": "NORMAL",
+    "arrStatusDescription": "AIRCRAFT ARRIVED AT GATE",
+    "depStatusDescription": "AIRCRAFT TAKEN OFF"
+   },
+   "equipment": {
+    "tailNumber": "7BM",
+    "equipmentCode": "772",
+    "iataName": "BOEING 777-200 PREMIUM ECONOMY WITH 2 PILOT CREW REST",
+    "displayName": "Boeing 777-200ER"
+   },
+   "codeShare": false,
+   "fastWifiAvailable": false
+  }
+ ]
+}

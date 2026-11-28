@@ -1,4 +1,4 @@
-import { AeroApiError } from "./aeroapi";
+import { UpstreamError } from "./adsb";
 import { isAuthorized } from "./auth";
 import type { Context } from "./context";
 import {
@@ -23,6 +23,8 @@ import {
   type AddFlightRequest,
   type Parsed,
 } from "./requests";
+import { SUPPORTED_AIRLINE_NAMES, UnsupportedAirlineError } from "./lookup";
+import { parseRelayResults, recordRelayResults, waitForRelayRequests } from "./relay";
 import { resolvedPollDecision, unresolvedPollDecision } from "./schedule";
 import { flightLookupFor } from "./services";
 import { DAY, toIso } from "./time";
@@ -47,6 +49,8 @@ const routes: Route[] = [
   { method: "POST", pattern: /^\/v1\/devices$/, handler: registerDevice },
   { method: "POST", pattern: new RegExp(`^/v1/flights/${FLIGHT_ID}/live-activity$`), handler: registerLiveActivity },
   { method: "DELETE", pattern: new RegExp(`^/v1/flights/${FLIGHT_ID}/live-activity$`), handler: removeLiveActivity },
+  { method: "GET", pattern: /^\/v1\/relay\/requests$/, handler: relayRequests },
+  { method: "POST", pattern: /^\/v1\/relay\/results$/, handler: relayResults },
 ];
 
 export async function handleRequest(request: Request, context: Context): Promise<Response> {
@@ -66,8 +70,11 @@ export async function handleRequest(request: Request, context: Context): Promise
   try {
     return await route.handler(context, request, url, id);
   } catch (error) {
-    if (error instanceof AeroApiError) {
-      return errorResponse(502, "upstream_unavailable", "FlightAware did not answer. Try again shortly.");
+    if (error instanceof UpstreamError) {
+      return errorResponse(502, "upstream_unavailable", "The airline did not answer. Try again shortly.");
+    }
+    if (error instanceof UnsupportedAirlineError) {
+      return errorResponse(422, "unsupported_airline", `${error.message} Supported: ${SUPPORTED_AIRLINE_NAMES.join(", ")}.`);
     }
     console.error("Request failed", error);
     return errorResponse(500, "internal_error");
@@ -121,7 +128,7 @@ async function lookupMatches(context: Context, request: AddFlightRequest): Promi
   try {
     return await flightLookupFor(context).search(request.ident, request.date);
   } catch (error) {
-    if (request.force && error instanceof AeroApiError) return [];
+    if (request.force && (error instanceof UpstreamError || error instanceof UnsupportedAirlineError)) return [];
     throw error;
   }
 }
@@ -163,7 +170,7 @@ async function addFlight(context: Context, request: Request): Promise<Response> 
     ? (matches[0] ?? null)
     : (matches.find((match) => match.fa_flight_id === add.faFlightId) ?? null);
   if (status === null && !add.force) {
-    return errorResponse(404, "flight_not_found", `FlightAware has no ${add.ident.normalized} on ${add.date}.`);
+    return errorResponse(404, "flight_not_found", `The airline has no ${add.ident.normalized} on ${add.date}.`);
   }
 
   if (status !== null && status.fa_flight_id !== null) {
@@ -210,5 +217,19 @@ async function removeLiveActivity(context: Context, _request: Request, url: URL,
   const deviceId = url.searchParams.get("device_id");
   if (deviceId === null || deviceId === "") return invalid("device_id is required.");
   await deleteLiveActivityToken(context.env.DB, id, deviceId);
+  return noContent();
+}
+
+async function relayRequests(context: Context, _request: Request, url: URL): Promise<Response> {
+  const waitSeconds = Number(url.searchParams.get("wait") ?? "0");
+  const waitMs = Number.isFinite(waitSeconds) && waitSeconds > 0 ? waitSeconds * 1000 : 0;
+  return json({ requests: await waitForRelayRequests(context.env.DB, context.now, waitMs, context.sleep) });
+}
+
+async function relayResults(context: Context, request: Request): Promise<Response> {
+  const body = await readJson(request);
+  const results = body.ok ? parseRelayResults(body.value) : null;
+  if (results === null) return invalid("Body must be {\"results\": [{\"key\", \"status\", \"body\"}]}.");
+  await recordRelayResults(context.env.DB, results, context.now);
   return noContent();
 }

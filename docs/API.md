@@ -31,9 +31,10 @@ like `{"error": "<code>", "message": "<human text>"}` (`message` optional).
 ```
 
 `out` is gate departure, `off` is takeoff, `on` is touchdown, `in` is gate
-arrival. These are AeroAPI's names. When AeroAPI omits `scheduled_off`, the
-Worker uses `scheduled_out`. When it omits `scheduled_on`, it uses
-`scheduled_in`.
+arrival. Airlines publish scheduled gate times only, so the scheduled `off` is
+the scheduled `out` plus the planned taxi-out time (15 minutes when the airline
+gives none), and the scheduled `on` is the scheduled `in` minus the taxi-in time
+(10 minutes).
 
 ### `Endpoint`
 
@@ -52,8 +53,8 @@ Worker uses `scheduled_out`. When it omits `scheduled_on`, it uses
 }
 ```
 
-`code` is IATA when known, else ICAO. Coordinates come from AeroAPI
-`/airports/{code}`, cached in D1. `baggage_claim` is only set on the
+`code` is IATA when known, else ICAO. Coordinates and timezones come from the
+bundled [mwgg/Airports](https://github.com/mwgg/Airports) table. `baggage_claim` is only set on the
 destination.
 
 ### `AircraftPosition`
@@ -70,18 +71,18 @@ destination.
 
 ```json
 {
-  "fa_flight_id": "UAL123-1796000000-airline-0123",
+  "fa_flight_id": "UA123:2026-12-01:SFO:EWR",
   "ident": "UA123",
   "ident_icao": "UAL123",
   "airline_iata": "UA",
   "flight_number": "123",
-  "aircraft_type": "B39M",
+  "aircraft_type": "Boeing 737 MAX 9",
   "registration": "N37522",
   "status_text": "Scheduled",
   "cancelled": false,
   "diverted": false,
   "progress_percent": 0,
-  "inbound_fa_flight_id": "UAL456-1795990000-airline-0456",
+  "inbound_fa_flight_id": "UA456:2026-12-01:DEN:SFO",
   "schedule_only": false,
   "origin": Endpoint,
   "destination": Endpoint,
@@ -90,9 +91,12 @@ destination.
 }
 ```
 
-`schedule_only` is `true` when the status came from AeroAPI `/schedules`
-because the flight is too far out for `/flights`. Such a status has no gates
-and no estimates.
+`fa_flight_id` keeps its old name but now holds Skyline's flight key:
+airline, number, origin date, origin and destination. The origin can be empty
+when the airline doesn't say where an inbound flight starts
+(`AA95:2026-11-24::JFK`). `schedule_only` is always `false`. `registration` is
+`null` for American, which publishes a fleet number instead. `position` comes
+from adsb.lol while the flight is airborne.
 
 ### `TrackedFlight`
 
@@ -116,7 +120,7 @@ and no estimates.
 
 `ident` is normalized: uppercase with no spaces (`"ua 123"` becomes `"UA123"`).
 `flight_date` is the local departure date at the origin. `status` is `null`
-until AeroAPI resolves the flight. `archived` means polling stopped. It does
+until the airline resolves the flight. `archived` means polling stopped. It does
 not mean the flight is hidden.
 
 ## Endpoints
@@ -125,12 +129,14 @@ not mean the flight is hidden.
 | --- | --- | --- | --- |
 | `GET` | `/health` | | `200 {"ok":true,"service":"skyline-worker"}` (no auth) |
 | `GET` | `/v1/flights` | | `200 {"flights":[TrackedFlight]}`: every non-archived flight, plus archived flights whose departure was within the last 48 hours, sorted by departure ascending |
-| `POST` | `/v1/flights` | `{ident, date, source, fa_flight_id?, confirmation_code?, seat?, notes?, force?}` | `201 {"flight":TrackedFlight}` when created, `200` when the same `(ident, date)` or `fa_flight_id` already exists (non-null optional fields are merged in). `400 invalid_request`. `404 flight_not_found` when AeroAPI has no match and `force` is not `true`. With `force`, the flight is stored unresolved and the poller keeps trying. |
+| `POST` | `/v1/flights` | `{ident, date, source, fa_flight_id?, confirmation_code?, seat?, notes?, force?}` | `201 {"flight":TrackedFlight}` when created, `200` when the same `(ident, date)` or `fa_flight_id` already exists (non-null optional fields are merged in). `400 invalid_request`. `404 flight_not_found` when the airline has no match, `422 unsupported_airline` for airlines other than United and American, and `502 upstream_unavailable` when the airline or the relay did not answer; with `force` neither 422 nor 502 is returned. With `force`, the flight is stored unresolved and the poller keeps trying. |
 | `GET` | `/v1/flights/search?ident=UA123&date=2026-12-01` | | `200 {"matches":[FlightStatus]}`, never persisted |
 | `DELETE` | `/v1/flights/:id` | | `204`, or `404 not_found` |
 | `POST` | `/v1/devices` | `{device_id, apns_token, live_activity_start_token?, environment}` | `204`. `environment` is `"sandbox"` or `"production"`. |
 | `POST` | `/v1/flights/:id/live-activity` | `{device_id, push_token}` | `204`, or `404 not_found` |
 | `DELETE` | `/v1/flights/:id/live-activity?device_id=…` | | `204` |
+| `GET` | `/v1/relay/requests?wait=20` | | `200 {"requests":[{key, airline, flight_number, date}]}`. Long-polls up to `wait` seconds (20 at most) and records the relay as alive. Only the relay calls this. |
+| `POST` | `/v1/relay/results` | `{results:[{key, status, body}]}` | `204`, or `400 invalid_request`. `body` is the airline's raw response text. |
 
 ## Flight phase
 

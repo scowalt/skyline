@@ -1,92 +1,62 @@
-import { AeroApiError, type AeroApi } from "./aeroapi";
-import type { AirportDirectory } from "./airports";
+import type { AdsbSources } from "./adsb";
+import { AIRLINES, parseAirlineStatus, parseFlightKeyId, supportedAirline, type AirlineQuery } from "./airlines";
 import type { FlightIdent } from "./ident";
-import {
-  airportKey,
-  normalizeFlight,
-  normalizePosition,
-  normalizeScheduledFlight,
-  withAirports,
-} from "./normalize";
+import type { AirlineFeed, FeedOptions } from "./relay";
 import { isAirborne } from "./status";
-import { DAY, MINUTE, localDate, shiftDate, startOfDate, toIso } from "./time";
 import type { FlightStatus, UnixSeconds } from "./types";
 
 export interface FlightLookup {
   search(ident: FlightIdent, date: string): Promise<FlightStatus[]>;
-  refresh(faFlightId: string): Promise<FlightStatus | null>;
+  refresh(flightId: string): Promise<FlightStatus | null>;
 }
 
-const FLIGHTS_PAST_LIMIT = 10 * DAY;
-const FLIGHTS_FUTURE_LIMIT = 2 * DAY;
-const WINDOW_MARGIN = 5 * MINUTE;
-
-export interface SearchWindow {
-  start: string;
-  end: string;
+export class UnsupportedAirlineError extends Error {
+  constructor(readonly airline: string) {
+    super(`Skyline can't look up ${airline} flights yet.`);
+  }
 }
 
-export function flightsSearchWindow(date: string, now: UnixSeconds): SearchWindow | null {
-  const start = Math.max(startOfDate(date) - DAY, now - FLIGHTS_PAST_LIMIT + WINDOW_MARGIN);
-  const end = Math.min(startOfDate(date) + 2 * DAY, now + FLIGHTS_FUTURE_LIMIT - WINDOW_MARGIN);
-  return start < end ? { start: toIso(start), end: toIso(end) } : null;
-}
+export const SUPPORTED_AIRLINE_NAMES = Object.values(AIRLINES).map((airline) => airline.name);
 
-export function departsOnLocalDate(status: FlightStatus, date: string): boolean {
-  return localDate(status.times.out.scheduled, status.origin.timezone) === date;
-}
+const SEARCH: FeedOptions = { maxAge: 60, waitMs: 15_000 };
+const REFRESH: FeedOptions = { maxAge: 60, waitMs: 20_000 };
 
-function compact<T>(values: readonly (T | null)[]): T[] {
-  return values.filter((value): value is T => value !== null);
-}
-
-export function createFlightLookup(api: AeroApi, airports: AirportDirectory, now: UnixSeconds): FlightLookup {
-  async function located(status: FlightStatus): Promise<FlightStatus> {
-    const [origin, destination] = await Promise.all([
-      airports.lookup(airportKey(status.origin)),
-      airports.lookup(airportKey(status.destination)),
-    ]);
-    return withAirports(status, origin, destination);
+export function createFlightLookup(feed: AirlineFeed, adsb: AdsbSources, now: UnixSeconds): FlightLookup {
+  async function legs(query: AirlineQuery, options: FeedOptions): Promise<FlightStatus[]> {
+    const body = await feed.status(query, options);
+    return body === null ? [] : parseAirlineStatus(query, body, now);
   }
 
-  async function onDate(statuses: FlightStatus[], date: string): Promise<FlightStatus[]> {
-    const withPlaces = await Promise.all(statuses.map(located));
-    return withPlaces
-      .filter((status) => departsOnLocalDate(status, date))
-      .sort((a, b) => a.times.out.scheduled.localeCompare(b.times.out.scheduled));
-  }
-
-  async function liveMatches(ident: FlightIdent, date: string): Promise<FlightStatus[]> {
-    const window = flightsSearchWindow(date, now);
-    if (window === null) return [];
+  async function withPosition(status: FlightStatus): Promise<FlightStatus> {
+    if (!isAirborne(status) || status.ident_icao === null) return status;
     try {
-      const raw = await api.flightsByIdent(ident.normalized, window.start, window.end);
-      return onDate(compact(raw.map(normalizeFlight)), date);
-    } catch (error) {
-      if (error instanceof AeroApiError && !error.transient) return [];
-      throw error;
+      const aircraft = await (status.registration === null
+        ? adsb.aircraftByCallsign(status.ident_icao)
+        : adsb.aircraftByRegistration(status.registration));
+      const position = aircraft.find((candidate) => candidate.position !== null)?.position ?? null;
+      return { ...status, position, aircraft_type: status.aircraft_type ?? aircraft[0]?.aircraftType ?? null };
+    } catch {
+      return status;
     }
-  }
-
-  async function scheduledMatches(ident: FlightIdent, date: string): Promise<FlightStatus[]> {
-    const raw = await api.schedules(shiftDate(date, -1), shiftDate(date, 1), ident.airline, ident.number);
-    const statuses = compact(raw.map(normalizeScheduledFlight));
-    const unique = new Map(statuses.map((status) => [`${status.origin.code}:${status.times.out.scheduled}`, status]));
-    return onDate([...unique.values()], date);
   }
 
   return {
     async search(ident, date) {
-      const live = await liveMatches(ident, date);
-      return live.length > 0 ? live : scheduledMatches(ident, date);
+      const airline = supportedAirline(ident.airline);
+      if (airline === null) throw new UnsupportedAirlineError(ident.airline);
+      return legs({ airline, number: ident.number, date }, SEARCH);
     },
-    async refresh(faFlightId) {
-      const status = normalizeFlight(await api.flight(faFlightId));
-      if (status === null) return null;
-      const placed = await located(status);
-      if (!isAirborne(placed)) return placed;
-      const position = await api.position(faFlightId).then(normalizePosition, () => null);
-      return { ...placed, position };
+    async refresh(flightId) {
+      const key = parseFlightKeyId(flightId);
+      if (key === null) return null;
+      const matches = await legs(key, REFRESH);
+      const leg =
+        matches.find(
+          (candidate) =>
+            (key.origin === null || candidate.origin.code === key.origin) &&
+            (key.destination === null || candidate.destination.code === key.destination),
+        ) ?? null;
+      return leg === null ? null : withPosition(leg);
     },
   };
 }

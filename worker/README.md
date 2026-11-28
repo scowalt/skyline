@@ -1,8 +1,29 @@
 # Skyline Worker
 
 The Cloudflare Worker behind Skyline. It stores tracked flights in D1, polls
-FlightAware AeroAPI on a five-minute cron, and sends alerts and Live Activity
+airline flight status on a five-minute cron, and sends alerts and Live Activity
 updates over APNs. The REST contract is in [`../docs/API.md`](../docs/API.md).
+
+## Where flight data comes from
+
+Flight status comes from the airlines' own websites: united.com and aa.com.
+Their bot protection blocks Cloudflare's network, so a small relay
+([`relay/relay.ts`](relay/relay.ts)) runs on a machine with a residential IP.
+The relay long-polls `GET /v1/relay/requests`, fetches each requested flight
+with curl and browser headers, and posts the raw response to
+`POST /v1/relay/results`. The Worker queues requests in the `airline_fetches`
+table, waits up to 20 seconds for the answer, and parses it itself. Answers
+are reused for 60 seconds. If the relay has not polled for three minutes, the
+Worker stops waiting and returns `502 upstream_unavailable` straight away.
+
+Live positions come from adsb.lol, by registration (United) or callsign
+(American). Airport names, coordinates and timezones are bundled in
+`src/airportData.ts`; `bun scripts/generate-airports.ts` regenerates it from
+[mwgg/Airports](https://github.com/mwgg/Airports).
+
+Delta and Southwest block requests even from a residential IP, so they return
+`422 unsupported_airline`. The airlines' terms forbid automated access; this
+is for personal use at a few requests per flight per poll.
 
 ## Develop
 
@@ -13,7 +34,7 @@ bun test
 ```
 
 The tests run the router and the cron poller against an in-memory SQLite
-database that applies `migrations/*.sql`, with fake AeroAPI and APNs servers.
+database that applies `migrations/*.sql`, with a fake relay, adsb.lol and APNs.
 
 ## Deploy
 
@@ -28,7 +49,6 @@ database that applies `migrations/*.sql`, with fake AeroAPI and APNs servers.
 
    ```bash
    bunx wrangler secret put SKYLINE_API_TOKEN
-   bunx wrangler secret put FLIGHTAWARE_API_KEY
    bunx wrangler secret put APNS_KEY_ID
    bunx wrangler secret put APNS_TEAM_ID
    bunx wrangler secret put APNS_PRIVATE_KEY
@@ -37,7 +57,6 @@ database that applies `migrations/*.sql`, with fake AeroAPI and APNs servers.
    | Secret | Value |
    | --- | --- |
    | `SKYLINE_API_TOKEN` | Any long random string, for example from `openssl rand -hex 32`. The app and ScoBot send it as a bearer token. |
-   | `FLIGHTAWARE_API_KEY` | An AeroAPI key from flightaware.com/aeroapi/portal. |
    | `APNS_KEY_ID` | The 10-character Key ID of an APNs auth key (`.p8`) from the Apple Developer portal. |
    | `APNS_TEAM_ID` | The 10-character Apple Developer Team ID. |
    | `APNS_PRIVATE_KEY` | The full contents of the `.p8` file, including the `BEGIN` and `END` lines. Pipe it in with `bunx wrangler secret put APNS_PRIVATE_KEY < AuthKey_XXXXXXXXXX.p8`. |
@@ -64,6 +83,19 @@ database that applies `migrations/*.sql`, with fake AeroAPI and APNs servers.
    curl https://skyline-worker.<your-subdomain>.workers.dev/health
    ```
 
+6. Run the relay on a machine with a residential IP. On beegent it is the
+   systemd user service `skyline-relay`, which runs
+   `~/.local/share/skyline-relay/relay.ts` with `SKYLINE_API_TOKEN` from
+   `~/.config/skyline/relay.env`:
+
+   ```bash
+   cp relay/relay.ts ~/.local/share/skyline-relay/relay.ts
+   systemctl --user restart skyline-relay
+   journalctl --user -u skyline-relay -f
+   ```
+
+   `SKYLINE_WORKER_URL` overrides the Worker it polls.
+
 ## Add a flight from ScoBot
 
 ScoBot adds flights with the same endpoint the app uses. `source` records who
@@ -78,6 +110,7 @@ curl -X POST "https://skyline-worker.<your-subdomain>.workers.dev/v1/flights" \
 ```
 
 `date` is the local departure date at the origin airport. The Worker answers
-`201` with the new flight, `404 flight_not_found` when FlightAware has no
-matching flight, or `400 invalid_request`. Send `"force": true` to store a
-flight FlightAware does not know yet; the poller keeps looking for it.
+`201` with the new flight, `404 flight_not_found` when the airline has no
+matching flight, `422 unsupported_airline`, `502 upstream_unavailable`, or
+`400 invalid_request`. Send `"force": true` to store a flight the airline does
+not know yet; the poller keeps looking for it.

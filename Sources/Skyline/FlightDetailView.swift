@@ -58,7 +58,7 @@ struct FlightDetailView: View {
                 }
             } else {
                 Section {
-                    Label("FlightAware hasn't published \(flight.displayIdent) on \(flight.flightDate.description) yet. Skyline checks again every few hours.", systemImage: "clock.arrow.circlepath")
+                    Label("The airline hasn't published \(flight.displayIdent) on \(flight.flightDate.description) yet. Skyline checks again every few hours.", systemImage: "clock.arrow.circlepath")
                         .font(.footnote)
                 }
             }

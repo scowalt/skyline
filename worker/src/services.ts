@@ -1,9 +1,12 @@
-import { createAeroApi } from "./aeroapi";
-import { createAirportDirectory } from "./airports";
+import { createAdsbSources } from "./adsb";
 import type { Context } from "./context";
 import { createFlightLookup, type FlightLookup } from "./lookup";
+import { createAirlineFeed } from "./relay";
 
 export function flightLookupFor(context: Context): FlightLookup {
-  const api = createAeroApi(context.env.FLIGHTAWARE_API_KEY, context.fetch);
-  return createFlightLookup(api, createAirportDirectory(context.env.DB, api, context.now), context.now);
+  return createFlightLookup(
+    createAirlineFeed(context.env.DB, context.now, context.sleep),
+    createAdsbSources(context.fetch, context.now),
+    context.now,
+  );
 }
