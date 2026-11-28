@@ -1,0 +1,10 @@
+version: 1
+bundleID: com.scowalt.skyline
+product: Skyline
+infoPath: Support/Skyline-Info.plist
+entitlementsPath: Support/Skyline.entitlements
+extensions:
+  - product: SkylineWidget
+    bundleID: com.scowalt.skyline.widget
+    infoPath: Support/SkylineWidget-Info.plist
+    entitlementsPath: Support/SkylineWidget.entitlements

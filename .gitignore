@@ -1,0 +1,10 @@
+.build/
+.bsp/
+.swiftpm/
+xtool/
+__pycache__/
+*.xcodeproj/
+DerivedData/
+worker/node_modules/
+worker/.wrangler/
+worker/.dev.vars
