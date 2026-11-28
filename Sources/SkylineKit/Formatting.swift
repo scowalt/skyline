@@ -1,0 +1,60 @@
+import Foundation
+import SkylineCore
+import SwiftUI
+
+extension Endpoint {
+    public func time(_ date: Date) -> String {
+        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: timeZone ?? .current))
+    }
+
+    public func day(_ date: Date) -> String {
+        date.formatted(Date.FormatStyle(timeZone: timeZone ?? .current).weekday(.abbreviated).month(.abbreviated).day())
+    }
+}
+
+extension DelayStatus {
+    public var tint: Color {
+        switch self {
+        case .onTime, .early: .green
+        case .delayed(let minutes) where minutes < 15: .yellow
+        case .delayed: .red
+        }
+    }
+}
+
+extension FlightPhase {
+    public var tint: Color {
+        switch self {
+        case .scheduled: .secondary
+        case .boarding, .taxiing: .orange
+        case .enRoute: .blue
+        case .landed, .arrived: .green
+        case .cancelled, .diverted: .red
+        }
+    }
+}
+
+extension TrackedFlight {
+    public func headline(at now: Date) -> String {
+        guard let status else { return "Waiting for FlightAware" }
+        let phase = status.phase(at: now)
+        switch phase {
+        case .scheduled:
+            return "Departs in \(DurationText.compact(status.departure.timeIntervalSince(now)))"
+        case .boarding:
+            let until = status.departure.timeIntervalSince(now)
+            return until > 0 ? "Boarding · departs in \(DurationText.compact(until))" : "Boarding"
+        case .taxiing:
+            return "Taxiing · \(status.destination.code) at \(status.destination.time(status.arrival))"
+        case .enRoute, .diverted:
+            let remaining = status.arrival.timeIntervalSince(now)
+            return remaining > 0 ? "\(phase.label) · lands in \(DurationText.compact(remaining))" : phase.label
+        case .landed:
+            return status.destination.gate.map { "Landed · taxiing to gate \($0)" } ?? "Landed"
+        case .arrived:
+            return status.destination.baggageClaim.map { "Arrived · bags at carousel \($0)" } ?? "Arrived"
+        case .cancelled:
+            return "Cancelled"
+        }
+    }
+}

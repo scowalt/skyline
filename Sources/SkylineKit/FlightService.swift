@@ -1,0 +1,109 @@
+import Foundation
+import SkylineCore
+
+public protocol FlightService: Sendable {
+    func flights() async throws(SkylineAPIError) -> [TrackedFlight]
+    func search(ident: String, date: FlightDate) async throws(SkylineAPIError) -> [FlightStatus]
+    func add(_ request: AddFlightRequest) async throws(SkylineAPIError) -> TrackedFlight
+    func delete(_ id: FlightID) async throws(SkylineAPIError)
+    func registerDevice(_ registration: DeviceRegistration) async throws(SkylineAPIError)
+    func registerLiveActivity(flight: FlightID, deviceID: String, pushToken: String) async throws(SkylineAPIError)
+}
+
+public struct LiveFlightService: FlightService {
+    public let api: SkylineAPI
+    private let transport: HTTPTransport
+
+    public init(config: ServerConfig, transport: HTTPTransport = HTTPTransport()) {
+        api = SkylineAPI(baseURL: config.baseURL, token: config.token)
+        self.transport = transport
+    }
+
+    public func flights() async throws(SkylineAPIError) -> [TrackedFlight] {
+        try SkylineAPI.decode(FlightsResponse.self, from: await transport.send(api.listFlights())).flights
+    }
+
+    public func search(ident: String, date: FlightDate) async throws(SkylineAPIError) -> [FlightStatus] {
+        try SkylineAPI.decode(SearchResponse.self, from: await transport.send(api.search(ident: ident, date: date))).matches
+    }
+
+    public func add(_ request: AddFlightRequest) async throws(SkylineAPIError) -> TrackedFlight {
+        try SkylineAPI.decode(FlightResponse.self, from: await transport.send(api.addFlight(request))).flight
+    }
+
+    public func delete(_ id: FlightID) async throws(SkylineAPIError) {
+        try SkylineAPI.check(await transport.send(api.deleteFlight(id)))
+    }
+
+    public func registerDevice(_ registration: DeviceRegistration) async throws(SkylineAPIError) {
+        try SkylineAPI.check(await transport.send(api.registerDevice(registration)))
+    }
+
+    public func registerLiveActivity(flight: FlightID, deviceID: String, pushToken: String) async throws(SkylineAPIError) {
+        try SkylineAPI.check(await transport.send(api.registerLiveActivity(flight: flight, deviceID: deviceID, pushToken: pushToken)))
+    }
+
+    public static func refreshIfStale(maxAge: TimeInterval, writer: SnapshotStore.Writer) async -> FlightSnapshot? {
+        let store = SnapshotStore.shared
+        let cached = store?.latest()
+        if let cached, Date.now.timeIntervalSince(cached.fetchedAt) < maxAge { return cached }
+        guard let config = KeychainVault().serverConfig else { return cached }
+        do {
+            let snapshot = FlightSnapshot(fetchedAt: .now, flights: try await LiveFlightService(config: config).flights())
+            try? store?.save(snapshot, as: writer)
+            return snapshot
+        } catch {
+            return cached
+        }
+    }
+}
+
+public actor DemoFlightService: FlightService {
+    private var stored: [TrackedFlight]
+
+    public init(now: Date = .now) {
+        stored = SampleFlights.all(now: now)
+    }
+
+    public func flights() async throws(SkylineAPIError) -> [TrackedFlight] {
+        stored
+    }
+
+    public func search(ident: String, date: FlightDate) async throws(SkylineAPIError) -> [FlightStatus] {
+        guard let parsed = FlightIdent(ident) else { throw .invalidRequest("Enter an airline code and flight number, like UA 123.") }
+        var status = SampleFlights.tomorrow(now: date.startOfDayUTC.addingTimeInterval(-10 * 3600)).status!
+        status.ident = parsed.normalized
+        status.identICAO = nil
+        status.airlineIATA = parsed.airline
+        status.flightNumber = parsed.number
+        status.faFlightID = "\(parsed.normalized)-\(date)-demo"
+        return [status]
+    }
+
+    public func add(_ request: AddFlightRequest) async throws(SkylineAPIError) -> TrackedFlight {
+        let matches = try await search(ident: request.ident, date: request.date)
+        let now = Date.now
+        let flight = TrackedFlight(
+            id: FlightID("flt_demo_\(stored.count)"),
+            ident: matches[0].ident,
+            flightDate: request.date,
+            source: request.source,
+            confirmationCode: request.confirmationCode,
+            seat: request.seat,
+            notes: request.notes,
+            status: matches[0],
+            createdAt: now,
+            updatedAt: now
+        )
+        stored.append(flight)
+        return flight
+    }
+
+    public func delete(_ id: FlightID) async throws(SkylineAPIError) {
+        stored.removeAll { $0.id == id }
+    }
+
+    public func registerDevice(_ registration: DeviceRegistration) async throws(SkylineAPIError) {}
+
+    public func registerLiveActivity(flight: FlightID, deviceID: String, pushToken: String) async throws(SkylineAPIError) {}
+}

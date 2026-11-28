@@ -20,10 +20,37 @@ See [docs/SPEC.md](docs/SPEC.md) for the v1 requirements and architecture.
 ```sh
 swift test --package-path Core
 xtool dev build --triple arm64-apple-ios-simulator
+cd worker && bun install && bun run typecheck && bun test
 ```
 
-Worker:
+`docs/API.md` is the contract between the app and the Worker. Both test suites
+load the vectors in `fixtures/`.
+
+## Simulator
+
+`scripts/sim` builds on Linux and runs the app in a simulator on a Mac over SSH
+(`SKYLINE_SIM_HOST`, default `minith`; empty runs locally).
 
 ```sh
-cd worker && npm install && npm run typecheck
+scripts/sim run -demo
+scripts/sim launch -demo -open flt_demo_ua431
+scripts/sim screenshot shot.png
+scripts/sim smoke
 ```
+
+`-demo` shows four sample flights: one in flight, one boarding soon with a late
+inbound aircraft, one tomorrow, and one that just landed. `-open <flight id>`
+opens a flight's detail screen. `install` removes `aps-environment` before
+installing, because the simulator refuses to launch an ad hoc build that has it.
+
+## Connecting the app
+
+Deploy the Worker (see `worker/README.md`), then open Settings in the app and
+enter the Worker URL and `SKYLINE_API_TOKEN`. Skyline keeps both in the Keychain.
+
+## Releasing
+
+`scripts/appstore signing` registers the App IDs (App Groups, plus Push
+Notifications for the app) and writes signing files. `scripts/testflight`
+builds, signs with `aps-environment` set to `production`, and uploads. Both
+work the same way as in Dayline.
