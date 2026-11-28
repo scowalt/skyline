@@ -1,0 +1,68 @@
+import Foundation
+import Testing
+@testable import SkylineCore
+
+private let api = SkylineAPI(baseURL: URL(string: "https://skyline.example.workers.dev")!, token: "secret")
+
+@Test func listRequestIsAuthenticated() {
+    let request = api.listFlights()
+    #expect(request.method == .get)
+    #expect(request.url.absoluteString == "https://skyline.example.workers.dev/v1/flights")
+    #expect(request.headers["Authorization"] == "Bearer secret")
+    #expect(request.body == nil)
+}
+
+@Test func searchEncodesIdentAndDate() {
+    let request = api.search(ident: "UA 123", date: FlightDate("2026-12-01")!)
+    #expect(request.url.absoluteString == "https://skyline.example.workers.dev/v1/flights/search?ident=UA%20123&date=2026-12-01")
+}
+
+@Test func addFlightBodyUsesSnakeCaseContract() throws {
+    let request = api.addFlight(AddFlightRequest(ident: "UA123", date: FlightDate("2026-12-01")!, faFlightID: "UAL123-1", seat: "14C"))
+    #expect(request.method == .post)
+    #expect(request.headers["Content-Type"] == "application/json")
+    let body = try #require(request.body)
+    #expect(String(decoding: body, as: UTF8.self) == #"{"date":"2026-12-01","fa_flight_id":"UAL123-1","ident":"UA123","seat":"14C","source":"app"}"#)
+}
+
+@Test func deviceRegistrationBodyUsesSnakeCaseContract() throws {
+    let request = api.registerDevice(DeviceRegistration(deviceID: "dev-1", apnsToken: "abcd", liveActivityStartToken: nil, environment: .sandbox))
+    let body = try #require(request.body)
+    #expect(String(decoding: body, as: UTF8.self) == #"{"apns_token":"abcd","device_id":"dev-1","environment":"sandbox"}"#)
+}
+
+@Test func liveActivityRegistrationTargetsTheFlight() throws {
+    let request = api.registerLiveActivity(flight: FlightID("flt_1"), deviceID: "dev-1", pushToken: "ff00")
+    #expect(request.url.path == "/v1/flights/flt_1/live-activity")
+    #expect(String(decoding: try #require(request.body), as: UTF8.self) == #"{"device_id":"dev-1","push_token":"ff00"}"#)
+}
+
+@Test func deleteTargetsTheFlight() {
+    let request = api.deleteFlight(FlightID("flt_1"))
+    #expect(request.method == .delete)
+    #expect(request.url.path == "/v1/flights/flt_1")
+}
+
+@Test func baseURLWithTrailingSlashStillBuildsCleanPaths() {
+    let api = SkylineAPI(baseURL: URL(string: "https://skyline.example.workers.dev/")!, token: "t")
+    #expect(api.listFlights().url.absoluteString == "https://skyline.example.workers.dev/v1/flights")
+}
+
+@Test(arguments: [
+    (401, #"{"error":"unauthorized"}"#, SkylineAPIError.unauthorized),
+    (404, #"{"error":"flight_not_found"}"#, .flightNotFound),
+    (404, #"{"error":"not_found"}"#, .notFound),
+    (400, #"{"error":"invalid_request","message":"date must be YYYY-MM-DD"}"#, .invalidRequest("date must be YYYY-MM-DD")),
+    (503, "upstream", .server(status: 503)),
+])
+func mapsErrorResponses(status: Int, body: String, expected: SkylineAPIError) {
+    #expect(throws: expected) {
+        try SkylineAPI.check(HTTPResponse(status: status, body: Data(body.utf8)))
+    }
+}
+
+@Test func garbageSuccessBodyIsUndecodable() {
+    #expect(throws: SkylineAPIError.undecodable) {
+        try SkylineAPI.decode(FlightsResponse.self, from: HTTPResponse(status: 200, body: Data("nope".utf8)))
+    }
+}

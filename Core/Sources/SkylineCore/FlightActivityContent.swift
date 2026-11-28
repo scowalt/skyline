@@ -1,0 +1,60 @@
+import Foundation
+
+public struct FlightActivityContent: Codable, Hashable, Sendable {
+    public var phase: FlightPhase
+    public var departureGate: String?
+    public var departureTerminal: String?
+    public var arrivalGate: String?
+    public var arrivalTerminal: String?
+    public var baggageClaim: String?
+    public var scheduledDeparture: Int
+    public var departure: Int
+    public var scheduledArrival: Int
+    public var arrival: Int
+    public var progress: Double
+    public var updatedAt: Int
+
+    public init(status: FlightStatus, at now: Date) {
+        phase = status.phase(at: now)
+        departureGate = status.origin.gate
+        departureTerminal = status.origin.terminal
+        arrivalGate = status.destination.gate
+        arrivalTerminal = status.destination.terminal
+        baggageClaim = status.destination.baggageClaim
+        scheduledDeparture = Self.seconds(status.times.gateDeparture.scheduled)
+        departure = Self.seconds(status.departure)
+        scheduledArrival = Self.seconds(status.times.gateArrival.scheduled)
+        arrival = Self.seconds(status.arrival)
+        progress = min(max(Double(status.progressPercent ?? 0) / 100, 0), 1)
+        updatedAt = Self.seconds(now)
+    }
+
+    public var departureDate: Date { Date(timeIntervalSince1970: TimeInterval(departure)) }
+    public var arrivalDate: Date { Date(timeIntervalSince1970: TimeInterval(arrival)) }
+    public var boardingDate: Date { departureDate.addingTimeInterval(-FlightPhase.boardingLead) }
+    public var updatedDate: Date { Date(timeIntervalSince1970: TimeInterval(updatedAt)) }
+
+    public var departureDelay: DelayStatus {
+        DelayStatus(scheduled: Date(timeIntervalSince1970: TimeInterval(scheduledDeparture)), estimatedOrActual: departureDate)
+    }
+
+    public var arrivalDelay: DelayStatus {
+        DelayStatus(scheduled: Date(timeIntervalSince1970: TimeInterval(scheduledArrival)), estimatedOrActual: arrivalDate)
+    }
+
+    public func progress(at now: Date) -> Double {
+        switch phase {
+        case .landed, .arrived: return 1
+        case .enRoute, .diverted:
+            let span = arrivalDate.timeIntervalSince(departureDate)
+            guard span > 0 else { return progress }
+            let elapsed = min(max(now.timeIntervalSince(departureDate) / span, 0), 1)
+            return max(progress, elapsed)
+        default: return 0
+        }
+    }
+
+    private static func seconds(_ date: Date) -> Int {
+        Int(date.timeIntervalSince1970.rounded())
+    }
+}

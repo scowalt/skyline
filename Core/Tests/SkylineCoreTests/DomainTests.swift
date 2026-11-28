@@ -1,0 +1,129 @@
+import Foundation
+import Testing
+@testable import SkylineCore
+
+private let now = Date.iso("2026-12-01T18:00:00Z")
+
+@Test func delayStatusCategorizesEarlyOnTimeAndDelayed() {
+    #expect(DelayStatus(scheduled: now, estimatedOrActual: nil) == .onTime)
+    #expect(DelayStatus(scheduled: now, estimatedOrActual: now.addingTimeInterval(240)) == .onTime)
+    #expect(DelayStatus(scheduled: now, estimatedOrActual: now.addingTimeInterval(900)) == .delayed(minutes: 15))
+    #expect(DelayStatus(scheduled: now, estimatedOrActual: now.addingTimeInterval(-600)) == .early(minutes: 10))
+    #expect(DelayStatus.delayed(minutes: 95).label == "1h 35m late")
+    #expect(DelayStatus.early(minutes: 60).label == "1h early")
+}
+
+@Test func compactDurations() {
+    #expect(DurationText.compact(minutes: 0) == "0m")
+    #expect(DurationText.compact(minutes: 59) == "59m")
+    #expect(DurationText.compact(minutes: 120) == "2h")
+    #expect(DurationText.compact(minutes: -125) == "2h 5m")
+}
+
+@Test func greatCircleEndpointsAndMidpoint() {
+    let sfo = SampleAirports.sfo.coordinate!
+    let jfk = SampleAirports.jfk.coordinate!
+    let path = Geo.greatCircle(sfo, jfk, segments: 10)
+    #expect(path.count == 11)
+    #expect(abs(path.first!.latitude - sfo.latitude) < 1e-9)
+    #expect(abs(path.last!.longitude - jfk.longitude) < 1e-9)
+    let distance = Geo.distanceMiles(sfo, jfk)
+    #expect(abs(distance - 2580) < 15)
+    let mid = Geo.interpolate(sfo, jfk, fraction: 0.5)
+    #expect(mid.latitude > max(sfo.latitude, jfk.latitude))
+    #expect(abs(Geo.distanceMiles(sfo, mid) - distance / 2) < 1)
+}
+
+@Test func bearingPointsEastboundAcrossTheUS() {
+    let bearing = Geo.bearing(SampleAirports.sfo.coordinate!, SampleAirports.jfk.coordinate!)
+    #expect(bearing > 60 && bearing < 75)
+}
+
+@Test func aircraftFixPrefersReportedPosition() {
+    let flight = SampleFlights.inFlight(now: now)
+    let fix = AircraftFix(status: flight.status!, at: now)
+    #expect(fix.heading == 96)
+    guard case .reported = fix.source else {
+        Issue.record("expected a reported fix")
+        return
+    }
+}
+
+@Test func aircraftFixEstimatesAlongTheRouteWithoutPosition() {
+    var status = SampleFlights.inFlight(now: now).status!
+    status.position = nil
+    status.progressPercent = 50
+    let fix = AircraftFix(status: status, at: now)
+    #expect(fix.source == .estimated)
+    let expected = Geo.interpolate(SampleAirports.sea.coordinate!, SampleAirports.jfk.coordinate!, fraction: 0.5)
+    #expect(abs(fix.coordinate.latitude - expected.latitude) < 1e-9)
+}
+
+@Test func progressFallsBackToElapsedTimeWhenAeroAPIHasNoPercent() {
+    var status = SampleFlights.inFlight(now: now).status!
+    status.progressPercent = nil
+    let takeoff = status.times.takeoff.best
+    let landing = status.times.landing.best
+    let halfway = takeoff.addingTimeInterval(landing.timeIntervalSince(takeoff) / 2)
+    #expect(abs(status.progress(at: halfway) - 0.5) < 1e-9)
+    #expect(SampleFlights.landed(now: now).status!.progress(at: now) == 1)
+    #expect(SampleFlights.tomorrow(now: now).status!.progress(at: now) == 0)
+}
+
+@Test func inboundAssessmentFlagsTheLateInboundInDemoData() throws {
+    let flight = SampleFlights.delayedInbound(now: now)
+    let assessment = try #require(flight.inboundAssessment(at: now))
+    #expect(assessment.verdict == .likelyDelay(minutes: 30))
+    #expect(assessment.inboundPhase == .enRoute)
+    #expect(assessment.headline == "Your plane is running 30m behind")
+}
+
+@Test func inboundAssessmentAtGateAndOnTrack() {
+    let flight = SampleFlights.delayedInbound(now: now)
+    var inbound = flight.inbound!
+    inbound.times.gateArrival.actual = now
+    #expect(InboundAssessment(flight: flight.status!, inbound: inbound, at: now).verdict == .atGate)
+    inbound.times.gateArrival.actual = nil
+    inbound.times.gateArrival.estimated = flight.status!.times.gateDeparture.projected.addingTimeInterval(-60 * 60)
+    #expect(InboundAssessment(flight: flight.status!, inbound: inbound, at: now).verdict == .onTrack(slackMinutes: 25))
+    inbound.cancelled = true
+    #expect(InboundAssessment(flight: flight.status!, inbound: inbound, at: now).verdict == .cancelled)
+}
+
+@Test func demoDataCoversEveryHeadlineState() {
+    let phases = SampleFlights.all(now: now).map { $0.phase(at: now) }
+    #expect(phases == [.enRoute, .scheduled, .scheduled, .arrived])
+}
+
+@Test func upNextPrefersTheFlightInProgress() {
+    let flights = SampleFlights.all(now: now)
+    #expect(UpNext.flight(in: flights, at: now)?.ident == "DL2410")
+    let withoutActive = flights.filter { $0.ident != "DL2410" }
+    #expect(UpNext.flight(in: withoutActive, at: now)?.ident == "UA431")
+    #expect(UpNext.flight(in: [SampleFlights.landed(now: now)], at: now)?.ident == "WN1402")
+    #expect(UpNext.flight(in: [SampleFlights.landed(now: now)], at: now.addingTimeInterval(2 * 3600)) == nil)
+}
+
+@Test func upNextSectionsSplitActiveUpcomingAndPast() {
+    let sections = UpNext.sections(SampleFlights.all(now: now), at: now)
+    #expect(sections.active.map(\.ident) == ["DL2410"])
+    #expect(sections.upcoming.map(\.ident) == ["UA431", "AA2299"])
+    #expect(sections.past.map(\.ident) == ["WN1402"])
+}
+
+@Test func widgetEntriesLandOnPhaseTransitions() {
+    let flight = SampleFlights.delayedInbound(now: now)
+    let dates = UpNext.entryDates(for: [flight], from: now)
+    let status = flight.status!
+    #expect(dates.first == now)
+    #expect(dates.contains(status.boardingTime))
+    #expect(dates.contains(status.departure))
+    #expect(dates.contains(status.arrival))
+    #expect(dates == dates.sorted())
+    #expect(Set(dates).count == dates.count)
+}
+
+@Test func phaseFlagsGroupInProgressAndFinished() {
+    #expect(FlightPhase.allCases.filter(\.isInProgress) == [.boarding, .taxiing, .enRoute, .landed, .diverted])
+    #expect(FlightPhase.allCases.filter(\.isFinished) == [.arrived, .cancelled])
+}

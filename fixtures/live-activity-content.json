@@ -1,0 +1,86 @@
+{
+  "now": "2026-12-01T19:10:00Z",
+  "status": {
+    "fa_flight_id": "UAL123-1796000000-airline-0123",
+    "ident": "UA123",
+    "ident_icao": "UAL123",
+    "airline_iata": "UA",
+    "flight_number": "123",
+    "aircraft_type": "B39M",
+    "registration": "N37522",
+    "status_text": "En Route / On Time",
+    "cancelled": false,
+    "diverted": false,
+    "progress_percent": 42,
+    "inbound_fa_flight_id": "UAL456-1795990000-airline-0456",
+    "schedule_only": false,
+    "origin": {
+      "code": "SFO",
+      "icao": "KSFO",
+      "name": "San Francisco Int'l",
+      "city": "San Francisco",
+      "timezone": "America/Los_Angeles",
+      "latitude": 37.6189,
+      "longitude": -122.375,
+      "terminal": "3",
+      "gate": "F12",
+      "baggage_claim": null
+    },
+    "destination": {
+      "code": "EWR",
+      "icao": "KEWR",
+      "name": "Newark Liberty Intl",
+      "city": "Newark",
+      "timezone": "America/New_York",
+      "latitude": 40.6925,
+      "longitude": -74.1687,
+      "terminal": "C",
+      "gate": "C71",
+      "baggage_claim": "4"
+    },
+    "times": {
+      "out": {
+        "scheduled": "2026-12-01T18:00:00Z",
+        "estimated": "2026-12-01T18:05:00Z",
+        "actual": "2026-12-01T18:05:00Z"
+      },
+      "off": {
+        "scheduled": "2026-12-01T18:15:00Z",
+        "estimated": null,
+        "actual": "2026-12-01T18:20:00Z"
+      },
+      "on": {
+        "scheduled": "2026-12-01T20:45:00Z",
+        "estimated": "2026-12-01T20:42:00Z",
+        "actual": null
+      },
+      "in": {
+        "scheduled": "2026-12-01T21:00:00Z",
+        "estimated": "2026-12-01T20:55:00Z",
+        "actual": null
+      }
+    },
+    "position": {
+      "latitude": 39.1,
+      "longitude": -104.2,
+      "altitude_ft": 36000,
+      "groundspeed_kts": 452,
+      "heading": 92,
+      "timestamp": "2026-12-01T19:10:00Z"
+    }
+  },
+  "content": {
+    "phase": "enRoute",
+    "departureGate": "F12",
+    "departureTerminal": "3",
+    "arrivalGate": "C71",
+    "arrivalTerminal": "C",
+    "baggageClaim": "4",
+    "scheduledDeparture": 1796148000,
+    "departure": 1796148300,
+    "scheduledArrival": 1796158800,
+    "arrival": 1796158500,
+    "progress": 0.42,
+    "updatedAt": 1796152200
+  }
+}
