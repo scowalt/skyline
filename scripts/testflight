@@ -60,7 +60,7 @@ compile_icons() {
 write_entitlements() {
   local bundle=$1 product=$2 output=$3 profile_plist team bundle_id
   profile_plist="$output.profile.plist"
-  security cms -D -i "$signing/$product.mobileprovision" >"$profile_plist"
+  openssl smime -verify -noverify -inform der -in "$signing/$product.mobileprovision" -out "$profile_plist" 2>/dev/null
   team=$(plutil -extract TeamIdentifier.0 raw "$profile_plist")
   bundle_id=$(plutil -extract CFBundleIdentifier raw "$bundle/Info.plist")
   plutil -convert xml1 -o "$output" "$root/Support/$product.entitlements"
@@ -105,7 +105,7 @@ sign() {
     -P "$(cat "$signing/distribution.p12.password")" -T /usr/bin/codesign >/dev/null
   security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
   security list-keychains -d user -s "$keychain" "${user_keychains[@]}"
-  identity=$(security find-identity -v -p codesigning "$keychain" | awk '/Apple Distribution/ { print $2; exit }')
+  identity=$(security find-identity -p codesigning "$keychain" | awk '/Apple Distribution/ { print $2; exit }')
   [[ -n $identity ]] || { echo "no Apple Distribution identity in $signing/distribution.p12" >&2; exit 1; }
 
   ditto -x -k "$unsigned" "$work/ipa"

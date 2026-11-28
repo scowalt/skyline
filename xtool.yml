@@ -3,6 +3,7 @@ bundleID: com.scowalt.skyline
 product: Skyline
 infoPath: Support/Skyline-Info.plist
 entitlementsPath: Support/Skyline.entitlements
+iconPath: Support/Assets.xcassets/AppIcon.appiconset/AppIcon.png
 extensions:
   - product: SkylineWidget
     bundleID: com.scowalt.skyline.widget
