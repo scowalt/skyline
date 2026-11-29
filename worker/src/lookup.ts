@@ -1,5 +1,13 @@
 import type { AdsbSources } from "./adsb";
-import { AIRLINES, parseAirlineStatus, parseFlightKeyId, supportedAirline, type AirlineQuery } from "./airlines";
+import {
+  AIRLINES,
+  parseAirlineStatus,
+  parseFlightKeyId,
+  parseUnitedSchedule,
+  scheduleQuery,
+  supportedAirline,
+  type AirlineQuery,
+} from "./airlines";
 import type { FlightIdent } from "./ident";
 import type { AirlineFeed, FeedOptions } from "./relay";
 import { isAirborne } from "./status";
@@ -20,6 +28,7 @@ export const SUPPORTED_AIRLINE_NAMES = Object.values(AIRLINES).map((airline) => 
 
 const SEARCH: FeedOptions = { maxAge: 60, waitMs: 15_000 };
 const REFRESH: FeedOptions = { maxAge: 60, waitMs: 20_000 };
+const SCHEDULE: FeedOptions = { maxAge: 6 * 3600, waitMs: 20_000 };
 
 export function createFlightLookup(feed: AirlineFeed, adsb: AdsbSources, now: UnixSeconds): FlightLookup {
   async function legs(query: AirlineQuery, options: FeedOptions): Promise<FlightStatus[]> {
@@ -56,7 +65,11 @@ export function createFlightLookup(feed: AirlineFeed, adsb: AdsbSources, now: Un
             (key.origin === null || candidate.origin.code === key.origin) &&
             (key.destination === null || candidate.destination.code === key.destination),
         ) ?? null;
-      return leg === null ? null : withPosition(leg);
+      if (leg !== null) return withPosition(leg);
+      const route = scheduleQuery(key);
+      if (route === null) return null;
+      const body = await feed.status(route, SCHEDULE);
+      return body === null ? null : parseUnitedSchedule(route, body, now);
     },
   };
 }

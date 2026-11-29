@@ -22,6 +22,12 @@ the API response the page fetches ([`relay/delta.py`](relay/delta.py)). It
 runs one Delta request at a time, 60 seconds apart. Akamai still denies about
 half of them with HTTP 444, so each request gets up to three attempts.
 
+United's status service only answers from today through two days ahead. For
+a tracked United flight further out, the Worker asks the relay for the
+schedule on that flight's route, and the relay reads it from United's booking
+search in `stealthfox` ([`relay/united_schedule.py`](relay/united_schedule.py)).
+Schedules are reused for six hours. Browser requests run one at a time.
+
 Live positions come from adsb.lol, by registration (United) or callsign
 (American and Delta). Airport names, coordinates and timezones are bundled in
 `src/airportData.ts`; `bun scripts/generate-airports.ts` regenerates it from
@@ -95,7 +101,7 @@ database that applies `migrations/*.sql`, with a fake relay, adsb.lol and APNs.
    `~/.config/skyline/relay.env`:
 
    ```bash
-   cp relay/relay.ts relay/delta.py ~/.local/share/skyline-relay/
+   cp relay/relay.ts relay/delta.py relay/united_schedule.py ~/.local/share/skyline-relay/
    systemctl --user restart skyline-relay
    journalctl --user -u skyline-relay -f
    ```

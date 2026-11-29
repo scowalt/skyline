@@ -21,6 +21,8 @@ interface RelayRequest {
   airline: string;
   flight_number: string;
   date: string;
+  origin: string | null;
+  destination: string | null;
 }
 
 interface RelayResult {
@@ -79,21 +81,25 @@ function american(request: RelayRequest): Promise<Fetched> {
 
 const STEALTHFOX = process.env.STEALTHFOX ?? `${process.env.HOME}/.local/bin/stealthfox`;
 const DELTA_SCRIPT = new URL("./delta.py", import.meta.url).pathname;
+const UNITED_SCHEDULE_SCRIPT = new URL("./united_schedule.py", import.meta.url).pathname;
+const BROWSER_TIMEOUT_MS = 120_000;
 const DELTA_SPACING_MS = 60_000;
 const DELTA_ATTEMPTS = 3;
 const AKAMAI_DENIED = 444;
-let deltaQueue: Promise<unknown> = Promise.resolve();
+let browserQueue: Promise<unknown> = Promise.resolve();
 let deltaLast = 0;
 
-async function deltaOnce(request: RelayRequest): Promise<Fetched> {
-  await Bun.sleep(Math.max(0, deltaLast + DELTA_SPACING_MS - Date.now()));
-  const profile = mkdtempSync(join(tmpdir(), "skyline-delta-"));
+function serialized<T>(task: () => Promise<T>): Promise<T> {
+  const result = browserQueue.then(task);
+  browserQueue = result.catch(() => undefined);
+  return result;
+}
+
+async function stealthfox(script: string, args: string[]): Promise<Fetched> {
+  const profile = mkdtempSync(join(tmpdir(), "skyline-browser-"));
   try {
-    const process = Bun.spawn([STEALTHFOX, "run", "--profile", profile, DELTA_SCRIPT, request.flight_number, request.date], {
-      stdout: "pipe",
-      stderr: "ignore",
-    });
-    const timer = setTimeout(() => process.kill(), 90_000);
+    const process = Bun.spawn([STEALTHFOX, "run", "--profile", profile, script, ...args], { stdout: "pipe", stderr: "ignore" });
+    const timer = setTimeout(() => process.kill(), BROWSER_TIMEOUT_MS);
     const output = await new Response(process.stdout).text();
     await process.exited;
     clearTimeout(timer);
@@ -101,27 +107,40 @@ async function deltaOnce(request: RelayRequest): Promise<Fetched> {
     if (!line.startsWith("{")) throw new Error(`stealthfox exited ${process.exitCode} without a result`);
     return JSON.parse(line) as Fetched;
   } finally {
-    deltaLast = Date.now();
     rmSync(profile, { recursive: true, force: true });
   }
 }
 
-async function deltaWithRetries(request: RelayRequest): Promise<Fetched> {
-  let response = await deltaOnce(request);
-  for (let attempt = 1; attempt < DELTA_ATTEMPTS && response.status === AKAMAI_DENIED; attempt++) {
-    console.log(`${request.key} denied by Akamai, retrying`);
-    response = await deltaOnce(request);
+async function deltaOnce(request: RelayRequest): Promise<Fetched> {
+  await Bun.sleep(Math.max(0, deltaLast + DELTA_SPACING_MS - Date.now()));
+  try {
+    return await stealthfox(DELTA_SCRIPT, [request.flight_number, request.date]);
+  } finally {
+    deltaLast = Date.now();
   }
-  return response;
 }
 
 function delta(request: RelayRequest): Promise<Fetched> {
-  const result = deltaQueue.then(() => deltaWithRetries(request));
-  deltaQueue = result.catch(() => undefined);
-  return result;
+  return serialized(async () => {
+    let response = await deltaOnce(request);
+    for (let attempt = 1; attempt < DELTA_ATTEMPTS && response.status === AKAMAI_DENIED; attempt++) {
+      console.log(`${request.key} denied by Akamai, retrying`);
+      response = await deltaOnce(request);
+    }
+    return response;
+  });
 }
 
-const FETCHERS: Record<string, (request: RelayRequest) => Promise<Fetched>> = { UA: united, AA: american, DL: delta };
+function unitedSchedule(request: RelayRequest, origin: string, destination: string): Promise<Fetched> {
+  return serialized(() => stealthfox(UNITED_SCHEDULE_SCRIPT, [request.flight_number, request.date, origin, destination]));
+}
+
+function unitedAny(request: RelayRequest): Promise<Fetched> {
+  if (request.origin !== null && request.destination !== null) return unitedSchedule(request, request.origin, request.destination);
+  return united(request);
+}
+
+const FETCHERS: Record<string, (request: RelayRequest) => Promise<Fetched>> = { UA: unitedAny, AA: american, DL: delta };
 
 async function fetchOne(request: RelayRequest): Promise<RelayResult> {
   const fetcher = FETCHERS[request.airline];

@@ -94,7 +94,11 @@ destination.
 `fa_flight_id` keeps its old name but now holds Skyline's flight key:
 airline, number, origin date, origin and destination. The origin can be empty
 when the airline doesn't say where an inbound flight starts
-(`AA95:2026-11-24::JFK`). `schedule_only` is always `false`. `registration` is
+(`AA95:2026-11-24::JFK`). `schedule_only` is `true` for a tracked United
+flight more than two days out, which United's status service won't answer
+yet. Its times, terminals and aircraft come from United's booking search for
+the flight's route, and gates, estimates and status stay empty until the
+status service takes over. `registration` is
 `null` for American and Delta, which publish a fleet number instead. `position` comes
 from adsb.lol while the flight is airborne.
 

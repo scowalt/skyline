@@ -53,14 +53,12 @@ export async function runPollerTick(context: Context): Promise<void> {
 
 async function refreshedStatus(lookup: FlightLookup, flight: StoredFlight): Promise<FlightStatus | null> {
   const current = flight.status;
-  if (current !== null && !current.schedule_only && current.fa_flight_id !== null) {
-    return (await lookup.refresh(current.fa_flight_id)) ?? current;
-  }
+  const id = current?.fa_flight_id ?? flight.faFlightId;
+  if (id !== null) return (await lookup.refresh(id)) ?? current;
   const ident = parseIdent(flight.ident);
   if (ident === null) return current;
   const matches = await lookup.search(ident, flight.flightDate);
-  const wanted = current?.fa_flight_id ?? flight.faFlightId;
-  return matches.find((match) => wanted !== null && match.fa_flight_id === wanted) ?? matches[0] ?? current;
+  return matches[0] ?? current;
 }
 
 async function refreshedInbound(

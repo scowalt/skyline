@@ -269,7 +269,9 @@ describe("relay", () => {
     const polled = await harness.request("GET", "/v1/relay/requests?wait=0");
     expect(polled.status).toBe(200);
     expect(await polled.json()).toEqual({
-      requests: [{ key: "UA123:2026-12-01", airline: "UA", flight_number: "123", date: "2026-12-01" }],
+      requests: [
+        { key: "UA123:2026-12-01", airline: "UA", flight_number: "123", date: "2026-12-01", origin: null, destination: null },
+      ],
     });
 
     const posted = await harness.request("POST", "/v1/relay/results", {

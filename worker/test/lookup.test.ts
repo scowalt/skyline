@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createAdsbSources } from "../src/adsb";
-import { parseAirlineStatus, parseFlightKeyId } from "../src/airlines";
+import { parseAirlineStatus, parseFlightKeyId, queryKey } from "../src/airlines";
 import { parseIdent, type FlightIdent } from "../src/ident";
 import { createFlightLookup, UnsupportedAirlineError } from "../src/lookup";
 import type { AirlineFeed } from "../src/relay";
@@ -20,7 +20,7 @@ function feedOf(bodies: Record<string, unknown>): AirlineFeed & { asked: string[
   return {
     asked,
     async status(query) {
-      const key = `${query.airline}${query.number}:${query.date}`;
+      const key = queryKey(query);
       asked.push(key);
       return bodies[key] ?? null;
     },
@@ -124,5 +124,35 @@ describe("flight lookup", () => {
     const lookup = createFlightLookup(feedOf(united), createAdsbSources(new FakeNetwork().fetch, NOW), NOW);
     expect(await lookup.refresh("not-a-key")).toBeNull();
     expect(await lookup.refresh("UA2380:2026-11-28:SFO:LAX")).toBeNull();
+  });
+
+  test("a United flight too far out for status comes from the schedule for its route", async () => {
+    const feed = feedOf({ "UA785:2026-12-02:ORD:EWR": workerFixture("united-schedule-ua785.json") });
+    const lookup = createFlightLookup(feed, createAdsbSources(new FakeNetwork().fetch, NOW), NOW);
+    const leg = await lookup.refresh("UA785:2026-12-02:ORD:EWR");
+    expect(feed.asked).toEqual(["UA785:2026-12-02", "UA785:2026-12-02:ORD:EWR"]);
+    expect(leg).toMatchObject({
+      fa_flight_id: "UA785:2026-12-02:ORD:EWR",
+      schedule_only: true,
+      aircraft_type: "Airbus A321",
+      origin: { code: "ORD", terminal: "1", timezone: "America/Chicago" },
+      destination: { code: "EWR", terminal: "A" },
+    });
+    expect(leg?.times.out.scheduled).toBe("2026-12-02T16:57:00Z");
+    expect(leg?.times.in.scheduled).toBe("2026-12-02T19:15:00Z");
+  });
+
+  test("once the status has the flight the schedule is not asked", async () => {
+    const feed = feedOf(united);
+    const lookup = createFlightLookup(feed, createAdsbSources(new FakeNetwork().fetch, NOW), NOW);
+    await lookup.refresh("UA2380:2026-11-28:MSP:SFO");
+    expect(feed.asked).toEqual(["UA2380:2026-11-28"]);
+  });
+
+  test("other airlines have no schedule fallback", async () => {
+    const feed = feedOf({});
+    const lookup = createFlightLookup(feed, createAdsbSources(new FakeNetwork().fetch, NOW), NOW);
+    expect(await lookup.refresh("AA1:2026-12-20:JFK:LAX")).toBeNull();
+    expect(feed.asked).toEqual(["AA1:2026-12-20"]);
   });
 });

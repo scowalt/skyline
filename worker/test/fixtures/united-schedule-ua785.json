@@ -1,0 +1,15 @@
+{
+  "flight": {
+    "departDateTime": "2026-12-02 10:57",
+    "destinationDateTime": "2026-12-02 14:15",
+    "origin": "ORD",
+    "destination": "EWR",
+    "originTerminal": "1",
+    "destinationTerminal": "A",
+    "orgTimezoneOffset": -6,
+    "destTimezoneOffset": -5,
+    "flightNumber": "785",
+    "operatingCarrier": "UA"
+  },
+  "aircraft": "Airbus A321"
+}

@@ -1,5 +1,5 @@
 import { UpstreamError } from "./adsb";
-import { queryKey, supportedAirline, type AirlineQuery } from "./airlines";
+import { queryKey, supportedAirline, type AirlineQuery, type RouteQuery } from "./airlines";
 import { asArray, asObject, numberField, stringField } from "./json";
 import type { UnixSeconds } from "./types";
 
@@ -13,7 +13,7 @@ export interface FeedOptions {
 }
 
 export interface AirlineFeed {
-  status(query: AirlineQuery, options: FeedOptions): Promise<unknown | null>;
+  status(query: AirlineQuery | RouteQuery, options: FeedOptions): Promise<unknown | null>;
 }
 
 interface FetchRow {
@@ -58,11 +58,11 @@ export function createAirlineFeed(db: D1Database, now: UnixSeconds, sleep: Sleep
       if (answered && cached?.fetched_at != null && now - cached.fetched_at <= maxAge) return rowBody(cached);
       await db
         .prepare(
-          `INSERT INTO airline_fetches (query_key, airline, flight_number, flight_date, requested_at)
-           VALUES (?, ?, ?, ?, ?)
+          `INSERT INTO airline_fetches (query_key, airline, flight_number, flight_date, origin, destination, requested_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT (query_key) DO UPDATE SET requested_at = excluded.requested_at, fetched_at = NULL`,
         )
-        .bind(key, query.airline, query.number, query.date, now)
+        .bind(key, query.airline, query.number, query.date, "route" in query ? query.route.origin : null, "route" in query ? query.route.destination : null, now)
         .run();
       const alive = await relayIsAlive(db, now);
       const deadline = Date.now() + (alive ? waitMs : 0);
@@ -81,16 +81,25 @@ interface RelayRequest {
   airline: string;
   flight_number: string;
   date: string;
+  origin: string | null;
+  destination: string | null;
 }
 
 async function pending(db: D1Database): Promise<RelayRequest[]> {
   const { results } = await db
     .prepare(
-      `SELECT query_key, airline, flight_number, flight_date FROM airline_fetches
+      `SELECT query_key, airline, flight_number, flight_date, origin, destination FROM airline_fetches
        WHERE fetched_at IS NULL ORDER BY requested_at LIMIT 20`,
     )
-    .all<{ query_key: string; airline: string; flight_number: string; flight_date: string }>();
-  return results.map((row) => ({ key: row.query_key, airline: row.airline, flight_number: row.flight_number, date: row.flight_date }));
+    .all<{ query_key: string; airline: string; flight_number: string; flight_date: string; origin: string | null; destination: string | null }>();
+  return results.map((row) => ({
+    key: row.query_key,
+    airline: row.airline,
+    flight_number: row.flight_number,
+    date: row.flight_date,
+    origin: row.origin,
+    destination: row.destination,
+  }));
 }
 
 export async function waitForRelayRequests(

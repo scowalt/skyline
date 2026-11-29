@@ -1,5 +1,5 @@
 import { airportByIata } from "./airports";
-import { asArray, asObject, booleanField, stringField, type JsonObject } from "./json";
+import { asArray, asObject, booleanField, numberField, stringField, type JsonObject } from "./json";
 import { MINUTE, toIso, toSeconds } from "./time";
 import type { Endpoint, EventTimes, FlightStatus, IsoTimestamp } from "./types";
 
@@ -40,8 +40,25 @@ export function parseFlightKeyId(id: string): FlightKey | null {
   return { airline, number: match[2] ?? "", date: match[3] ?? "", origin: match[4] ?? null, destination: match[5] ?? null };
 }
 
-export function queryKey(query: AirlineQuery): string {
-  return `${query.airline}${query.number}:${query.date}`;
+export interface RouteQuery extends AirlineQuery {
+  route: { origin: string; destination: string };
+}
+
+export function scheduleQuery(key: FlightKey): RouteQuery | null {
+  if (key.airline !== "UA" || key.origin === null || key.destination === null) return null;
+  return { airline: key.airline, number: key.number, date: key.date, route: { origin: key.origin, destination: key.destination } };
+}
+
+export function queryKey(query: AirlineQuery | RouteQuery): string {
+  const route = "route" in query ? `:${query.route.origin}:${query.route.destination}` : "";
+  return `${query.airline}${query.number}:${query.date}${route}`;
+}
+
+function localToUtc(local: string | null, offsetHours: number | null): IsoTimestamp | null {
+  const match = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})$/.exec(local ?? "");
+  if (match === null || offsetHours === null) return null;
+  const parsed = Date.parse(`${match[1]}T${match[2]}:00Z`);
+  return Number.isNaN(parsed) ? null : toIso(Math.floor(parsed / 1000) - offsetHours * 3600);
 }
 
 function utc(value: string | null): IsoTimestamp | null {
@@ -110,7 +127,7 @@ interface Leg {
   inbound: FlightKey | null;
 }
 
-function toStatus(leg: Leg, now: number): FlightStatus {
+function toStatus(leg: Leg, now: number, scheduleOnly = false): FlightStatus {
   const { query, times } = leg;
   const arrived = times.in.actual !== null || times.on.actual !== null;
   return {
@@ -126,7 +143,7 @@ function toStatus(leg: Leg, now: number): FlightStatus {
     diverted: leg.diverted,
     progress_percent: leg.cancelled ? null : progress(times.off.actual, times.on, arrived, now),
     inbound_fa_flight_id: leg.inbound === null ? null : flightKeyId(leg.inbound),
-    schedule_only: false,
+    schedule_only: scheduleOnly,
     origin: leg.origin,
     destination: leg.destination,
     times,
@@ -307,4 +324,30 @@ export function parseAirlineStatus(query: AirlineQuery, body: unknown, now: numb
   return PARSERS[query.airline](query, body)
     .map((leg) => toStatus(leg, now))
     .sort((a, b) => a.times.out.scheduled.localeCompare(b.times.out.scheduled));
+}
+
+export function parseUnitedSchedule(query: RouteQuery, body: unknown, now: number): FlightStatus | null {
+  const raw = asObject(body);
+  const flight = asObject(raw?.["flight"]);
+  const scheduledOut = localToUtc(stringField(flight, "departDateTime"), numberField(flight, "orgTimezoneOffset"));
+  const scheduledIn = localToUtc(stringField(flight, "destinationDateTime"), numberField(flight, "destTimezoneOffset"));
+  if (scheduledOut === null || scheduledIn === null) return null;
+  const leg: Leg = {
+    query,
+    origin: endpoint(query.route.origin, { terminal: stringField(flight, "originTerminal") }),
+    destination: endpoint(query.route.destination, { terminal: stringField(flight, "destinationTerminal") }),
+    times: {
+      out: event(scheduledOut, null, null),
+      off: event(shifted(scheduledOut, 15), null, null),
+      on: event(shifted(scheduledIn, -10), null, null),
+      in: event(scheduledIn, null, null),
+    },
+    aircraftType: stringField(raw, "aircraft"),
+    registration: null,
+    statusText: "Scheduled",
+    cancelled: false,
+    diverted: false,
+    inbound: null,
+  };
+  return toStatus(leg, now, true);
 }
