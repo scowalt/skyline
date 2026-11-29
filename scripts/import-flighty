@@ -1,0 +1,102 @@
+#!/usr/bin/env -S uv run --no-project --quiet --python 3.14 python3 -I
+import argparse
+import csv
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import date
+from pathlib import Path
+
+AIRLINES = {"UAL": "UA", "AAL": "AA", "DAL": "DL", "ASA": "AS", "HAL": "HA", "SWA": "WN", "JBU": "B6", "NKS": "NK", "FFT": "F9"}
+SUPPORTED = {"UA", "AA"}
+
+
+def load_env(path):
+    for line in Path(path).expanduser().read_text().splitlines():
+        key, sep, value = line.strip().partition("=")
+        if sep and not key.startswith("#"):
+            os.environ.setdefault(key.removeprefix("export ").strip(), value.strip().strip("'\""))
+
+
+def call(method, path, body=None):
+    request = urllib.request.Request(
+        os.environ["SKYLINE_WORKER_URL"].rstrip("/") + path,
+        method=method,
+        data=json.dumps(body).encode() if body is not None else None,
+        headers={
+            "Authorization": f"Bearer {os.environ['SKYLINE_API_TOKEN']}",
+            "Content-Type": "application/json",
+            "User-Agent": "skyline-import-flighty",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return response.status, json.loads(response.read() or b"null")
+    except urllib.error.HTTPError as error:
+        return error.code, json.loads(error.read() or b"null")
+
+
+def upcoming(path, today):
+    with open(path, encoding="utf-8-sig") as file:
+        for row in csv.DictReader(file):
+            if row["Canceled"] == "true" or row["Date"] < today:
+                continue
+            airline = AIRLINES.get(row["Airline"], row["Airline"])
+            yield {
+                "ident": f"{airline}{row['Flight']}",
+                "airline": airline,
+                "date": row["Date"],
+                "from": row["From"],
+                "to": row["To"],
+                "seat": row["Seat"].lstrip("0") or None,
+                "confirmation_code": row["PNR"] or None,
+            }
+
+
+def import_flight(flight, dry_run):
+    label = f"{flight['ident']} {flight['date']} {flight['from']}-{flight['to']}"
+    if flight["airline"] not in SUPPORTED:
+        return f"skipped   {label}: Skyline can't read {flight['airline']} yet"
+    query = urllib.parse.urlencode({"ident": flight["ident"], "date": flight["date"]})
+    status, body = call("GET", f"/v1/flights/search?{query}")
+    matches = body.get("matches", []) if status == 200 else []
+    leg = next((m for m in matches if m["origin"]["code"] == flight["from"] and m["destination"]["code"] == flight["to"]), None)
+    if leg and leg["times"]["in"]["actual"]:
+        return f"skipped   {label}: already landed"
+    request = {
+        "ident": flight["ident"],
+        "date": flight["date"],
+        "source": "flighty",
+        "seat": flight["seat"],
+        "confirmation_code": flight["confirmation_code"],
+        "fa_flight_id": leg["fa_flight_id"] if leg else f"{flight['ident']}:{flight['date']}:{flight['from']}:{flight['to']}",
+        "force": leg is None,
+    }
+    pending = "" if leg else " (the airline doesn't list it yet; the poller resolves it closer to the date)"
+    if dry_run:
+        return f"would add {label}{pending}"
+    status, body = call("POST", "/v1/flights", request)
+    if status == 201:
+        return f"added     {label}{pending}"
+    if status == 200:
+        return f"exists    {label}"
+    return f"failed    {label}: {status} {body}"
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Add upcoming flights from a Flighty CSV export to Skyline.")
+    parser.add_argument("csv")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--env", default="~/.config/skyline/deploy.env")
+    args = parser.parse_args()
+    load_env(args.env)
+    os.environ.setdefault("SKYLINE_WORKER_URL", "https://skyline-worker.scowalt.workers.dev")
+    results = [import_flight(flight, args.dry_run) for flight in upcoming(args.csv, date.today().isoformat())]
+    print("\n".join(results) or "No upcoming flights in the export.")
+    sys.exit(1 if any(r.startswith("failed") for r in results) else 0)
+
+
+main()
