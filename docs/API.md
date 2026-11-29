@@ -95,7 +95,7 @@ destination.
 airline, number, origin date, origin and destination. The origin can be empty
 when the airline doesn't say where an inbound flight starts
 (`AA95:2026-11-24::JFK`). `schedule_only` is always `false`. `registration` is
-`null` for American, which publishes a fleet number instead. `position` comes
+`null` for American and Delta, which publish a fleet number instead. `position` comes
 from adsb.lol while the flight is airborne.
 
 ### `TrackedFlight`
@@ -129,7 +129,7 @@ not mean the flight is hidden.
 | --- | --- | --- | --- |
 | `GET` | `/health` | | `200 {"ok":true,"service":"skyline-worker"}` (no auth) |
 | `GET` | `/v1/flights` | | `200 {"flights":[TrackedFlight]}`: every non-archived flight, plus archived flights whose departure was within the last 48 hours, sorted by departure ascending |
-| `POST` | `/v1/flights` | `{ident, date, source, fa_flight_id?, confirmation_code?, seat?, notes?, force?}` | `201 {"flight":TrackedFlight}` when created, `200` when the same `(ident, date)` or `fa_flight_id` already exists (non-null optional fields are merged in). `400 invalid_request`. `404 flight_not_found` when the airline has no match, `422 unsupported_airline` for airlines other than United and American, and `502 upstream_unavailable` when the airline or the relay did not answer; with `force` neither 422 nor 502 is returned. With `force`, the flight is stored unresolved and the poller keeps trying. |
+| `POST` | `/v1/flights` | `{ident, date, source, fa_flight_id?, confirmation_code?, seat?, notes?, force?}` | `201 {"flight":TrackedFlight}` when created, `200` when the same `(ident, date)` or `fa_flight_id` already exists (non-null optional fields are merged in). `400 invalid_request`. `404 flight_not_found` when the airline has no match, `422 unsupported_airline` for airlines other than United, American and Delta, and `502 upstream_unavailable` when the airline or the relay did not answer; with `force` neither 422 nor 502 is returned. With `force`, the flight is stored unresolved and the poller keeps trying. |
 | `GET` | `/v1/flights/search?ident=UA123&date=2026-12-01` | | `200 {"matches":[FlightStatus]}`, never persisted |
 | `DELETE` | `/v1/flights/:id` | | `204`, or `404 not_found` |
 | `POST` | `/v1/devices` | `{device_id, apns_token, live_activity_start_token?, environment}` | `204`. `environment` is `"sandbox"` or `"production"`. |

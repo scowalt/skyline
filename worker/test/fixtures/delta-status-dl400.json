@@ -1,0 +1,127 @@
+{
+  "flightNumber": "400",
+  "originDepartureDate": "2026-11-28",
+  "datedOperatingSegment": {
+    "duration": "PT05H30M",
+    "flightNumber": "400",
+    "stops": 0,
+    "throughFlightindicator": false,
+    "changeofGaugeIndicator": false,
+    "carrier": {
+      "code": "DL",
+      "name": "Delta Air Lines"
+    },
+    "datedOperatingLegs": [
+      {
+        "legNumber": "1",
+        "duration": "PT05H30M",
+        "flightNum": "400",
+        "shipNumber": "005032",
+        "codeshareFlightLegIndicator": false,
+        "distanceInmiles": "2697",
+        "onGroundDuration": "PT09H39M",
+        "onAirDuration": null,
+        "notificationAvailabilityText": "Arrival_Notification_Available",
+        "status": "Landed",
+        "statusReason": "",
+        "timeRemaining": null,
+        "statusColor": "GREEN",
+        "delayDuration": "",
+        "timeToDeparture": "",
+        "actualOffGMTTimestamp": "2026-11-28T15:07:00Z",
+        "actualOffTimestamp": "2026-11-28T07:07:00-08:00",
+        "actualOnGMTTimestamp": "2026-11-28T20:01:00Z",
+        "actualOnTimestamp": "2026-11-28T15:01:00-05:00",
+        "actualOutGMTTimestamp": "2026-11-28T14:55:00Z",
+        "actualOutTimestamp": "2026-11-28T06:55:00-08:00",
+        "estimatedOffGMTTimestamp": "2026-11-28T15:10:00Z",
+        "primaryDepartureDelayReasonCode": "",
+        "flightCancellationReasonCode": "",
+        "flightPositions": {
+          "actualFlightPositions": [],
+          "plannedFlightPositions": []
+        },
+        "operatingCarrier": {
+          "code": "",
+          "name": ""
+        },
+        "aircraft": {
+          "code": "3NE",
+          "name": "Airbus A321neo",
+          "industryCode": "32Q"
+        },
+        "departureAirport": {
+          "actualLocalDateTime": "2026-11-28T06:55:00-08:00",
+          "actualGMTDateTime": "2026-11-28T14:55:00Z",
+          "estimatedLocalDateTime": "2026-11-28T06:55:00-08:00",
+          "estimatedGMTDateTime": "2026-11-28T14:55:00Z",
+          "scheduledLocalDateTime": "2026-11-28T07:00:00-08:00",
+          "scheduledGMTDateTime": "2026-11-28T15:00:00Z",
+          "status": "Early",
+          "ICAOcode": "KSFO",
+          "gate": {
+            "identifier": "C4"
+          },
+          "terminal": {
+            "code": "1",
+            "name": "Terminal 1"
+          },
+          "station": {
+            "code": "SFO",
+            "name": "San Francisco Intl",
+            "cityName": "San Francisco,CA",
+            "city": {
+              "name": "San Francisco",
+              "region": "CA",
+              "regionFullText": "Carabobo"
+            },
+            "airportURL": "/content/www/en_US/traveling-with-us/airports-and-aircraft/airports/san-francisco.html",
+            "regionCode": "CA",
+            "countryCode": "US",
+            "coordinate": {
+              "latitude": 37.6188,
+              "longitude": -122.39166
+            }
+          }
+        },
+        "arrivalAirport": {
+          "actualLocalDateTime": null,
+          "actualGMTDateTime": null,
+          "estimatedLocalDateTime": "2026-11-28T15:03:00-05:00",
+          "estimatedGMTDateTime": "2026-11-28T20:03:00Z",
+          "scheduledLocalDateTime": "2026-11-28T15:30:00-05:00",
+          "scheduledGMTDateTime": "2026-11-28T20:30:00Z",
+          "status": "Early",
+          "ICAOcode": "KBOS",
+          "gate": {
+            "identifier": "A21"
+          },
+          "terminal": {
+            "code": "A",
+            "name": "Terminal A"
+          },
+          "station": {
+            "code": "BOS",
+            "name": "Logan Intl",
+            "cityName": "Boston,MA",
+            "city": {
+              "name": "Boston",
+              "region": "MA",
+              "regionFullText": "Maldonado"
+            },
+            "airportURL": "/content/www/en_US/traveling-with-us/airports-and-aircraft/airports/boston.html",
+            "regionCode": "MA",
+            "countryCode": "US",
+            "coordinate": {
+              "latitude": 42.3644,
+              "longitude": -71.00527
+            }
+          },
+          "baggageClaim": {
+            "identifier": "3"
+          }
+        }
+      }
+    ]
+  }
+}

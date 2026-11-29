@@ -136,10 +136,10 @@ describe("POST /v1/flights", () => {
 
   test("an airline Skyline can't read is 422 unless forced", async () => {
     const harness = await Harness.create({ now: NOW });
-    const response = await harness.request("POST", "/v1/flights", { ident: "DL400", date: "2026-12-01", source: "scobot" });
+    const response = await harness.request("POST", "/v1/flights", { ident: "WN400", date: "2026-12-01", source: "scobot" });
     expect(response.status).toBe(422);
     expect(await errorCode(response)).toBe("unsupported_airline");
-    const forced = await harness.request("POST", "/v1/flights", { ident: "DL400", date: "2026-12-01", source: "scobot", force: true });
+    const forced = await harness.request("POST", "/v1/flights", { ident: "WN400", date: "2026-12-01", source: "scobot", force: true });
     expect(forced.status).toBe(201);
   });
 

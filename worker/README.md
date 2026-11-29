@@ -6,7 +6,7 @@ updates over APNs. The REST contract is in [`../docs/API.md`](../docs/API.md).
 
 ## Where flight data comes from
 
-Flight status comes from the airlines' own websites: united.com and aa.com.
+Flight status comes from the airlines' own websites: united.com, aa.com and delta.com.
 Their bot protection blocks Cloudflare's network, so a small relay
 ([`relay/relay.ts`](relay/relay.ts)) runs on a machine with a residential IP.
 The relay long-polls `GET /v1/relay/requests`, fetches each requested flight
@@ -16,8 +16,14 @@ table, waits up to 20 seconds for the answer, and parses it itself. Answers
 are reused for 60 seconds. If the relay has not polled for three minutes, the
 Worker stops waiting and returns `502 upstream_unavailable` straight away.
 
+Delta's Akamai protection rejects curl, so the relay loads Delta's flight
+status page in `stealthfox` (Camoufox) with a new profile each time and keeps
+the API response the page fetches ([`relay/delta.py`](relay/delta.py)). It
+runs one Delta request at a time, 60 seconds apart. Akamai still denies about
+half of them with HTTP 444, so each request gets up to three attempts.
+
 Live positions come from adsb.lol, by registration (United) or callsign
-(American). Airport names, coordinates and timezones are bundled in
+(American and Delta). Airport names, coordinates and timezones are bundled in
 `src/airportData.ts`; `bun scripts/generate-airports.ts` regenerates it from
 [mwgg/Airports](https://github.com/mwgg/Airports).
 
@@ -89,12 +95,13 @@ database that applies `migrations/*.sql`, with a fake relay, adsb.lol and APNs.
    `~/.config/skyline/relay.env`:
 
    ```bash
-   cp relay/relay.ts ~/.local/share/skyline-relay/relay.ts
+   cp relay/relay.ts relay/delta.py ~/.local/share/skyline-relay/
    systemctl --user restart skyline-relay
    journalctl --user -u skyline-relay -f
    ```
 
-   `SKYLINE_WORKER_URL` overrides the Worker it polls.
+   `SKYLINE_WORKER_URL` overrides the Worker it polls. The unit's `PATH` must
+   include `~/.local/bin` (for `stealthfox`) and `uv`, which `stealthfox` runs.
 
 ## Add a flight from ScoBot
 

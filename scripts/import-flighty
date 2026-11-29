@@ -11,7 +11,7 @@ from datetime import date
 from pathlib import Path
 
 AIRLINES = {"UAL": "UA", "AAL": "AA", "DAL": "DL", "ASA": "AS", "HAL": "HA", "SWA": "WN", "JBU": "B6", "NKS": "NK", "FFT": "F9"}
-SUPPORTED = {"UA", "AA"}
+SUPPORTED = {"UA", "AA", "DL"}
 
 
 def load_env(path):

@@ -6,6 +6,7 @@ import type { Endpoint, EventTimes, FlightStatus, IsoTimestamp } from "./types";
 export const AIRLINES = {
   UA: { icao: "UAL", name: "United" },
   AA: { icao: "AAL", name: "American" },
+  DL: { icao: "DAL", name: "Delta" },
 } as const;
 
 type AirlineCode = keyof typeof AIRLINES;
@@ -234,6 +235,45 @@ function americanLeg(query: AirlineQuery, raw: JsonObject): Leg | null {
   };
 }
 
+function deltaLeg(query: AirlineQuery, raw: JsonObject): Leg | null {
+  const departure = asObject(raw["departureAirport"]);
+  const arrival = asObject(raw["arrivalAirport"]);
+  const originCode = stringField(asObject(departure?.["station"]), "code");
+  const destinationCode = stringField(asObject(arrival?.["station"]), "code");
+  const scheduledOut = utc(stringField(departure, "scheduledGMTDateTime"));
+  const scheduledIn = utc(stringField(arrival, "scheduledGMTDateTime"));
+  if (originCode === null || destinationCode === null || scheduledOut === null || scheduledIn === null) return null;
+  const details = (airport: JsonObject | null): EndpointDetails => ({
+    name: stringField(asObject(airport?.["station"]), "name"),
+    city: stringField(asObject(asObject(airport?.["station"])?.["city"]), "name"),
+    terminal: stringField(asObject(airport?.["terminal"]), "code"),
+    gate: stringField(asObject(airport?.["gate"]), "identifier"),
+    baggage_claim: stringField(asObject(airport?.["baggageClaim"]), "identifier"),
+  });
+  const status = stringField(raw, "status");
+  return {
+    query,
+    origin: endpoint(originCode, details(departure)),
+    destination: endpoint(destinationCode, details(arrival)),
+    times: {
+      out: event(
+        scheduledOut,
+        utc(stringField(departure, "estimatedGMTDateTime")),
+        utc(stringField(raw, "actualOutGMTTimestamp") ?? stringField(departure, "actualGMTDateTime")),
+      ),
+      off: event(shifted(scheduledOut, 15), utc(stringField(raw, "estimatedOffGMTTimestamp")), utc(stringField(raw, "actualOffGMTTimestamp"))),
+      on: event(shifted(scheduledIn, -10), null, utc(stringField(raw, "actualOnGMTTimestamp"))),
+      in: event(scheduledIn, utc(stringField(arrival, "estimatedGMTDateTime")), utc(stringField(arrival, "actualGMTDateTime"))),
+    },
+    aircraftType: stringField(asObject(raw["aircraft"]), "name"),
+    registration: null,
+    statusText: status,
+    cancelled: /cancel/i.test(status ?? "") || stringField(raw, "flightCancellationReasonCode") !== null,
+    diverted: /divert/i.test(status ?? ""),
+    inbound: null,
+  };
+}
+
 function unitedLegs(query: AirlineQuery, body: unknown): Leg[] {
   const data = asObject(asObject(asObject(body)?.["response"] ?? body)?.["data"]);
   return asArray(data?.["flightLegs"]).flatMap((raw) => {
@@ -249,9 +289,18 @@ function americanLegs(query: AirlineQuery, body: unknown): Leg[] {
   });
 }
 
+function deltaLegs(query: AirlineQuery, body: unknown): Leg[] {
+  const segment = asObject(asObject(body)?.["datedOperatingSegment"]);
+  return asArray(segment?.["datedOperatingLegs"]).flatMap((raw) => {
+    const leg = deltaLeg(query, asObject(raw) ?? {});
+    return leg === null ? [] : [leg];
+  });
+}
+
 const PARSERS: Record<AirlineCode, (query: AirlineQuery, body: unknown) => Leg[]> = {
   UA: unitedLegs,
   AA: americanLegs,
+  DL: deltaLegs,
 };
 
 export function parseAirlineStatus(query: AirlineQuery, body: unknown, now: number): FlightStatus[] {

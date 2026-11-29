@@ -69,6 +69,25 @@ describe("American flight status", () => {
   });
 });
 
+describe("Delta flight status", () => {
+  const [leg] = parseAirlineStatus({ airline: "DL", number: "400", date: "2026-11-28" }, workerFixture("delta-status-dl400.json"), NOW);
+
+  test("a landed leg carries actual out, off and on, and the arrival estimate", () => {
+    expect(leg?.fa_flight_id).toBe("DL400:2026-11-28:SFO:BOS");
+    expect(leg?.times.out).toEqual({ scheduled: "2026-11-28T15:00:00Z", estimated: "2026-11-28T14:55:00Z", actual: "2026-11-28T14:55:00Z" });
+    expect(leg?.times.off.actual).toBe("2026-11-28T15:07:00Z");
+    expect(leg?.times.on.actual).toBe("2026-11-28T20:01:00Z");
+    expect(leg?.times.in).toEqual({ scheduled: "2026-11-28T20:30:00Z", estimated: "2026-11-28T20:03:00Z", actual: null });
+    expect(leg?.progress_percent).toBe(100);
+  });
+
+  test("gates, terminals and the baggage claim come through", () => {
+    expect(leg?.origin).toMatchObject({ code: "SFO", terminal: "1", gate: "C4" });
+    expect(leg?.destination).toMatchObject({ code: "BOS", terminal: "A", gate: "A21", baggage_claim: "3", timezone: "America/New_York" });
+    expect(leg?.ident_icao).toBe("DAL400");
+  });
+});
+
 describe("flight lookup", () => {
   const united = { "UA2380:2026-11-28": workerFixture("united-status-ua2380.json") };
 
@@ -82,7 +101,7 @@ describe("flight lookup", () => {
 
   test("an airline Skyline can't read is refused", async () => {
     const lookup = createFlightLookup(feedOf({}), createAdsbSources(new FakeNetwork().fetch, NOW), NOW);
-    expect(lookup.search(ident("DL400"), "2026-11-28")).rejects.toBeInstanceOf(UnsupportedAirlineError);
+    expect(lookup.search(ident("WN400"), "2026-11-28")).rejects.toBeInstanceOf(UnsupportedAirlineError);
   });
 
   test("refresh picks the leg by route and adds the live position while airborne", async () => {

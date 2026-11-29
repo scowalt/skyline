@@ -53,7 +53,8 @@ enter the Worker URL and `SKYLINE_API_TOKEN`. Skyline keeps both in the Keychain
 Export your flights from Flighty as CSV, then run
 `scripts/import-flighty <export.csv>` (`--dry-run` to preview). It adds every
 upcoming flight with its seat and confirmation code, skips flights that have
-landed and airlines Skyline can't read, and is safe to rerun. United only lists
+landed and airlines Skyline can't read, and is safe to rerun. Skyline reads United,
+American and Delta. United only lists
 flights a few days ahead, so later United flights are stored by route and
 resolve when the airline lists them.
 

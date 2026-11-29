@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 const WORKER_URL = process.env.SKYLINE_WORKER_URL ?? "https://skyline-worker.scowalt.workers.dev";
 const API_TOKEN = process.env.SKYLINE_API_TOKEN ?? "";
 const LONG_POLL_SECONDS = 20;
@@ -73,7 +77,51 @@ function american(request: RelayRequest): Promise<Fetched> {
   });
 }
 
-const FETCHERS: Record<string, (request: RelayRequest) => Promise<Fetched>> = { UA: united, AA: american };
+const STEALTHFOX = process.env.STEALTHFOX ?? `${process.env.HOME}/.local/bin/stealthfox`;
+const DELTA_SCRIPT = new URL("./delta.py", import.meta.url).pathname;
+const DELTA_SPACING_MS = 60_000;
+const DELTA_ATTEMPTS = 3;
+const AKAMAI_DENIED = 444;
+let deltaQueue: Promise<unknown> = Promise.resolve();
+let deltaLast = 0;
+
+async function deltaOnce(request: RelayRequest): Promise<Fetched> {
+  await Bun.sleep(Math.max(0, deltaLast + DELTA_SPACING_MS - Date.now()));
+  const profile = mkdtempSync(join(tmpdir(), "skyline-delta-"));
+  try {
+    const process = Bun.spawn([STEALTHFOX, "run", "--profile", profile, DELTA_SCRIPT, request.flight_number, request.date], {
+      stdout: "pipe",
+      stderr: "ignore",
+    });
+    const timer = setTimeout(() => process.kill(), 90_000);
+    const output = await new Response(process.stdout).text();
+    await process.exited;
+    clearTimeout(timer);
+    const line = output.trim().split("\n").at(-1) ?? "";
+    if (!line.startsWith("{")) throw new Error(`stealthfox exited ${process.exitCode} without a result`);
+    return JSON.parse(line) as Fetched;
+  } finally {
+    deltaLast = Date.now();
+    rmSync(profile, { recursive: true, force: true });
+  }
+}
+
+async function deltaWithRetries(request: RelayRequest): Promise<Fetched> {
+  let response = await deltaOnce(request);
+  for (let attempt = 1; attempt < DELTA_ATTEMPTS && response.status === AKAMAI_DENIED; attempt++) {
+    console.log(`${request.key} denied by Akamai, retrying`);
+    response = await deltaOnce(request);
+  }
+  return response;
+}
+
+function delta(request: RelayRequest): Promise<Fetched> {
+  const result = deltaQueue.then(() => deltaWithRetries(request));
+  deltaQueue = result.catch(() => undefined);
+  return result;
+}
+
+const FETCHERS: Record<string, (request: RelayRequest) => Promise<Fetched>> = { UA: united, AA: american, DL: delta };
 
 async function fetchOne(request: RelayRequest): Promise<RelayResult> {
   const fetcher = FETCHERS[request.airline];
@@ -98,13 +146,30 @@ async function worker(path: string, init: RequestInit = {}): Promise<Response> {
   return response;
 }
 
+const inFlight = new Set<string>();
+const BUSY_PAUSE_MS = 2_000;
+
+async function deliver(request: RelayRequest): Promise<void> {
+  try {
+    const result = await fetchOne(request);
+    await worker("/v1/relay/results", { method: "POST", body: JSON.stringify({ results: [result] }) });
+  } catch (error) {
+    console.error(`${request.key} not delivered`, error);
+  } finally {
+    inFlight.delete(request.key);
+  }
+}
+
 async function cycle(): Promise<void> {
   const { requests } = (await (await worker(`/v1/relay/requests?wait=${LONG_POLL_SECONDS}`)).json()) as {
     requests: RelayRequest[];
   };
-  if (requests.length === 0) return;
-  const results = await Promise.all(requests.map(fetchOne));
-  await worker("/v1/relay/results", { method: "POST", body: JSON.stringify({ results }) });
+  const fresh = requests.filter((request) => !inFlight.has(request.key));
+  for (const request of fresh) {
+    inFlight.add(request.key);
+    void deliver(request);
+  }
+  if (requests.length > 0 && fresh.length === 0) await Bun.sleep(BUSY_PAUSE_MS);
 }
 
 if (API_TOKEN === "") throw new Error("SKYLINE_API_TOKEN is required");

@@ -1,6 +1,6 @@
 # Skyline v1 Specification
 
-Skyline (`com.scowalt.skyline`) is a personal native iOS flight tracker inspired by Flighty, built with Swift 6, SwiftUI, WidgetKit, ActivityKit, and `xtool` (mirroring Dayline), backed by a thin Cloudflare Workers + D1 service. Flight status comes from airline websites (United and American), fetched by a relay on a residential IP, and live positions come from adsb.lol and adsbdb.
+Skyline (`com.scowalt.skyline`) is a personal native iOS flight tracker inspired by Flighty, built with Swift 6, SwiftUI, WidgetKit, ActivityKit, and `xtool` (mirroring Dayline), backed by a thin Cloudflare Workers + D1 service. Flight status comes from airline websites (United, American and Delta), fetched by a relay on a residential IP, and live positions come from adsb.lol and adsbdb.
 
 ## 1. Goals & v1 Scope
 
@@ -31,7 +31,7 @@ Skyline (`com.scowalt.skyline`) is a personal native iOS flight tracker inspired
 ```text
 ScoBot (email / chat) ──┐
                         ▼  Bearer token (HTTPS)
-iOS App (Skyline) ◄────► Cloudflare Worker ◄──── relay on beegent ────► united.com, aa.com
+iOS App (Skyline) ◄────► Cloudflare Worker ◄──── relay on beegent ────► united.com, aa.com, delta.com
                              └─────────────────────► adsb.lol (positions)
   ├─ SwiftUI App            ├─ D1 (SQLite)
   ├─ SkylineKit             ├─ Cron Trigger (adaptive polling)
