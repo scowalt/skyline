@@ -10,20 +10,11 @@ struct FlightListView: View {
     var body: some View {
         NavigationStack(path: $model.path) {
             content
-                .navigationTitle("Skyline")
+                .background(CockpitTheme.canvas.ignoresSafeArea())
+                .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: FlightID.self) { id in
                     FlightDetailView(model: model, id: id)
                 }
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("Settings", systemImage: "gearshape") { isShowingSettings = true }
-                    }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Add flight", systemImage: "plus") { isSearching = true }
-                            .disabled(!model.isConfigured)
-                    }
-                }
-                .refreshable { await model.refresh() }
                 .sheet(isPresented: $isSearching) { SearchView(model: model) }
                 .sheet(isPresented: $isShowingSettings) { SettingsView(model: model) }
         }
@@ -38,6 +29,142 @@ struct FlightListView: View {
     @ViewBuilder
     private var content: some View {
         if !model.isConfigured {
+            unconfiguredView
+        } else if model.flights.isEmpty, model.isRefreshing {
+            ProgressView()
+                .tint(CockpitTheme.accent)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if model.flights.isEmpty {
+            emptyView
+        } else {
+            cockpitHome
+        }
+    }
+
+    private var cockpitHome: some View {
+        let sections = model.sections
+        let hero = sections.active.first ?? sections.upcoming.first
+        let remainingActive = sections.active.filter { $0.id != hero?.id }
+        let remainingUpcoming = sections.upcoming.filter { $0.id != hero?.id }
+
+        return ZStack(alignment: .top) {
+            ScrollView {
+                VStack(spacing: 0) {
+                    if let status = hero?.status {
+                        RouteMapView(status: status, inbound: hero?.inbound, now: model.now)
+                            .frame(height: 255)
+                    } else {
+                        CockpitTheme.canvas.frame(height: 110)
+                    }
+
+                    VStack(spacing: 12) {
+                        CockpitGrabber()
+
+                        if let issue = model.issue {
+                            HStack(spacing: 8) {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .foregroundStyle(CockpitTheme.amber)
+                                Text(issue.message)
+                                    .font(.footnote)
+                                    .foregroundStyle(CockpitTheme.ink)
+                                Spacer()
+                            }
+                            .padding(10)
+                            .background(CockpitTheme.amber.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(CockpitTheme.amber.opacity(0.32), lineWidth: 1))
+                        }
+
+                        if let hero {
+                            NavigationLink(value: hero.id) {
+                                FlightHeroCard(flight: hero, now: model.now)
+                            }
+                            .buttonStyle(.plain)
+                            .contextMenu { deleteMenu(for: hero) }
+                        }
+
+                        flightSection("Now", flights: remainingActive)
+                        flightSection("Upcoming", flights: remainingUpcoming)
+                        flightSection("Recent", flights: sections.past, dimmed: true)
+
+                        if let fetchedAt = model.fetchedAt {
+                            Text(model.isDemo ? "Demo data" : "Updated \(fetchedAt, style: .relative) ago")
+                                .font(.caption2)
+                                .foregroundStyle(CockpitTheme.dim)
+                                .padding(.top, 8)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 28)
+                    .frame(maxWidth: .infinity)
+                    .background(CockpitTheme.sheet)
+                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24))
+                    .overlay(
+                        UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
+                            .stroke(CockpitTheme.hairline, lineWidth: 1)
+                    )
+                    .offset(y: hero?.status != nil ? -20 : 0)
+                }
+            }
+            .ignoresSafeArea(edges: .top)
+            .refreshable { await model.refresh() }
+
+            floatingTopBar
+        }
+    }
+
+    private var floatingTopBar: some View {
+        HStack {
+            CockpitIconButton(systemImage: "gearshape", label: "Settings") {
+                isShowingSettings = true
+            }
+            Spacer()
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(model.issue == nil ? CockpitTheme.green : CockpitTheme.amber)
+                    .frame(width: 7, height: 7)
+                Text("Skyline")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(CockpitTheme.ink)
+            }
+            .padding(.horizontal, 13)
+            .padding(.vertical, 7)
+            .background(CockpitTheme.canvas.opacity(0.78), in: Capsule())
+            .overlay(Capsule().stroke(CockpitTheme.hairline, lineWidth: 1))
+            Spacer()
+            CockpitIconButton(systemImage: "plus", label: "Add flight", disabled: !model.isConfigured) {
+                isSearching = true
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+    }
+
+    @ViewBuilder
+    private func flightSection(_ title: String, flights: [TrackedFlight], dimmed: Bool = false) -> some View {
+        if !flights.isEmpty {
+            VStack(spacing: 7) {
+                CockpitSectionHeader(title: title)
+                    .padding(.top, 4)
+                ForEach(flights) { flight in
+                    NavigationLink(value: flight.id) {
+                        FlightRowCard(flight: flight, now: model.now, dimmed: dimmed)
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu { deleteMenu(for: flight) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func deleteMenu(for flight: TrackedFlight) -> some View {
+        Button("Stop Tracking", systemImage: "trash", role: .destructive) {
+            Task { await model.delete(flight.id) }
+        }
+    }
+
+    private var unconfiguredView: some View {
+        ZStack(alignment: .top) {
             ContentUnavailableView {
                 Label("Connect Skyline", systemImage: "antenna.radiowaves.left.and.right")
             } description: {
@@ -46,9 +173,12 @@ struct FlightListView: View {
                 Button("Open Settings") { isShowingSettings = true }
                     .buttonStyle(.borderedProminent)
             }
-        } else if model.flights.isEmpty, model.isRefreshing {
-            ProgressView()
-        } else if model.flights.isEmpty {
+            floatingTopBar
+        }
+    }
+
+    private var emptyView: some View {
+        ZStack(alignment: .top) {
             ContentUnavailableView {
                 Label("No Flights", systemImage: "airplane")
             } description: {
@@ -57,48 +187,7 @@ struct FlightListView: View {
                 Button("Add Flight") { isSearching = true }
                     .buttonStyle(.borderedProminent)
             }
-        } else {
-            list
-        }
-    }
-
-    private var list: some View {
-        let sections = model.sections
-        return List {
-            if let issue = model.issue {
-                Label(issue.message, systemImage: "exclamationmark.triangle.fill")
-                    .font(.footnote)
-                    .foregroundStyle(.orange)
-            }
-            section("Now", sections.active)
-            section("Upcoming", sections.upcoming)
-            section("Recent", sections.past)
-            if let fetchedAt = model.fetchedAt {
-                Text(model.isDemo ? "Demo data" : "Updated \(fetchedAt, style: .relative) ago")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-                    .frame(maxWidth: .infinity)
-                    .listRowBackground(Color.clear)
-            }
-        }
-        .listStyle(.insetGrouped)
-    }
-
-    @ViewBuilder
-    private func section(_ title: String, _ flights: [TrackedFlight]) -> some View {
-        if !flights.isEmpty {
-            Section(title) {
-                ForEach(flights) { flight in
-                    NavigationLink(value: flight.id) {
-                        FlightCard(flight: flight, now: model.now)
-                    }
-                    .swipeActions {
-                        Button("Delete", systemImage: "trash", role: .destructive) {
-                            Task { await model.delete(flight.id) }
-                        }
-                    }
-                }
-            }
+            floatingTopBar
         }
     }
 }

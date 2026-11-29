@@ -8,68 +8,119 @@ struct FlightDetailView: View {
     @State private var isConfirmingDelete = false
 
     var body: some View {
-        if let flight = model.flight(id) {
-            content(flight)
-        } else {
-            ContentUnavailableView("Flight Removed", systemImage: "airplane")
+        Group {
+            if let flight = model.flight(id) {
+                content(flight)
+            } else {
+                ZStack {
+                    CockpitTheme.canvas.ignoresSafeArea()
+                    ContentUnavailableView("Flight Removed", systemImage: "airplane")
+                }
+            }
         }
+        .toolbar(.hidden, for: .navigationBar)
     }
 
     private func content(_ flight: TrackedFlight) -> some View {
         let now = model.now
-        return List {
-            if let status = flight.status {
-                Section {
-                    RouteMapView(status: status, now: now)
-                        .frame(height: 240)
-                        .listRowInsets(EdgeInsets())
-                }
-                Section {
-                    header(flight, status: status, now: now)
-                    TimesRow(title: "Departure", endpoint: status.origin, gateTimes: status.times.gateDeparture, runwayTimes: status.times.takeoff, runwayLabel: "Takeoff")
-                    TimesRow(title: "Arrival", endpoint: status.destination, gateTimes: status.times.gateArrival, runwayTimes: status.times.landing, runwayLabel: "Landing")
-                }
-                Section {
-                    GateGrid(status: status)
-                }
-                if let inbound = flight.inboundAssessment(at: now) {
-                    Section {
-                        InboundCard(assessment: inbound, departure: status.origin)
-                    } header: {
-                        Text("Where's my plane")
+        return ZStack(alignment: .top) {
+            CockpitTheme.canvas.ignoresSafeArea()
+
+            ScrollView {
+                VStack(spacing: 0) {
+                    if let status = flight.status {
+                        RouteMapView(status: status, inbound: flight.inbound, now: now)
+                            .frame(height: 265)
+                    } else {
+                        CockpitTheme.canvas.frame(height: 110)
                     }
-                } else if status.inboundFAFlightID != nil {
-                    Section("Where's my plane") {
-                        Text("Skyline starts tracking the inbound aircraft 3 hours before departure.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+
+                    VStack(spacing: 12) {
+                        CockpitGrabber()
+
+                        if let status = flight.status {
+                            header(flight, status: status, now: now)
+
+                            if let inbound = flight.inboundAssessment(at: now) {
+                                InboundCard(assessment: inbound, departure: status.origin)
+                            } else if status.inboundFAFlightID != nil {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "clock")
+                                        .foregroundStyle(CockpitTheme.muted)
+                                    Text("Inbound plane tracking starts 3h before departure.")
+                                        .font(.caption)
+                                        .foregroundStyle(CockpitTheme.muted)
+                                    Spacer()
+                                }
+                                .padding(12)
+                                .background(CockpitTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(CockpitTheme.subtleHairline, lineWidth: 1))
+                            }
+
+                            flightStrip(flight, status: status, now: now)
+                            telemetryCard(flight, status: status, now: now)
+                        } else {
+                            HStack(spacing: 8) {
+                                Image(systemName: "clock.arrow.circlepath")
+                                    .foregroundStyle(CockpitTheme.accent)
+                                Text("The airline hasn't published \(flight.displayIdent) on \(flight.flightDate.description) yet.")
+                                    .font(.footnote)
+                                    .foregroundStyle(CockpitTheme.muted)
+                                Spacer()
+                            }
+                            .padding(14)
+                            .background(CockpitTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(CockpitTheme.subtleHairline, lineWidth: 1))
+                        }
+
+                        if let notes = flight.notes {
+                            VStack(alignment: .leading, spacing: 4) {
+                                CockpitSectionHeader(title: "Notes")
+                                Text(notes)
+                                    .font(.footnote)
+                                    .foregroundStyle(CockpitTheme.ink)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(12)
+                                    .background(CockpitTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(CockpitTheme.subtleHairline, lineWidth: 1))
+                            }
+                        }
                     }
-                }
-                Section("Aircraft") {
-                    LabeledContent("Type", value: status.aircraftType ?? "—")
-                    LabeledContent("Tail", value: status.registration ?? "—")
-                    if let origin = status.origin.coordinate, let destination = status.destination.coordinate {
-                        LabeledContent("Distance", value: "\(Int(Geo.distanceMiles(origin, destination).rounded()).formatted()) mi")
-                    }
-                    if let position = status.position, status.phase(at: now) == .enRoute {
-                        LabeledContent("Altitude", value: position.altitudeFeet.map { "\($0.formatted()) ft" } ?? "—")
-                        LabeledContent("Ground speed", value: position.groundspeedKnots.map { "\($0) kt" } ?? "—")
-                    }
-                }
-            } else {
-                Section {
-                    Label("The airline hasn't published \(flight.displayIdent) on \(flight.flightDate.description) yet. Skyline checks again every few hours.", systemImage: "clock.arrow.circlepath")
-                        .font(.footnote)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 32)
+                    .frame(maxWidth: .infinity)
+                    .background(CockpitTheme.sheet)
+                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24))
+                    .overlay(
+                        UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
+                            .stroke(CockpitTheme.hairline, lineWidth: 1)
+                    )
+                    .offset(y: flight.status != nil ? -20 : 0)
                 }
             }
-            booking(flight)
-            Section {
-                Button("Stop Tracking", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
+            .ignoresSafeArea(edges: .top)
+            .refreshable { await model.refresh() }
+
+            HStack {
+                CockpitIconButton(systemImage: "chevron.left", label: "Back") {
+                    dismiss()
+                }
+                Spacer()
+                Text(flight.displayIdent)
+                    .font(.system(size: 13, weight: .bold, design: .monospaced))
+                    .foregroundStyle(CockpitTheme.ink)
+                    .padding(.horizontal, 13)
+                    .padding(.vertical, 7)
+                    .background(CockpitTheme.canvas.opacity(0.78), in: Capsule())
+                    .overlay(Capsule().stroke(CockpitTheme.hairline, lineWidth: 1))
+                Spacer()
+                CockpitIconButton(systemImage: "trash", label: "Stop tracking", tint: CockpitTheme.red) {
+                    isConfirmingDelete = true
+                }
             }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
         }
-        .navigationTitle(flight.displayIdent)
-        .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await model.refresh() }
         .confirmationDialog("Stop tracking \(flight.displayIdent)?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("Stop Tracking", role: .destructive) {
                 Task {
@@ -81,116 +132,104 @@ struct FlightDetailView: View {
     }
 
     private func header(_ flight: TrackedFlight, status: FlightStatus, now: Date) -> some View {
-        let phase = status.phase(at: now)
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Label(phase.label, systemImage: phase.symbolName)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(phase.tint)
-                Spacer()
-                Text(status.times.gateDeparture.delay.label)
-                    .font(.subheadline)
-                    .foregroundStyle(status.times.gateDeparture.delay.tint)
-            }
+        VStack(alignment: .leading, spacing: 3) {
             Text(flight.headline(at: now))
-                .font(.title3.weight(.semibold))
+                .font(.system(size: 19, weight: .heavy))
+                .foregroundStyle(CockpitTheme.ink)
             Text("\(status.airlineName) · \(status.origin.displayCity) to \(status.destination.displayCity) · \(status.origin.day(status.departure))")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            if phase == .enRoute || phase == .diverted {
-                RouteProgress(progress: status.progress(at: now), tint: phase.tint)
-            }
+                .font(.system(size: 12))
+                .foregroundStyle(CockpitTheme.muted)
         }
-        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 2)
     }
 
-    @ViewBuilder
-    private func booking(_ flight: TrackedFlight) -> some View {
-        if flight.seat != nil || flight.confirmationCode != nil || flight.notes != nil {
-            Section("Booking") {
-                if let seat = flight.seat { LabeledContent("Seat", value: seat) }
-                if let code = flight.confirmationCode {
-                    LabeledContent("Confirmation") {
-                        Text(code).monospaced().textSelection(.enabled)
-                    }
+    private func flightStrip(_ flight: TrackedFlight, status: FlightStatus, now: Date) -> some View {
+        let phase = status.phase(at: now)
+        let depTint = delayColor(status.times.gateDeparture.delay)
+        let arrTint = delayColor(status.times.gateArrival.delay)
+        return VStack(spacing: 12) {
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(status.origin.code)
+                        .font(.system(size: 26, weight: .heavy, design: .monospaced))
+                        .foregroundStyle(CockpitTheme.ink)
+                    Text(status.origin.time(status.times.gateDeparture.best))
+                        .font(.system(size: 14, weight: .bold).monospacedDigit())
+                        .foregroundStyle(depTint)
+                    Text("Runway \(status.origin.time(status.times.takeoff.best))")
+                        .font(.system(size: 11).monospacedDigit())
+                        .foregroundStyle(CockpitTheme.muted)
                 }
-                if let notes = flight.notes { Text(notes).font(.footnote) }
-            }
-        }
-    }
-}
 
-struct TimesRow: View {
-    let title: String
-    let endpoint: Endpoint
-    let gateTimes: EventTimes
-    let runwayTimes: EventTimes
-    let runwayLabel: String
+                RouteProgress(progress: status.progress(at: now), tint: phase == .enRoute ? CockpitTheme.accent : depTint)
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(endpoint.code).font(.headline).monospaced()
-                Text(endpoint.name ?? endpoint.displayCity).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                Spacer()
-                Text(title).font(.caption).foregroundStyle(.secondary)
-            }
-            HStack(alignment: .firstTextBaseline) {
-                Text(endpoint.time(gateTimes.best))
-                    .font(.title2.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(gateTimes.delay.tint)
-                if gateTimes.delay != .onTime {
-                    Text(endpoint.time(gateTimes.scheduled))
-                        .font(.subheadline.monospacedDigit())
-                        .strikethrough()
-                        .foregroundStyle(.tertiary)
-                }
-                Text(gateTimes.actual == nil ? (gateTimes.estimated == nil ? "scheduled" : "estimated") : "actual")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text(runwayLabel).font(.caption2).foregroundStyle(.secondary)
-                    Text(endpoint.time(runwayTimes.best)).font(.caption.monospacedDigit())
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(status.destination.code)
+                        .font(.system(size: 26, weight: .heavy, design: .monospaced))
+                        .foregroundStyle(CockpitTheme.ink)
+                    Text(status.destination.time(status.times.gateArrival.best))
+                        .font(.system(size: 14, weight: .bold).monospacedDigit())
+                        .foregroundStyle(arrTint)
+                    Text("Runway \(status.destination.time(status.times.landing.best))")
+                        .font(.system(size: 11).monospacedDigit())
+                        .foregroundStyle(CockpitTheme.muted)
                 }
             }
-        }
-        .padding(.vertical, 2)
-    }
-}
 
-struct GateGrid: View {
-    let status: FlightStatus
+            Rectangle()
+                .fill(CockpitTheme.subtleHairline)
+                .frame(height: 1)
 
-    var body: some View {
-        Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
-            GridRow {
-                Text("")
-                header("Terminal")
-                header("Gate")
-                header("Bags")
-            }
-            GridRow {
-                Text(status.origin.code).font(.headline).monospaced()
-                value(status.origin.terminal)
-                value(status.origin.gate)
-                Text("")
-            }
-            GridRow {
-                Text(status.destination.code).font(.headline).monospaced()
-                value(status.destination.terminal)
-                value(status.destination.gate)
-                value(status.destination.baggageClaim)
+            HStack(spacing: 8) {
+                CockpitMetricCell(label: "Dep", value: terminalGate(status.origin))
+                CockpitMetricCell(label: "Arr", value: terminalGate(status.destination))
+                CockpitMetricCell(label: "Bags", value: status.destination.baggageClaim ?? "—")
+                CockpitMetricCell(label: "Seat", value: flight.seat ?? "—")
             }
         }
-        .padding(.vertical, 4)
+        .padding(14)
+        .background(CockpitTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(CockpitTheme.hairline, lineWidth: 1))
     }
 
-    private func header(_ title: String) -> some View {
-        Text(title).font(.caption).foregroundStyle(.secondary)
+    private func telemetryCard(_ flight: TrackedFlight, status: FlightStatus, now: Date) -> some View {
+        let aircraft = [status.aircraftType, status.registration].compactMap { $0 }.joined(separator: " · ")
+        let distance = status.origin.coordinate.flatMap { origin in
+            status.destination.coordinate.map { "\(Int(Geo.distanceMiles(origin, $0).rounded()).formatted()) mi" }
+        }
+        return VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                CockpitMetricCell(label: "Aircraft", value: aircraft.isEmpty ? "—" : aircraft)
+                CockpitMetricCell(label: "Confirmation", value: flight.confirmationCode ?? "—")
+            }
+            if let position = status.position, status.phase(at: now) == .enRoute {
+                HStack(spacing: 12) {
+                    CockpitMetricCell(label: "Altitude", value: position.altitudeFeet.map { "\($0.formatted()) ft" } ?? "—", monospaced: false)
+                    CockpitMetricCell(label: "Ground Speed", value: position.groundspeedKnots.map { "\($0) kt" } ?? "—", monospaced: false)
+                }
+            } else if let distance {
+                HStack(spacing: 12) {
+                    CockpitMetricCell(label: "Distance", value: distance, monospaced: false)
+                    CockpitMetricCell(label: "Status", value: status.times.gateDeparture.delay.label, monospaced: false)
+                }
+            }
+        }
+        .padding(14)
+        .background(CockpitTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(CockpitTheme.hairline, lineWidth: 1))
     }
 
-    private func value(_ text: String?) -> some View {
-        Text(text ?? "—").font(.title3.weight(.semibold).monospacedDigit())
+    private func terminalGate(_ endpoint: Endpoint) -> String {
+        let parts = [endpoint.terminal.map { "T\($0)" }, endpoint.gate].compactMap { $0 }
+        return parts.isEmpty ? "—" : parts.joined(separator: " · ")
+    }
+
+    private func delayColor(_ delay: DelayStatus) -> Color {
+        switch delay {
+        case .onTime, .early: CockpitTheme.green
+        case .delayed(let m) where m < 15: CockpitTheme.amber
+        case .delayed: CockpitTheme.amber
+        }
     }
 }

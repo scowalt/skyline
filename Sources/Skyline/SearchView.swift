@@ -16,66 +16,127 @@ struct SearchView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField("Flight number, like UA 123", text: $ident)
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .submitLabel(.search)
-                        .onSubmit { Task { await search() } }
-                    DatePicker("Date", selection: $day, displayedComponents: .date)
+            ScrollView {
+                VStack(spacing: 12) {
+                    HStack(spacing: 8) {
+                        TextField("UA 431", text: $ident)
+                            .font(.system(size: 15, weight: .bold, design: .monospaced))
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                            .submitLabel(.search)
+                            .onSubmit { Task { await search() } }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 11)
+                            .background(CockpitTheme.elevated, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(CockpitTheme.hairline, lineWidth: 1))
+
+                        DatePicker("", selection: $day, displayedComponents: .date)
+                            .labelsHidden()
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 5)
+                            .background(CockpitTheme.elevated, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(CockpitTheme.hairline, lineWidth: 1))
+                    }
+
                     Button {
                         Task { await search() }
                     } label: {
                         HStack {
-                            Text("Search")
-                            if isSearching { Spacer(); ProgressView() }
+                            Spacer()
+                            if isSearching {
+                                ProgressView().tint(CockpitTheme.canvas)
+                            } else {
+                                Text("Search Airline")
+                                    .font(.system(size: 14, weight: .bold))
+                            }
+                            Spacer()
                         }
+                        .foregroundStyle(CockpitTheme.canvas)
+                        .padding(.vertical, 12)
+                        .background(FlightIdent(ident) == nil || isSearching ? CockpitTheme.dim : CockpitTheme.accent, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                     }
+                    .buttonStyle(.plain)
                     .disabled(FlightIdent(ident) == nil || isSearching)
-                } footer: {
-                    if !model.isConfigured {
-                        Text("Connect a Skyline Worker in Settings to search flights.")
+
+                    if let issue {
+                        HStack(spacing: 8) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundStyle(CockpitTheme.amber)
+                            Text(issue)
+                                .font(.footnote)
+                                .foregroundStyle(CockpitTheme.ink)
+                            Spacer()
+                        }
+                        .padding(10)
+                        .background(CockpitTheme.amber.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
-                }
-                if let issue {
-                    Section { Label(issue, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
-                }
-                if !matches.isEmpty {
-                    Section("Matches") {
+
+                    if !matches.isEmpty {
+                        CockpitSectionHeader(title: "Matches")
+                            .padding(.top, 4)
                         ForEach(matches, id: \.faFlightID) { status in
-                            Button { select(status) } label: { MatchRow(status: status, isSelected: selection?.faFlightID == status.faFlightID) }
-                                .buttonStyle(.plain)
+                            Button { select(status) } label: {
+                                MatchRow(status: status, isSelected: selection?.faFlightID == status.faFlightID)
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
-                }
-                if selection != nil {
-                    Section("Booking (optional)") {
-                        TextField("Seat", text: $seat)
-                            .textInputAutocapitalization(.characters)
-                        TextField("Confirmation code", text: $confirmationCode)
-                            .textInputAutocapitalization(.characters)
-                            .autocorrectionDisabled()
-                    }
-                    Section {
+
+                    if selection != nil {
+                        CockpitSectionHeader(title: "Booking (Optional)")
+                            .padding(.top, 4)
+                        HStack(spacing: 8) {
+                            TextField("Seat", text: $seat)
+                                .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                                .textInputAutocapitalization(.characters)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 10)
+                                .background(CockpitTheme.elevated, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(CockpitTheme.hairline, lineWidth: 1))
+
+                            TextField("PNR", text: $confirmationCode)
+                                .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                                .textInputAutocapitalization(.characters)
+                                .autocorrectionDisabled()
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 10)
+                                .background(CockpitTheme.elevated, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(CockpitTheme.hairline, lineWidth: 1))
+                        }
+
                         Button {
                             Task { await add() }
                         } label: {
                             HStack {
-                                Text("Track Flight").bold()
-                                if isAdding { Spacer(); ProgressView() }
+                                Spacer()
+                                if isAdding {
+                                    ProgressView().tint(CockpitTheme.canvas)
+                                } else {
+                                    Text("Track Flight")
+                                        .font(.system(size: 14, weight: .bold))
+                                }
+                                Spacer()
                             }
+                            .foregroundStyle(CockpitTheme.canvas)
+                            .padding(.vertical, 12)
+                            .background(CockpitTheme.accent, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                         }
+                        .buttonStyle(.plain)
                         .disabled(isAdding)
                     }
                 }
+                .padding(16)
             }
+            .background(CockpitTheme.canvas.ignoresSafeArea())
             .navigationTitle("Add Flight")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
             }
         }
+        .preferredColorScheme(.dark)
     }
 
     private var flightDate: FlightDate { FlightDate(date: day, in: .current) }
@@ -123,20 +184,27 @@ private struct MatchRow: View {
 
     var body: some View {
         HStack {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text("\(FlightIdent(status.ident)?.display ?? status.ident) · \(status.airlineName)")
-                    .font(.headline)
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(CockpitTheme.ink)
                 Text("\(status.origin.code) \(status.origin.time(status.departure)) → \(status.destination.code) \(status.destination.time(status.arrival))")
-                    .font(.subheadline.monospacedDigit())
+                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(CockpitTheme.ink)
                 Text("\(status.origin.displayCity) to \(status.destination.displayCity)\(status.aircraftType.map { " · \($0)" } ?? "")")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 11))
+                    .foregroundStyle(CockpitTheme.muted)
             }
             Spacer()
             Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(isSelected ? .blue : .secondary)
+                .foregroundStyle(isSelected ? CockpitTheme.accent : CockpitTheme.dim)
                 .font(.title3)
         }
-        .contentShape(Rectangle())
+        .padding(12)
+        .background(CockpitTheme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(isSelected ? CockpitTheme.accent.opacity(0.6) : CockpitTheme.hairline, lineWidth: 1)
+        )
     }
 }

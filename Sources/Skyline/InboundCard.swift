@@ -8,37 +8,46 @@ struct InboundCard: View {
     var body: some View {
         let inbound = assessment.inbound
         VStack(alignment: .leading, spacing: 8) {
-            Label(assessment.headline, systemImage: symbol)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(tint)
-            HStack {
-                Text(FlightIdent(inbound.ident)?.display ?? inbound.ident).font(.subheadline.weight(.semibold))
-                Text("\(inbound.origin.code) → \(inbound.destination.code)").monospaced()
+            HStack(spacing: 6) {
+                Image(systemName: symbol)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(tint)
+                Text(assessment.headline)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(tint)
+                Spacer(minLength: 6)
+                Text("\(FlightIdent(inbound.ident)?.display ?? inbound.ident) · \(inbound.origin.code) → \(inbound.destination.code)")
+                    .font(.system(size: 12, weight: .bold, design: .monospaced))
+                    .foregroundStyle(CockpitTheme.ink)
+            }
+
+            HStack(spacing: 12) {
+                HStack(spacing: 4) {
+                    Text("Lands \(inbound.destination.code)")
+                        .foregroundStyle(CockpitTheme.muted)
+                    Text(departure.time(inbound.arrival))
+                        .fontWeight(.bold)
+                        .foregroundStyle(tint)
+                }
                 Spacer()
-                Label(assessment.inboundPhase.label, systemImage: assessment.inboundPhase.symbolName)
-                    .font(.caption)
-                    .foregroundStyle(assessment.inboundPhase.tint)
-            }
-            .font(.subheadline)
-            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
-                GridRow {
-                    Text("Lands at \(inbound.destination.code)").foregroundStyle(.secondary)
-                    Text(departure.time(inbound.arrival)).monospacedDigit()
-                        .foregroundStyle(inbound.times.gateArrival.delay.tint)
-                    Text(inbound.times.gateArrival.delay.label).foregroundStyle(.secondary)
-                }
-                GridRow {
-                    Text("Ready to board").foregroundStyle(.secondary)
-                    Text(departure.time(assessment.readyAt)).monospacedDigit()
-                    Text("+\(Int(InboundAssessment.minimumTurn / 60))m turn").foregroundStyle(.secondary)
+                HStack(spacing: 4) {
+                    Text("Ready")
+                        .foregroundStyle(CockpitTheme.muted)
+                    Text(departure.time(assessment.readyAt))
+                        .fontWeight(.bold)
+                        .foregroundStyle(CockpitTheme.ink)
+                    Text("(+\(Int(InboundAssessment.minimumTurn / 60))m)")
+                        .foregroundStyle(CockpitTheme.dim)
                 }
             }
-            .font(.caption)
-            if let registration = inbound.registration {
-                Text("Tail \(registration)").font(.caption2).foregroundStyle(.tertiary)
-            }
+            .font(.system(size: 12).monospacedDigit())
         }
-        .padding(.vertical, 4)
+        .padding(12)
+        .background(tint.opacity(0.11), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(tint.opacity(0.35), lineWidth: 1)
+        )
     }
 
     private var symbol: String {
@@ -52,9 +61,9 @@ struct InboundCard: View {
 
     private var tint: Color {
         switch assessment.verdict {
-        case .atGate, .onTrack: .green
-        case .likelyDelay: .orange
-        case .cancelled: .red
+        case .atGate, .onTrack: CockpitTheme.green
+        case .likelyDelay: CockpitTheme.amber
+        case .cancelled: CockpitTheme.red
         }
     }
 }
