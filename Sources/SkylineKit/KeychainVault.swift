@@ -36,9 +36,8 @@ public struct KeychainVault: Sendable {
     }
 
     public func seedBundledServer(preferences: Preferences = Preferences()) {
-        guard !preferences.seededBundledServer, let bundled = ServerConfig.bundled() else { return }
-        if serverConfig == nil, !saveServerConfig(bundled) { return }
-        preferences.seededBundledServer = true
+        guard !preferences.disconnectedFromServer, serverConfig == nil, let bundled = ServerConfig.bundled() else { return }
+        _ = saveServerConfig(bundled)
     }
 
     public var serverConfig: ServerConfig? {

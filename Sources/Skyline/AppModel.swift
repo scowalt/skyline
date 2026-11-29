@@ -149,6 +149,7 @@ final class AppModel {
         service = candidate
         connection = .configured(config)
         Preferences().usesDemoData = false
+        Preferences().disconnectedFromServer = false
         deviceRegistered = false
         await refresh()
         await registerDevice()
@@ -157,6 +158,7 @@ final class AppModel {
 
     func disconnect() {
         _ = vault.saveServerConfig(nil)
+        Preferences().disconnectedFromServer = true
         SnapshotStore.shared?.clear()
         service = DemoFlightService()
         connection = .unconfigured
