@@ -9,11 +9,8 @@ struct FlightHeroCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 6) {
                 AirlineLogo(code: flight.airlineCode, size: 22)
-                Text(flight.displayIdent)
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(CockpitTheme.ink)
                 if let status = flight.status {
-                    Text([flight.airlineName, status.aircraftType].compactMap { $0 }.joined(separator: " · "))
+                    Text([flight.displayIdent, flight.airlineName, status.aircraftType].compactMap { $0 }.joined(separator: " · "))
                         .font(.system(size: 12))
                         .foregroundStyle(CockpitTheme.muted)
                         .lineLimit(1)
@@ -79,8 +76,14 @@ struct FlightHeroCard: View {
     private func endpoint(_ endpoint: Endpoint, times: EventTimes, alignment: HorizontalAlignment) -> some View {
         VStack(alignment: alignment, spacing: 3) {
             Text(endpoint.code)
-                .font(.system(size: 26, weight: .heavy, design: .monospaced))
+                .font(.system(size: 28, weight: .heavy, design: .monospaced))
                 .foregroundStyle(CockpitTheme.ink)
+            if let city = endpoint.city {
+                Text(city)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(CockpitTheme.ink.opacity(0.8))
+                    .lineLimit(1)
+            }
             HStack(spacing: 4) {
                 if times.delay != .onTime {
                     Text(endpoint.time(times.scheduled))
@@ -91,6 +94,8 @@ struct FlightHeroCard: View {
                     .foregroundStyle(delayColor(times.delay))
             }
             .font(.system(size: 13, weight: .semibold).monospacedDigit())
+            .lineLimit(1)
+            .fixedSize()
         }
     }
 
@@ -113,12 +118,13 @@ struct FlightRowCard: View {
             AirlineLogo(code: flight.airlineCode, size: 30)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(flight.displayIdent)
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(CockpitTheme.ink)
                     if let status = flight.status {
                         Text("\(status.origin.code) → \(status.destination.code)")
-                            .font(.system(size: 13, weight: .bold, design: .monospaced))
+                            .font(.system(size: 17, weight: .heavy, design: .monospaced))
+                            .foregroundStyle(CockpitTheme.ink)
+                    } else {
+                        Text(flight.displayIdent)
+                            .font(.system(size: 13, weight: .bold))
                             .foregroundStyle(CockpitTheme.ink)
                     }
                     if let phase = flight.phase(at: now) {
@@ -170,7 +176,8 @@ struct FlightRowCard: View {
         guard let status = flight.status else {
             return "\(flight.flightDate.description) · waiting for airline"
         }
-        var parts: [String] = []
+        var parts: [String] = [flight.displayIdent]
+        if let city = status.destination.city { parts.insert(city, at: 0) }
         if status.phase(at: now).isFinished {
             parts.append(status.phase(at: now).label)
             if let gate = status.destination.gate { parts.append("Gate \(gate)") }
@@ -181,7 +188,7 @@ struct FlightRowCard: View {
             }
             if let seat = flight.seat { parts.append("Seat \(seat)") }
         }
-        return parts.isEmpty ? flight.headline(at: now) : parts.joined(separator: " · ")
+        return parts.joined(separator: " · ")
     }
 
     private func phaseColor(_ phase: FlightPhase) -> Color {
