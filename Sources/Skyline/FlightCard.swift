@@ -8,6 +8,7 @@ struct FlightHeroCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 6) {
+                AirlineLogo(code: flight.airlineCode, size: 22)
                 Text(flight.displayIdent)
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(CockpitTheme.ink)
@@ -109,6 +110,7 @@ struct FlightRowCard: View {
 
     var body: some View {
         HStack(spacing: 12) {
+            AirlineLogo(code: flight.airlineCode, size: 30)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(flight.displayIdent)
@@ -223,5 +225,29 @@ struct RouteProgress: View {
         .frame(height: 16)
         .accessibilityElement()
         .accessibilityLabel("\(Int(progress * 100)) percent of the route flown")
+    }
+}
+
+struct AirlineLogo: View {
+    let code: String?
+    let size: CGFloat
+
+    var body: some View {
+        AsyncImage(url: url) { phase in
+            if let image = phase.image {
+                image.resizable().scaledToFit().padding(size * 0.12)
+            } else {
+                Text(code ?? "")
+                    .font(.system(size: size * 0.36, weight: .bold, design: .monospaced))
+                    .foregroundStyle(Color.black.opacity(0.6))
+            }
+        }
+        .frame(width: size, height: size)
+        .background(Color.white, in: RoundedRectangle(cornerRadius: size * 0.25, style: .continuous))
+        .accessibilityHidden(true)
+    }
+
+    private var url: URL? {
+        code.flatMap { URL(string: "https://www.gstatic.com/flights/airline_logos/70px/\($0.uppercased()).png") }
     }
 }

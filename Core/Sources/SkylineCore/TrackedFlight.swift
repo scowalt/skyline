@@ -120,6 +120,10 @@ public struct TrackedFlight: Identifiable, Codable, Hashable, Sendable {
         FlightIdent(ident)?.display ?? ident
     }
 
+    public var airlineCode: String? {
+        status?.airlineIATA ?? FlightIdent(ident)?.airline
+    }
+
     public var airlineName: String {
         status?.airlineName ?? Airlines.name(for: FlightIdent(ident)?.airline ?? "")
     }
