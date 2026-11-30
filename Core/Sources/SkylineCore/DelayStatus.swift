@@ -35,8 +35,13 @@ public enum DurationText {
     public static func compact(minutes: Int) -> String {
         let minutes = abs(minutes)
         guard minutes >= 60 else { return "\(minutes)m" }
-        let remainder = minutes % 60
-        return remainder == 0 ? "\(minutes / 60)h" : "\(minutes / 60)h \(remainder)m"
+        guard minutes >= 24 * 60 else {
+            let remainder = minutes % 60
+            return remainder == 0 ? "\(minutes / 60)h" : "\(minutes / 60)h \(remainder)m"
+        }
+        let days = minutes / (24 * 60)
+        let hours = minutes % (24 * 60) / 60
+        return hours == 0 ? "\(days)d" : "\(days)d \(hours)h"
     }
 
     public static func compact(_ interval: TimeInterval) -> String {
