@@ -103,9 +103,10 @@ public enum SampleFlights {
             identICAO: "AAL2299",
             airlineIATA: "AA",
             flightNumber: "2299",
-            aircraftType: "A21N",
+            aircraftType: "Airbus A321neo",
+            registration: "N14565",
             statusText: "Scheduled",
-            origin: with(SampleAirports.ord, terminal: "3", gate: "H6"),
+            origin: with(SampleAirports.ord, terminal: "Terminal 1, Concourse B", gate: "B10"),
             destination: with(SampleAirports.aus),
             times: FlightTimes(
                 gateDeparture: EventTimes(scheduled: out),
