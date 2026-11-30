@@ -4,11 +4,10 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "deploy": "test \"$GITHUB_ACTIONS\" = true || { echo 'Production deploys run only in GitHub Actions: merge to main and .github/workflows/deploy-worker.yml deploys.' >&2; exit 1; } && wrangler d1 migrations apply skyline --remote && wrangler deploy",
     "typecheck": "tsc --noEmit && tsc --noEmit -p test",
     "test": "bun test",
-    "db:migrate:local": "wrangler d1 migrations apply skyline --local",
-    "db:migrate:remote": "wrangler d1 migrations apply skyline --remote"
+    "db:migrate:local": "wrangler d1 migrations apply skyline --local"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261128.1",

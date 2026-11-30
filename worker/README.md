@@ -77,25 +77,17 @@ database that applies `migrations/*.sql`, with a fake relay, adsb.lol and APNs.
    alerts, but sends no pushes. `APNS_BUNDLE_ID` is a plain variable in
    `wrangler.toml` and defaults to `com.scowalt.skyline`.
 
-3. Apply the migrations to the remote database:
+3. Merge to `main`. `.github/workflows/deploy-worker.yml` applies the D1
+   migrations, deploys and checks `/health`. `bun run deploy` refuses to run
+   outside GitHub Actions.
 
-   ```bash
-   bun run db:migrate:remote
-   ```
-
-4. Deploy:
-
-   ```bash
-   bun run deploy
-   ```
-
-5. Check it answers:
+4. Check it answers:
 
    ```bash
    curl https://skyline-worker.<your-subdomain>.workers.dev/health
    ```
 
-6. Run the relay on a machine with a residential IP. On beegent it is the
+5. Run the relay on a machine with a residential IP. On beegent it is the
    systemd user service `skyline-relay`, which runs
    `~/.local/share/skyline-relay/relay.ts` with `SKYLINE_API_TOKEN` from
    `~/.config/skyline/relay.env`:

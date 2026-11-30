@@ -61,6 +61,8 @@ resolve when the airline lists them.
 ## Releasing
 
 `scripts/appstore signing` registers the App IDs (App Groups, plus Push
-Notifications for the app) and writes signing files. `scripts/testflight`
-builds, signs with `aps-environment` set to `production`, and uploads. Both
-work the same way as in Dayline.
+Notifications for the app) and writes signing files. Every push to
+`main` releases through GitHub Actions: `deploy-worker.yml` deploys the Worker
+when `worker/` changes, and `testflight.yml` builds, signs with
+`aps-environment` set to `production`, and uploads a TestFlight build when the
+app changes. Never deploy from a workstation.
