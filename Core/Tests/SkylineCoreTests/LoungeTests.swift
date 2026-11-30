@@ -31,6 +31,17 @@ private func departing(_ code: String, terminal: String?, airline: String) -> Fl
     #expect(Lounges.departing(departing("LAS", terminal: "1", airline: "DL"), in: lounges) == .lounges(terminal: "1", [lounges[3]]))
 }
 
+@Test func internationalOnlyLoungesNeedAnInternationalFlight() {
+    let vipOne = Lounge(airport: "JFK", name: "VIP ONE Lounge", terminal: "1", location: "Terminal 1", networks: [.amex, .priorityPass], internationalOnly: true)
+    var status = departing("JFK", terminal: "1", airline: "TK")
+    status.destination = Endpoint(code: "IST", icao: "LTFM")
+    #expect(Lounges.departing(status, in: lounges + [vipOne]) == .lounges(terminal: "1", [lounges[2], vipOne]))
+    for icao in ["KSFO", "PHNL", "TJSJ", nil] {
+        status.destination = Endpoint(code: "XXX", icao: icao)
+        #expect(Lounges.departing(status, in: lounges + [vipOne]) == .lounges(terminal: "1", [lounges[2]]))
+    }
+}
+
 @Test func unknownTerminalWaitsAtMultiTerminalAirports() {
     #expect(Lounges.departing(departing("JFK", terminal: nil, airline: "AA"), in: lounges) == .awaitingTerminal)
 }

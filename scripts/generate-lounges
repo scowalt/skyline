@@ -17,7 +17,8 @@ for lounge in sorted(lounges, key=lambda l: (l["airport"], l["terminal"] or "", 
     rows.append(
         f"        Lounge(airport: {swift(lounge['airport'])}, name: {swift(lounge['name'])}, "
         f"terminal: {swift(lounge['terminal'])}, location: {swift(lounge['location'])}, "
-        f"networks: [{networks}], amexRequiresAirline: {swift(lounge['amexRequiresAirline'])}),"
+        f"networks: [{networks}], amexRequiresAirline: {swift(lounge['amexRequiresAirline'])}, "
+        f"internationalOnly: {'true' if lounge['internationalOnly'] else 'false'}),"
     )
 
 out = root / "Core/Sources/SkylineCore/LoungeData.swift"

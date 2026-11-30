@@ -26,5 +26,6 @@ Each lounge in `Core/lounges.json` has this shape:
   "location": "Near gate B32, after security",   // short, as the source words it
   "networks": ["amex"],             // any of "amex", "priorityPass"
   "amexRequiresAirline": null,      // "DL" for Delta Sky Club, else null
+  "internationalOnly": false,       // true when Amex or Priority Pass admits only international departures
   "source": "https://..."           // URL you confirmed it on
 }
