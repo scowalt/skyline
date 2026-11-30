@@ -1,6 +1,9 @@
 import Foundation
 
 public struct FlightActivityContent: Codable, Hashable, Sendable {
+    /// How long before departure a flight's Live Activity starts. Matches `LIVE_ACTIVITY_START_WINDOW` in worker/src/poller.ts.
+    public static let startWindow: TimeInterval = 4 * 60 * 60
+
     public var phase: FlightPhase
     public var departureGate: String?
     public var departureTerminal: String?

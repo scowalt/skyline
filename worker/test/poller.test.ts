@@ -193,7 +193,7 @@ describe("alerts", () => {
 });
 
 describe("live activities", () => {
-  test("push-to-start goes to the device start token within three hours of departure", async () => {
+  test("push-to-start goes to the device start token within four hours of departure", async () => {
     const { harness, flightId } = await trackedFlight();
     harness.advanceTo(TWO_HOURS_OUT);
     await harness.tick();
@@ -251,9 +251,16 @@ describe("live activities", () => {
     expect(activityPushes(harness).map((request) => request.url.pathname)).not.toContain("/3/device/phone-start");
   });
 
-  test("no push-to-start more than three hours out", async () => {
+  test("push-to-start goes out three and a half hours before departure", async () => {
     const { harness } = await trackedFlight();
     harness.advanceTo("2026-12-01T14:30:00Z");
+    await harness.tick();
+    expect(activityPushes(harness).map((request) => request.url.pathname)).toEqual(["/3/device/phone-start"]);
+  });
+
+  test("no push-to-start more than four hours out", async () => {
+    const { harness } = await trackedFlight();
+    harness.advanceTo("2026-12-01T13:30:00Z");
     await harness.tick();
     expect(activityPushes(harness)).toEqual([]);
   });
