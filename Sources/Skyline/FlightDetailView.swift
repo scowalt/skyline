@@ -181,7 +181,7 @@ struct FlightDetailView: View {
                 .fill(CockpitTheme.subtleHairline)
                 .frame(height: 1)
 
-            HStack(spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
                 CockpitMetricCell(label: "Dep", value: terminalGate(status.origin))
                 CockpitMetricCell(label: "Arr", value: terminalGate(status.destination))
                 CockpitMetricCell(label: "Bags", value: status.destination.baggageClaim ?? "—")
@@ -194,24 +194,27 @@ struct FlightDetailView: View {
     }
 
     private func telemetryCard(_ flight: TrackedFlight, status: FlightStatus, now: Date) -> some View {
-        let aircraft = [status.aircraftType, status.registration].compactMap { $0 }.joined(separator: " · ")
         let distance = status.origin.coordinate.flatMap { origin in
             status.destination.coordinate.map { "\(Int(Geo.distanceMiles(origin, $0).rounded()).formatted()) mi" }
         }
         return VStack(spacing: 12) {
-            HStack(spacing: 12) {
-                CockpitMetricCell(label: "Aircraft", value: aircraft.isEmpty ? "—" : aircraft)
+            HStack(alignment: .top, spacing: 12) {
+                CockpitMetricCell(label: "Aircraft", value: status.aircraftType ?? "—")
+                CockpitMetricCell(label: "Tail", value: status.registration ?? "—")
+            }
+            HStack(alignment: .top, spacing: 12) {
                 CockpitMetricCell(label: "Confirmation", value: flight.confirmationCode ?? "—")
+                CockpitMetricCell(label: "Status", value: status.times.gateDeparture.delay.label, monospaced: false)
             }
             if let position = status.position, status.phase(at: now) == .enRoute {
-                HStack(spacing: 12) {
+                HStack(alignment: .top, spacing: 12) {
                     CockpitMetricCell(label: "Altitude", value: position.altitudeFeet.map { "\($0.formatted()) ft" } ?? "—", monospaced: false)
                     CockpitMetricCell(label: "Ground Speed", value: position.groundspeedKnots.map { "\($0) kt" } ?? "—", monospaced: false)
                 }
             } else if let distance {
-                HStack(spacing: 12) {
+                HStack(alignment: .top, spacing: 12) {
                     CockpitMetricCell(label: "Distance", value: distance, monospaced: false)
-                    CockpitMetricCell(label: "Status", value: status.times.gateDeparture.delay.label, monospaced: false)
+                    Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
                 }
             }
         }
