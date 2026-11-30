@@ -33,7 +33,7 @@ jobs:
           SKYLINE_API_TOKEN: ${{ secrets.SKYLINE_API_TOKEN }}
         run: |
           for plist in Support/Skyline-Info.plist Support/SkylineWidget-Info.plist; do
-            plutil -replace CFBundleVersion -string "$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" "$plist"
+            plutil -replace CFBundleVersion -string "202611300400.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" "$plist"
           done
           plutil -replace SkylineServerURL -string https://skyline-worker.scowalt.workers.dev Support/Skyline-Info.plist
           plutil -replace SkylineServerToken -string "$SKYLINE_API_TOKEN" Support/Skyline-Info.plist
