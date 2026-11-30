@@ -18,6 +18,8 @@ private let now = Date.iso("2026-12-01T18:00:00Z")
     #expect(DurationText.compact(minutes: 59) == "59m")
     #expect(DurationText.compact(minutes: 120) == "2h")
     #expect(DurationText.compact(minutes: -125) == "2h 5m")
+    #expect(DurationText.compact(minutes: 36 * 60 + 20) == "1d 12h")
+    #expect(DurationText.compact(minutes: 48 * 60) == "2d")
 }
 
 @Test func greatCircleEndpointsAndMidpoint() {
