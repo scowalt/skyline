@@ -1,0 +1,1237 @@
+[
+  {
+    "airport": "SEA",
+    "name": "The Centurion Lounge",
+    "terminal": null,
+    "location": "Central Terminal",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/SEA"
+  },
+  {
+    "airport": "SEA",
+    "name": "Delta Sky Club (Gate 11)",
+    "terminal": null,
+    "location": "A Concourse",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/SEA"
+  },
+  {
+    "airport": "SEA",
+    "name": "Delta Sky Club (Gate 1)",
+    "terminal": null,
+    "location": "A Concourse",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/SEA"
+  },
+  {
+    "airport": "SEA",
+    "name": "The Club SEA",
+    "terminal": null,
+    "location": "A Concourse, up the stairs across from gate A11",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.loungefrog.com/programs/priority-pass/airports/sea"
+  },
+  {
+    "airport": "SEA",
+    "name": "The Club SEA (South Satellite)",
+    "terminal": null,
+    "location": "S Concourse, mezzanine above gates S9/S10",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.loungefrog.com/programs/priority-pass/airports/sea"
+  },
+  {
+    "airport": "PDX",
+    "name": "Escape Lounge",
+    "terminal": null,
+    "location": "Concourse D",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/PDX"
+  },
+  {
+    "airport": "PDX",
+    "name": "Delta Sky Club",
+    "terminal": null,
+    "location": "Concourse D",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/PDX"
+  },
+  {
+    "airport": "SFO",
+    "name": "The Centurion Lounge (temporary location)",
+    "terminal": "2",
+    "location": "Terminal 2, Concourse D",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/SFO"
+  },
+  {
+    "airport": "SFO",
+    "name": "The Club SFO",
+    "terminal": "1",
+    "location": "Terminal 1, Concourse B, near gate B4",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/SFO"
+  },
+  {
+    "airport": "SFO",
+    "name": "Delta Sky Club",
+    "terminal": "1",
+    "location": "Terminal 1, Concourse C",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/SFO"
+  },
+  {
+    "airport": "SFO",
+    "name": "Virgin Atlantic Clubhouse",
+    "terminal": null,
+    "location": "International Terminal A",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/SFO"
+  },
+  {
+    "airport": "SFO",
+    "name": "Golden Gate Lounge",
+    "terminal": null,
+    "location": "International Terminal A, Level 4, after security",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/SFO"
+  },
+  {
+    "airport": "SFO",
+    "name": "China Airlines Dynasty Lounge",
+    "terminal": null,
+    "location": "International Terminal A",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/SFO"
+  },
+  {
+    "airport": "SFO",
+    "name": "Air India Maharajah Lounge",
+    "terminal": null,
+    "location": "International Terminal A",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/SFO"
+  },
+  {
+    "airport": "OAK",
+    "name": "Escape Lounge",
+    "terminal": "1",
+    "location": "Terminal 1",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/OAK"
+  },
+  {
+    "airport": "SJC",
+    "name": "The Club SJC (Gate A15)",
+    "terminal": "A",
+    "location": "Terminal A, Gate A15",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/SJC"
+  },
+  {
+    "airport": "LAX",
+    "name": "The Centurion Lounge",
+    "terminal": null,
+    "location": "Tom Bradley International Terminal (TBIT)",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/LAX"
+  },
+  {
+    "airport": "LAX",
+    "name": "Delta Sky Club",
+    "terminal": "3",
+    "location": "Terminal 3",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/LAX"
+  },
+  {
+    "airport": "SAN",
+    "name": "Aspire Lounge",
+    "terminal": "2",
+    "location": "Terminal 2, left after security checkpoint for gates 20-32",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/SAN"
+  },
+  {
+    "airport": "SAN",
+    "name": "Delta Sky Club",
+    "terminal": "2",
+    "location": "Terminal 2, West",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/SAN"
+  },
+  {
+    "airport": "LAS",
+    "name": "The Centurion Lounge",
+    "terminal": "1",
+    "location": "Concourse D",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/LAS"
+  },
+  {
+    "airport": "LAS",
+    "name": "Sidecar by The Centurion Lounge",
+    "terminal": "1",
+    "location": "Concourse D",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/LAS"
+  },
+  {
+    "airport": "LAS",
+    "name": "The Club LAS (D Gates)",
+    "terminal": "1",
+    "location": "Concourse D, upper level near gate D33",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/LAS"
+  },
+  {
+    "airport": "LAS",
+    "name": "The Club LAS (E Gates)",
+    "terminal": "3",
+    "location": "Terminal 3, Concourse E, opposite gate E2",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/LAS"
+  },
+  {
+    "airport": "PHX",
+    "name": "The Centurion Lounge",
+    "terminal": "4",
+    "location": "Terminal 4",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/PHX"
+  },
+  {
+    "airport": "PHX",
+    "name": "Escape Lounge",
+    "terminal": "4",
+    "location": "Terminal 4",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/PHX"
+  },
+  {
+    "airport": "PHX",
+    "name": "Escape Lounge",
+    "terminal": "3",
+    "location": "Terminal 3",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/PHX"
+  },
+  {
+    "airport": "PHX",
+    "name": "Delta Sky Club",
+    "terminal": "3",
+    "location": "Terminal 3, South Concourse",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/PHX"
+  },
+  {
+    "airport": "SLC",
+    "name": "The Centurion Lounge",
+    "terminal": null,
+    "location": "Concourse B",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/SLC"
+  },
+  {
+    "airport": "SLC",
+    "name": "Delta Sky Club (Concourse A)",
+    "terminal": null,
+    "location": "Concourse A",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/SLC"
+  },
+  {
+    "airport": "SLC",
+    "name": "Delta Sky Club (Concourse B)",
+    "terminal": null,
+    "location": "Concourse B",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/SLC"
+  },
+  {
+    "airport": "DEN",
+    "name": "The Centurion Lounge",
+    "terminal": null,
+    "location": "Concourse C",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/DEN"
+  },
+  {
+    "airport": "DEN",
+    "name": "Delta Sky Club",
+    "terminal": null,
+    "location": "Main Terminal, Concourse A",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/DEN"
+  },
+  {
+    "airport": "DFW",
+    "name": "The Centurion Lounge",
+    "terminal": null,
+    "location": "Terminal D",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/DFW/"
+  },
+  {
+    "airport": "DFW",
+    "name": "Plaza Premium Lounge",
+    "terminal": null,
+    "location": "Terminal D",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/DFW/"
+  },
+  {
+    "airport": "DFW",
+    "name": "The Club DFW",
+    "terminal": null,
+    "location": "Terminal D",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/DFW/"
+  },
+  {
+    "airport": "DFW",
+    "name": "Delta Sky Club",
+    "terminal": null,
+    "location": "Terminal E",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/DFW/"
+  },
+  {
+    "airport": "DFW",
+    "name": "Plaza Premium Lounge",
+    "terminal": null,
+    "location": "Terminal E",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/DFW/"
+  },
+  {
+    "airport": "IAH",
+    "name": "The Centurion Lounge",
+    "terminal": null,
+    "location": "Terminal D",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/IAH/"
+  },
+  {
+    "airport": "IAH",
+    "name": "Air France Lounge",
+    "terminal": null,
+    "location": "Terminal D",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/IAH/"
+  },
+  {
+    "airport": "IAH",
+    "name": "KLM Crown Lounge",
+    "terminal": null,
+    "location": "Terminal D",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/IAH/"
+  },
+  {
+    "airport": "AUS",
+    "name": "Delta Sky Club",
+    "terminal": null,
+    "location": "Main Terminal",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/AUS/"
+  },
+  {
+    "airport": "ORD",
+    "name": "Air France Lounge",
+    "terminal": "5",
+    "location": "Terminal 5",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/ORD/"
+  },
+  {
+    "airport": "ORD",
+    "name": "Delta Sky Club",
+    "terminal": "5",
+    "location": "Terminal 5, Concourse M, between gates M11 and M14",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/ORD/"
+  },
+  {
+    "airport": "ORD",
+    "name": "Wingtips Lounge",
+    "terminal": "5",
+    "location": "Terminal 5, Concourse M",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/ORD/"
+  },
+  {
+    "airport": "MSP",
+    "name": "Delta Sky Club",
+    "terminal": "1",
+    "location": "Terminal 1, Concourse C",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/MSP/"
+  },
+  {
+    "airport": "MSP",
+    "name": "Delta Sky Club",
+    "terminal": "1",
+    "location": "Terminal 1, Concourse F/G",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/MSP/"
+  },
+  {
+    "airport": "MSP",
+    "name": "Delta Sky Club",
+    "terminal": "1",
+    "location": "Terminal 1, Concourse G",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/MSP/"
+  },
+  {
+    "airport": "MSP",
+    "name": "Portal Lounge",
+    "terminal": "1",
+    "location": "Terminal 1, Concourse C/D",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/MSP/"
+  },
+  {
+    "airport": "MSP",
+    "name": "Escape Lounge",
+    "terminal": "1",
+    "location": "Terminal 1, Concourse E",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/MSP/"
+  },
+  {
+    "airport": "MSP",
+    "name": "PGA MSP Lounge",
+    "terminal": "1",
+    "location": "Terminal 1",
+    "networks": [
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.prioritypass.com/en-GB/lounges/united-states-of-america/minneapolis-saint-paul-international"
+  },
+  {
+    "airport": "DTW",
+    "name": "Lufthansa Lounge",
+    "terminal": null,
+    "location": "Evans Terminal",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/DTW/"
+  },
+  {
+    "airport": "DTW",
+    "name": "Delta Sky Club (Gate A43)",
+    "terminal": null,
+    "location": "McNamara Terminal, Concourse A",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/DTW/"
+  },
+  {
+    "airport": "DTW",
+    "name": "Delta Sky Club (Gate A68)",
+    "terminal": null,
+    "location": "McNamara Terminal, Concourse A",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/DTW/"
+  },
+  {
+    "airport": "DTW",
+    "name": "Delta Sky Club (Gate A18)",
+    "terminal": null,
+    "location": "McNamara Terminal, Concourse A",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/DTW/"
+  },
+  {
+    "airport": "DTW",
+    "name": "Delta Sky Club (Gate A38)",
+    "terminal": null,
+    "location": "McNamara Terminal, Concourse A",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/DTW/"
+  },
+  {
+    "airport": "DTW",
+    "name": "Delta Sky Club",
+    "terminal": null,
+    "location": "McNamara Terminal, Concourse C",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/DTW/"
+  },
+  {
+    "airport": "ATL",
+    "name": "Delta Sky Club (Gate A17)",
+    "terminal": null,
+    "location": "Concourse A",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/ATL/"
+  },
+  {
+    "airport": "ATL",
+    "name": "Delta Sky Club",
+    "terminal": null,
+    "location": "Concourse A",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/ATL/"
+  },
+  {
+    "airport": "ATL",
+    "name": "Delta Sky Club (Gate B18)",
+    "terminal": null,
+    "location": "Concourse B",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/ATL/"
+  },
+  {
+    "airport": "ATL",
+    "name": "Delta Sky Club",
+    "terminal": null,
+    "location": "Concourse C",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/ATL/"
+  },
+  {
+    "airport": "ATL",
+    "name": "Delta Sky Club (Gate D18)",
+    "terminal": null,
+    "location": "Concourse D",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/ATL/"
+  },
+  {
+    "airport": "ATL",
+    "name": "Delta Sky Club",
+    "terminal": null,
+    "location": "Concourse E",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/ATL/"
+  },
+  {
+    "airport": "ATL",
+    "name": "Delta Sky Club",
+    "terminal": null,
+    "location": "Concourse F",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/ATL/"
+  },
+  {
+    "airport": "ATL",
+    "name": "Delta Sky Club",
+    "terminal": null,
+    "location": "Concourse T",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/ATL/"
+  },
+  {
+    "airport": "ATL",
+    "name": "The Centurion Lounge",
+    "terminal": null,
+    "location": "Concourse E",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/ATL/"
+  },
+  {
+    "airport": "ATL",
+    "name": "The Club ATL",
+    "terminal": null,
+    "location": "Concourse F",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/ATL/"
+  },
+  {
+    "airport": "CLT",
+    "name": "Delta Sky Club",
+    "terminal": null,
+    "location": "Main Terminal, Concourse A",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/CLT/"
+  },
+  {
+    "airport": "CLT",
+    "name": "The Club CLT",
+    "terminal": null,
+    "location": "Main Terminal, Concourse A",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/CLT/"
+  },
+  {
+    "airport": "CLT",
+    "name": "The Centurion Lounge",
+    "terminal": null,
+    "location": "Main Terminal, Concourse D/E",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/CLT/"
+  },
+  {
+    "airport": "MIA",
+    "name": "The Centurion Lounge",
+    "terminal": null,
+    "location": "North Terminal, Concourse D",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/MIA/"
+  },
+  {
+    "airport": "MIA",
+    "name": "Delta Sky Club",
+    "terminal": null,
+    "location": "South Terminal, Concourse H",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/MIA/"
+  },
+  {
+    "airport": "MIA",
+    "name": "Turkish Airlines Lounge (North/Central)",
+    "terminal": null,
+    "location": "Amex: Central Terminal, Concourse E; Priority Pass: North Terminal Concourse D and E",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/MIA/"
+  },
+  {
+    "airport": "MIA",
+    "name": "Turkish Airlines Lounge (South)",
+    "terminal": null,
+    "location": "South Terminal, Concourse H (Priority Pass: H and J)",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/MIA/"
+  },
+  {
+    "airport": "MIA",
+    "name": "Avianca/TAP Portugal VIP Lounge",
+    "terminal": null,
+    "location": "South Terminal, Concourse J (Priority Pass: Concourse H and J)",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/MIA/"
+  },
+  {
+    "airport": "MCO",
+    "name": "The Club MCO (Gates 1-29)",
+    "terminal": "A",
+    "location": "Terminal A, Airside 1",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/MCO/"
+  },
+  {
+    "airport": "MCO",
+    "name": "Delta Sky Club",
+    "terminal": "B",
+    "location": "Terminal B, Airside 4",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/MCO/"
+  },
+  {
+    "airport": "MCO",
+    "name": "The Club MCO (Gates 70-99)",
+    "terminal": "B",
+    "location": "Terminal B, Airside 4",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/MCO/"
+  },
+  {
+    "airport": "MCO",
+    "name": "Plaza Premium Lounge",
+    "terminal": "C",
+    "location": "Terminal C",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/MCO/"
+  },
+  {
+    "airport": "JFK",
+    "name": "Air France Lounge",
+    "terminal": "1",
+    "location": "Terminal 1, near Gate 1",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.prioritypass.com/en-GB/lounges/united-states-of-america/john-f-kennedy-international"
+  },
+  {
+    "airport": "JFK",
+    "name": "Lufthansa Business Lounge",
+    "terminal": "1",
+    "location": "Terminal 1, after security on the left; international/transit flights only",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.prioritypass.com/en-GB/lounges/united-states-of-america/john-f-kennedy-international"
+  },
+  {
+    "airport": "JFK",
+    "name": "Primeclass Lounge",
+    "terminal": "1",
+    "location": "Terminal 1, next to gates 8 and 9; international flights only",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.prioritypass.com/en-GB/lounges/united-states-of-america/john-f-kennedy-international"
+  },
+  {
+    "airport": "JFK",
+    "name": "VIP ONE Lounge",
+    "terminal": "1",
+    "location": "Terminal 1",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.prioritypass.com/en-GB/lounges/united-states-of-america/john-f-kennedy-international"
+  },
+  {
+    "airport": "JFK",
+    "name": "Turkish Airlines Lounge",
+    "terminal": "1",
+    "location": "Terminal 1, between gates 2 and 3",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.prioritypass.com/en-GB/lounges/united-states-of-america/john-f-kennedy-international"
+  },
+  {
+    "airport": "JFK",
+    "name": "Korean Air KAL Business Class Lounge",
+    "terminal": "1",
+    "location": "Terminal 1",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/JFK/"
+  },
+  {
+    "airport": "JFK",
+    "name": "The Centurion Lounge",
+    "terminal": "4",
+    "location": "Terminal 4",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/JFK/"
+  },
+  {
+    "airport": "JFK",
+    "name": "Delta Sky Club (Concourse B)",
+    "terminal": "4",
+    "location": "Terminal 4, Concourse B",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/JFK/"
+  },
+  {
+    "airport": "JFK",
+    "name": "Delta Sky Club (Concourse A)",
+    "terminal": "4",
+    "location": "Terminal 4, Concourse A",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/JFK/"
+  },
+  {
+    "airport": "JFK",
+    "name": "Air India Lounge",
+    "terminal": "4",
+    "location": "Terminal 4",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.prioritypass.com/en-GB/lounges/united-states-of-america/john-f-kennedy-international"
+  },
+  {
+    "airport": "JFK",
+    "name": "Virgin Atlantic Clubhouse",
+    "terminal": "4",
+    "location": "Terminal 4",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.prioritypass.com/en-GB/lounges/united-states-of-america/john-f-kennedy-international"
+  },
+  {
+    "airport": "LGA",
+    "name": "The Centurion Lounge",
+    "terminal": "B",
+    "location": "Terminal B",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/LGA/"
+  },
+  {
+    "airport": "LGA",
+    "name": "Delta Sky Club",
+    "terminal": "C",
+    "location": "Terminal C",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/LGA/"
+  },
+  {
+    "airport": "EWR",
+    "name": "Delta Sky Club",
+    "terminal": "A",
+    "location": "Terminal A",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/EWR/"
+  },
+  {
+    "airport": "BOS",
+    "name": "Delta Sky Club (Gate A6)",
+    "terminal": "A",
+    "location": "Main Terminal, Gate A6",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/BOS/"
+  },
+  {
+    "airport": "BOS",
+    "name": "Delta Sky Club (Gate A18)",
+    "terminal": "A",
+    "location": "Satellite Terminal A, Gate A18",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/BOS/"
+  },
+  {
+    "airport": "BOS",
+    "name": "Delta Sky Club",
+    "terminal": "E",
+    "location": "Terminal E",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/BOS/"
+  },
+  {
+    "airport": "BOS",
+    "name": "The Lounge",
+    "terminal": "C",
+    "location": "Terminal C",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/BOS/"
+  },
+  {
+    "airport": "BOS",
+    "name": "Air France Lounge",
+    "terminal": "E",
+    "location": "Terminal E, airside after security toward gate 4",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/BOS/"
+  },
+  {
+    "airport": "PHL",
+    "name": "Delta Sky Club",
+    "terminal": null,
+    "location": "Terminal D/E Connector",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/PHL/"
+  },
+  {
+    "airport": "IAD",
+    "name": "Virgin Atlantic Clubhouse",
+    "terminal": null,
+    "location": "Concourse A",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/IAD/"
+  },
+  {
+    "airport": "IAD",
+    "name": "Air France/KLM Lounge",
+    "terminal": null,
+    "location": "Concourse A",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/IAD/"
+  },
+  {
+    "airport": "IAD",
+    "name": "Turkish Airlines Lounge",
+    "terminal": null,
+    "location": "Concourse B",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/IAD/"
+  },
+  {
+    "airport": "DCA",
+    "name": "The Centurion Lounge",
+    "terminal": null,
+    "location": "Terminal 2",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/DCA/"
+  },
+  {
+    "airport": "DCA",
+    "name": "Delta Sky Club",
+    "terminal": null,
+    "location": "Terminal 2, Concourse B",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/DCA/"
+  },
+  {
+    "airport": "BWI",
+    "name": "The Club BWI",
+    "terminal": null,
+    "location": "Main Terminal, Concourse D",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/BWI/"
+  },
+  {
+    "airport": "HNL",
+    "name": "Hawaiian Airlines Premier Club",
+    "terminal": "1",
+    "location": "Terminal 1 Concourse Level, near Gate A18",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/HNL/"
+  },
+  {
+    "airport": "HNL",
+    "name": "Delta Sky Club",
+    "terminal": "2",
+    "location": "Across from Gate F1, Terminal 2",
+    "networks": [
+      "amex"
+    ],
+    "amexRequiresAirline": "DL",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/HNL/"
+  },
+  {
+    "airport": "HNL",
+    "name": "IASS Hawaii Lounge",
+    "terminal": "2",
+    "location": "Terminal 2, Garden Court",
+    "networks": [
+      "amex",
+      "priorityPass"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/HNL/"
+  }
+]
