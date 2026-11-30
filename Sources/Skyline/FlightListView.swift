@@ -6,6 +6,7 @@ struct FlightListView: View {
     @Bindable var model: AppModel
     @State private var isSearching = false
     @State private var isShowingSettings = false
+    @State private var selectedFlightID: FlightID?
 
     var body: some View {
         NavigationStack(path: $model.path) {
@@ -43,16 +44,19 @@ struct FlightListView: View {
 
     private var cockpitHome: some View {
         let sections = model.sections
-        let hero = sections.active.first ?? sections.upcoming.first
+        let mapped = sections.active + sections.upcoming
+        let selected = mapped.first { $0.id == selectedFlightID }
+        let hero = selected ?? sections.active.first ?? sections.upcoming.first
+        let showsMap = mapped.contains { $0.status?.origin.coordinate != nil && $0.status?.destination.coordinate != nil }
         let remainingActive = sections.active.filter { $0.id != hero?.id }
         let remainingUpcoming = sections.upcoming.filter { $0.id != hero?.id }
 
         return ZStack(alignment: .top) {
             ScrollView {
                 VStack(spacing: 0) {
-                    if let status = hero?.status {
-                        RouteMapView(status: status, inbound: hero?.inbound, now: model.now)
-                            .frame(height: 255)
+                    if showsMap {
+                        FlightsMapView(flights: mapped, selection: $selectedFlightID, now: model.now)
+                            .frame(height: 360)
                     } else {
                         CockpitTheme.canvas.frame(height: 110)
                     }
@@ -102,7 +106,7 @@ struct FlightListView: View {
                         UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
                             .stroke(CockpitTheme.hairline, lineWidth: 1)
                     )
-                    .offset(y: hero?.status != nil ? -20 : 0)
+                    .offset(y: showsMap ? -20 : 0)
                 }
             }
             .ignoresSafeArea(edges: .top)

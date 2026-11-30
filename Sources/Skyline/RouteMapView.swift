@@ -74,7 +74,7 @@ struct RouteMapView: View {
         .mapControlVisibility(.hidden)
     }
 
-    private static func rect(for coordinates: [CLLocationCoordinate2D]) -> MKMapRect {
+    static func rect(for coordinates: [CLLocationCoordinate2D]) -> MKMapRect {
         let points = coordinates.map(MKMapPoint.init)
         let rect = points.reduce(MKMapRect.null) { $0.union(MKMapRect(origin: $1, size: MKMapSize(width: 0, height: 0))) }
         let padX = max(rect.size.width * 0.25, 40_000)
