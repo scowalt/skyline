@@ -40,7 +40,8 @@ scripts/sim smoke
 
 `-demo` shows four sample flights: one in flight, one boarding soon with a late
 inbound aircraft, one tomorrow, and one that just landed. `-open <flight id>`
-opens a flight's detail screen. `install` removes `aps-environment` before
+opens a flight's detail screen. `-demo -offline` fails every request as if the
+phone had no network, to try the offline banner and adding a flight offline. `install` removes `aps-environment` before
 installing, because the simulator refuses to launch an ad hoc build that has it.
 
 ## Connecting the app

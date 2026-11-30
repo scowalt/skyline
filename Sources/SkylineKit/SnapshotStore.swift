@@ -40,7 +40,27 @@ public struct SnapshotStore: Sendable {
         for writer in Writer.allCases {
             try? FileManager.default.removeItem(at: url(for: writer))
         }
+        try? FileManager.default.removeItem(at: outboxURL)
     }
+
+    public func outbox() -> Outbox {
+        guard let data = try? Data(contentsOf: outboxURL) else { return Outbox() }
+        return (try? SkylineAPI.decoder.decode(Outbox.self, from: data)) ?? Outbox()
+    }
+
+    public func save(_ outbox: Outbox) throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try SkylineAPI.encoder.encode(outbox).write(to: outboxURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    /// The latest snapshot with the changes still waiting to reach the Worker applied.
+    public func latestWithPendingChanges() -> FlightSnapshot? {
+        guard var snapshot = latest() else { return nil }
+        snapshot.flights = outbox().applied(to: snapshot.flights)
+        return snapshot
+    }
+
+    private var outboxURL: URL { directory.appending(path: "outbox.json") }
 
     private func stored(by writer: Writer) -> FlightSnapshot? {
         guard let data = try? Data(contentsOf: url(for: writer)) else { return nil }

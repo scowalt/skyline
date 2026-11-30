@@ -64,11 +64,11 @@ struct FlightListView: View {
                     VStack(spacing: 12) {
                         CockpitGrabber()
 
-                        if let issue = model.issue {
+                        if let notice {
                             HStack(spacing: 8) {
-                                Image(systemName: "exclamationmark.triangle.fill")
+                                Image(systemName: notice.icon)
                                     .foregroundStyle(CockpitTheme.amber)
-                                Text(issue.message)
+                                Text(notice.text)
                                     .font(.footnote)
                                     .foregroundStyle(CockpitTheme.ink)
                                 Spacer()
@@ -116,6 +116,16 @@ struct FlightListView: View {
         }
     }
 
+    private var notice: (icon: String, text: String)? {
+        let waiting = model.outbox.changes.count
+        let pending = waiting == 0 ? nil : "\(waiting) \(waiting == 1 ? "change" : "changes") will sync when you're back online."
+        if !model.isOnline || model.issue == .offline {
+            return ("wifi.slash", ["Offline. Showing your last update.", pending].compactMap { $0 }.joined(separator: " "))
+        }
+        if let issue = model.issue { return ("exclamationmark.triangle.fill", issue.message) }
+        return nil
+    }
+
     private var floatingTopBar: some View {
         HStack {
             CockpitIconButton(systemImage: "gearshape", label: "Settings") {
@@ -124,7 +134,7 @@ struct FlightListView: View {
             Spacer()
             HStack(spacing: 6) {
                 Circle()
-                    .fill(model.issue == nil ? CockpitTheme.green : CockpitTheme.amber)
+                    .fill(notice == nil ? CockpitTheme.green : CockpitTheme.amber)
                     .frame(width: 7, height: 7)
                 Text("Skyline")
                     .font(.system(size: 13, weight: .bold))

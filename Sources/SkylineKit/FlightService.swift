@@ -45,13 +45,13 @@ public struct LiveFlightService: FlightService {
 
     public static func refreshIfStale(maxAge: TimeInterval, writer: SnapshotStore.Writer) async -> FlightSnapshot? {
         let store = SnapshotStore.shared
-        let cached = store?.latest()
+        let cached = store?.latestWithPendingChanges()
         if let cached, Date.now.timeIntervalSince(cached.fetchedAt) < maxAge { return cached }
         guard let config = KeychainVault().serverConfig else { return cached }
         do {
             let snapshot = FlightSnapshot(fetchedAt: .now, flights: try await LiveFlightService(config: config).flights())
             try? store?.save(snapshot, as: writer)
-            return snapshot
+            return store?.latestWithPendingChanges() ?? snapshot
         } catch {
             return cached
         }
@@ -60,16 +60,21 @@ public struct LiveFlightService: FlightService {
 
 public actor DemoFlightService: FlightService {
     private var stored: [TrackedFlight]
+    /// Fails every request as if the phone had no network (`-demo -offline`).
+    private let offline: Bool
 
-    public init(now: Date = .now) {
+    public init(now: Date = .now, offline: Bool = false) {
         stored = SampleFlights.all(now: now)
+        self.offline = offline
     }
 
     public func flights() async throws(SkylineAPIError) -> [TrackedFlight] {
-        stored
+        if offline { throw .offline }
+        return stored
     }
 
     public func search(ident: String, date: FlightDate) async throws(SkylineAPIError) -> [FlightStatus] {
+        if offline { throw .offline }
         guard let parsed = FlightIdent(ident) else { throw .invalidRequest("Enter an airline code and flight number, like UA 123.") }
         var status = SampleFlights.tomorrow(now: date.startOfDayUTC.addingTimeInterval(-10 * 3600)).status!
         status.ident = parsed.normalized
@@ -81,6 +86,7 @@ public actor DemoFlightService: FlightService {
     }
 
     public func add(_ request: AddFlightRequest) async throws(SkylineAPIError) -> TrackedFlight {
+        if offline { throw .offline }
         let matches = try await search(ident: request.ident, date: request.date)
         let now = Date.now
         let flight = TrackedFlight(
@@ -100,6 +106,7 @@ public actor DemoFlightService: FlightService {
     }
 
     public func delete(_ id: FlightID) async throws(SkylineAPIError) {
+        if offline { throw .offline }
         stored.removeAll { $0.id == id }
     }
 
