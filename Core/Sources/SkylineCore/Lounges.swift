@@ -49,9 +49,10 @@ public struct Lounge: Hashable, Sendable {
 public enum LoungeAvailability: Hashable, Sendable {
     /// The dataset has no lounges for this airport.
     case unknownAirport
-    /// The airline hasn't published a terminal; every lounge at the airport, labeled with its terminal.
-    case anyTerminal([Lounge])
-    case terminal(String, [Lounge])
+    /// The airport has lounges in separate terminals and the airline hasn't published this flight's.
+    case awaitingTerminal
+    /// `terminal` is nil when the airline hasn't published one and every lounge is reachable from any terminal.
+    case lounges(terminal: String?, [Lounge])
 }
 
 public enum Lounges {
@@ -61,8 +62,10 @@ public enum Lounges {
         let admitted = atAirport
             .filter { !$0.networks(flying: status.airlineIATA).isEmpty }
             .sorted { ($0.terminal ?? "", $0.name) < ($1.terminal ?? "", $1.name) }
-        guard let terminal = status.origin.terminalKey else { return .anyTerminal(admitted) }
-        return .terminal(terminal, admitted.filter { $0.terminal == nil || $0.terminal == terminal })
+        guard let terminal = status.origin.terminalKey else {
+            return atAirport.allSatisfy { $0.terminal == nil } ? .lounges(terminal: nil, admitted) : .awaitingTerminal
+        }
+        return .lounges(terminal: terminal, admitted.filter { $0.terminal == nil || $0.terminal == terminal })
     }
 }
 
