@@ -45,6 +45,12 @@ describe("United flight status", () => {
     expect(leg?.progress_percent).toBe(15);
   });
 
+  test("United's HOLD placeholder is not a gate", () => {
+    const held = JSON.parse(JSON.stringify(workerFixture("united-status-ua2380.json")).replace('"ArrivalGate":"G1"', '"ArrivalGate":"HOLD"'));
+    const [, leg] = parseAirlineStatus({ airline: "UA", number: "2380", date: "2026-11-28" }, held, NOW);
+    expect(leg?.destination.gate).toBeNull();
+  });
+
   test("an arrived leg is complete", () => {
     expect(legs[0]?.progress_percent).toBe(100);
     expect(legs[0]?.status_text).toBe("Arrived Gate 8 Minutes Early");

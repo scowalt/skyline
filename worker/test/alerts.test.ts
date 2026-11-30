@@ -45,6 +45,12 @@ describe("gate and terminal changes", () => {
     ]);
   });
 
+  test("ignores a terminal that only changes spelling", () => {
+    const previous = scheduledStatus({ origin: { terminal: "1" } });
+    const next = scheduledStatus({ origin: { terminal: "Terminal 1, Concourse B" } });
+    expect(run({ previous, next }).alerts.filter((alert) => alert.kind === "terminal_change")).toEqual([]);
+  });
+
   test("does not announce a gate on a flight's first status", () => {
     const alerts = run({ previous: null, next: scheduledStatus() }).alerts;
     expect(alerts.filter((alert) => alert.kind === "gate_change")).toEqual([]);

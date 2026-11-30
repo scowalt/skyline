@@ -44,6 +44,10 @@ function sentence(text: string): string {
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 }
 
+function terminalName(terminal: string): string {
+  return terminal.split(",")[0]!.replace(/^terminal\s+/i, "").trim().toUpperCase();
+}
+
 function endpointAlerts(
   ident: string,
   side: Side,
@@ -69,7 +73,7 @@ function endpointAlerts(
     });
   }
   const previousTerminal = previous?.terminal ?? null;
-  if (next.terminal !== null && previousTerminal !== null && next.terminal !== previousTerminal) {
+  if (next.terminal !== null && previousTerminal !== null && terminalName(next.terminal) !== terminalName(previousTerminal)) {
     alerts.push({
       kind: "terminal_change",
       key: `terminal:${side}:${previousTerminal}>${next.terminal}`,

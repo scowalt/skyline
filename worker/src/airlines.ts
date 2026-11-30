@@ -11,6 +11,12 @@ export const AIRLINES = {
 
 type AirlineCode = keyof typeof AIRLINES;
 
+const UNITED_GATE_PLACEHOLDERS = new Set(["HOLD", "TBD", "TBA"]);
+
+function unitedGate(gate: string | null): string | null {
+  return gate !== null && UNITED_GATE_PLACEHOLDERS.has(gate.toUpperCase()) ? null : gate;
+}
+
 export function supportedAirline(code: string): AirlineCode | null {
   if (Object.hasOwn(AIRLINES, code)) return code as AirlineCode;
   const byIcao = Object.entries(AIRLINES).find(([, airline]) => airline.icao === code);
@@ -176,12 +182,12 @@ function unitedLeg(query: AirlineQuery, raw: JsonObject): Leg | null {
     origin: endpoint(originCode, {
       city: stringField(asObject(from?.["Address"]), "City"),
       terminal: stringField(segment, "DepartureTerminal"),
-      gate: stringField(segment, "DepartureGate"),
+      gate: unitedGate(stringField(segment, "DepartureGate")),
     }),
     destination: endpoint(destinationCode, {
       city: stringField(asObject(to?.["Address"]), "City"),
       terminal: stringField(segment, "ArrivalTermimal") ?? stringField(segment, "ArrivalTerminal"),
-      gate: stringField(segment, "ArrivalGate"),
+      gate: unitedGate(stringField(segment, "ArrivalGate")),
       baggage_claim: stringField(segment, "ArrivalBagClaimUnit"),
     }),
     times: {
