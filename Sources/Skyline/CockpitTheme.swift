@@ -66,8 +66,8 @@ struct CockpitMetricCell: View {
                 .font(.system(size: 13, weight: .bold, design: monospaced ? .monospaced : .default))
                 .monospacedDigit()
                 .foregroundStyle(CockpitTheme.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .lineLimit(nil)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

@@ -221,8 +221,16 @@ struct FlightDetailView: View {
     }
 
     private func terminalGate(_ endpoint: Endpoint) -> String {
-        let parts = [endpoint.terminal.map { "T\($0)" }, endpoint.gate].compactMap { $0 }
+        let parts = [endpoint.terminal.map { "T\(Self.terminalName($0))" }, endpoint.gate].compactMap { $0 }
         return parts.isEmpty ? "—" : parts.joined(separator: " · ")
+    }
+
+    /// "Terminal 1, Concourse B" → "1"; the gate already names the concourse.
+    static func terminalName(_ terminal: String) -> String {
+        let first = terminal.split(separator: ",").first.map(String.init) ?? terminal
+        return first.replacingOccurrences(of: #"^terminal\s+"#, with: "", options: [.regularExpression, .caseInsensitive])
+            .trimmingCharacters(in: .whitespaces)
+            .uppercased()
     }
 
     private func delayColor(_ delay: DelayStatus) -> Color {

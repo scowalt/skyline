@@ -95,6 +95,11 @@ interface EndpointDetails {
   baggage_claim?: string | null;
 }
 
+/** "Terminal 1, Concourse B" → "1"; the gate already names the concourse. */
+export function terminalName(terminal: string): string {
+  return terminal.split(",")[0]!.replace(/^terminal\s+/i, "").trim().toUpperCase();
+}
+
 function endpoint(iata: string, details: EndpointDetails): Endpoint {
   const airport = airportByIata(iata);
   return {
@@ -105,7 +110,7 @@ function endpoint(iata: string, details: EndpointDetails): Endpoint {
     timezone: airport?.timezone ?? null,
     latitude: airport?.latitude ?? null,
     longitude: airport?.longitude ?? null,
-    terminal: details.terminal ?? null,
+    terminal: details.terminal ? terminalName(details.terminal) : null,
     gate: details.gate ?? null,
     baggage_claim: details.baggage_claim ?? null,
   };

@@ -1,4 +1,5 @@
 import { cityOf, projectedTime } from "./status";
+import { terminalName } from "./airlines";
 import { HOUR, MINUTE, clockTime, describeDuration, toSeconds } from "./time";
 import type { DelayBaselines, Endpoint, FlightStatus, UnixSeconds } from "./types";
 
@@ -42,10 +43,6 @@ const sideVerb: Record<Side, string> = { origin: "departing from", destination: 
 
 function sentence(text: string): string {
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
-}
-
-function terminalName(terminal: string): string {
-  return terminal.split(",")[0]!.replace(/^terminal\s+/i, "").trim().toUpperCase();
 }
 
 function endpointAlerts(
