@@ -1,0 +1,129 @@
+ATL | Delta Sky Club (Gate A17) | Concourse A
+ATL | Delta Sky Club (Gate B18) | Concourse B
+ATL | Delta Sky Club (Gate D18) | Concourse D
+ATL | Delta Sky Club | Concourse A
+ATL | Delta Sky Club | Concourse C
+ATL | Delta Sky Club | Concourse E
+ATL | Delta Sky Club | Concourse F
+ATL | Delta Sky Club | Concourse T
+ATL | Minute Suites (Gate B24) | Concourse B
+ATL | Minute Suites | Concourse E
+ATL | Minute Suites | Concourse F
+ATL | The Centurion Lounge | Concourse E
+ATL | The Club ATL | Concourse F
+AUS | Delta Sky Club | Main Terminal
+BOS | Air France Lounge | Terminal E
+BOS | Delta Sky Club (Gate A18) | Satellite Terminal A
+BOS | Delta Sky Club (Gate A6) | Main Terminal
+BOS | Delta Sky Club | Terminal E
+BOS | The Centurion Lounge | Terminal C
+BOS | The Lounge | Terminal C
+BWI | Minute Suites | Main Terminal, Concourse C
+BWI | The Club BWI | Main Terminal, Concourse D
+CLT | Delta Sky Club | Main Terminal, Concourse A
+CLT | Minute Suites (Concourse D/E Connector) | Main Terminal, Concourse D/E
+CLT | Minute Suites (Main Atrium) | Main Terminal
+CLT | Sidecar by the Centurion Lounge | Main Terminal, Concourse A
+CLT | The Centurion Lounge | Main Terminal, Concourse D/E
+CLT | The Club CLT | Main Terminal, Concourse A
+DCA | Delta Sky Club | Terminal 2, Concourse B
+DCA | The Centurion Lounge | Terminal 2
+DEN | Delta Sky Club | Main Terminal, Concourse A
+DEN | The Centurion Lounge | Concourse C
+DFW | Delta Sky Club | Terminal E
+DFW | Minute Suites (Temporarily Closed) | Terminal D
+DFW | Minute Suites | Terminal A
+DFW | Plaza Premium Lounge | Terminal D
+DFW | Plaza Premium Lounge | Terminal E
+DFW | The Centurion Lounge | Terminal D
+DFW | The Club DFW | Terminal D
+DTW | Delta Sky Club (Gate A18) | McNamara Terminal, Concourse A
+DTW | Delta Sky Club (Gate A38) | McNamara Terminal, Concourse A
+DTW | Delta Sky Club (Gate A43) | McNamara Terminal, Concourse A
+DTW | Delta Sky Club (Gate A68) | McNamara Terminal, Concourse A
+DTW | Delta Sky Club | McNamara Terminal, Concourse C
+DTW | Lufthansa Lounge | Evans Terminal
+EWR | Delta Sky Club | Terminal A
+EWR | Minute Suites | Terminal C
+EWR | The Centurion Lounge | Terminal A
+HNL | Delta Sky Club | Terminal 2
+HNL | Hawaiian Airlines Premier Club | Terminal 1
+HNL | IASS Hawaii Lounge | Terminal 2
+IAD | Air France/KLM Lounge | Concourse A
+IAD | Lufthansa Business Lounge (Temporarily Closed) | Concourse B
+IAD | Turkish Airlines Lounge Washington D.C. | Concourse B
+IAD | Virgin Atlantic Clubhouse | Concourse A
+IAH | Air France Lounge | Terminal D
+IAH | KLM Crown Lounge | Terminal D
+IAH | Minute Suites | Terminal C
+IAH | The Centurion Lounge | Terminal D
+JFK | Air France Lounge | Terminal 1
+JFK | Air India Lounge | Terminal 4
+JFK | Delta Sky Club (Concourse A) | Terminal 4
+JFK | Delta Sky Club (Concourse B) | Terminal 4
+JFK | Korean Air KAL Business Class Lounge | Terminal 1
+JFK | Lufthansa Business Lounge | Terminal 1
+JFK | Minute Suites | Terminal 4
+JFK | Minute Suites | Terminal 8
+JFK | Primeclass Lounge | Terminal 1
+JFK | The Centurion Lounge | Terminal 4
+JFK | Turkish Airlines Lounge New York | Terminal 1
+JFK | VIP ONE Lounge | Terminal 1
+JFK | Virgin Atlantic Clubhouse | Terminal 4
+LAS | Sidecar by the Centurion Lounge | Concourse D
+LAS | The Centurion Lounge | Concourse D
+LAS | The Club LAS | Concourse D
+LAS | The Club LAS | Terminal 3, Concourse E
+LAX | Delta Sky Club | Terminal 3
+LAX | The Centurion Lounge | Tom Bradley International Terminal (TBIT)
+LAX | Virgin Atlantic Clubhouse (Additional Fee Applies) | International Terminal
+LGA | Delta Sky Club | Terminal C
+LGA | The Centurion Lounge | Terminal B
+MCO | Delta Sky Club | Terminal B, Airside 4
+MCO | Plaza Premium Lounge | Terminal C
+MCO | The Club MCO | Terminal A, Airside 1
+MCO | The Club MCO | Terminal B, Airside 4
+MIA | Avianca/TAP Portugal VIP Lounge | South Terminal, Concourse J
+MIA | Delta Sky Club | South Terminal, Concourse H
+MIA | The Centurion Lounge | North Terminal, Concourse D
+MIA | Turkish Airlines Lounge Miami | Central Terminal, Concourse E
+MIA | Turkish Airlines Lounge | South Terminal, Concourse H
+MSP | Delta Sky Club | Terminal 1, Concourse C
+MSP | Delta Sky Club | Terminal 1, Concourse F/G
+MSP | Delta Sky Club | Terminal 1, Concourse G
+MSP | Escape Lounge | Terminal 1, Concourse E
+MSP | Portal Lounge | Terminal 1, Concourse C/D
+OAK | Escape Lounges | Terminal 1
+ORD | Air France Lounge | Terminal 5
+ORD | Delta Sky Club | Terminal 5, Concourse M
+ORD | Wingtips Lounge | Terminal 5, Concourse M
+PDX | Delta Sky Club | Concourse D
+PDX | Escape Lounges | Concourse D
+PHL | Delta Sky Club | Terminal D/E Connector
+PHL | Minute Suites | Terminal A/B Connector
+PHL | The Centurion Lounge (Temporarily Closed) | Terminal A, West
+PHX | Delta Sky Club | Terminal 3, South Concourse
+PHX | Escape Lounges | Terminal 3
+PHX | Escape Lounges | Terminal 4
+PHX | The Centurion Lounge | Terminal 4
+SAN | Aspire Lounge | Terminal 2
+SAN | Delta Sky Club | Terminal 2, West
+SEA | Delta Sky Club (Gate 1) | A Concourse
+SEA | Delta Sky Club (Gate 11) | A Concourse
+SEA | The Centurion Lounge | Central Terminal
+SEA | The Club SEA | A Concourse
+SEA | The Club SEA | S Concourse
+SFO | Air India Maharajah Lounge | International Terminal A
+SFO | Alaska Airlines Alaska Lounge (Additional Fee Applies) | Terminal 1, Concourse B
+SFO | China Airlines Dynasty Lounge | International Terminal A
+SFO | Delta Sky Club | Terminal 1, Concourse C
+SFO | Golden Gate Lounge | International Terminal A
+SFO | The Centurion Lounge - Temporary Location | Terminal 2, Concourse D
+SFO | The Club SFO | Terminal 1, Concourse B
+SFO | Virgin Atlantic Clubhouse | International Terminal A
+SJC | The Club SJC (Gate A15) | Terminal A
+SJC | The Club SJC (Gate A8) (Temporarily Closed) | Terminal A
+SLC | Delta Sky Club | Concourse A
+SLC | Delta Sky Club | Concourse B
+SLC | Minute Suites | Concourse A
+SLC | The Centurion Lounge | Concourse B
