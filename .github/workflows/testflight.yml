@@ -3,7 +3,7 @@ name: TestFlight
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'docs/**', 'worker/**']
+    paths-ignore: ['**.md', 'docs/**', 'worker/**', 'renovate.json']
   workflow_dispatch:
 
 permissions:
