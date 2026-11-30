@@ -26,7 +26,7 @@ public enum SkylineAPIError: Error, Hashable, Sendable {
     }
 }
 
-public struct AddFlightRequest: Encodable, Hashable, Sendable {
+public struct AddFlightRequest: Codable, Hashable, Sendable {
     public var ident: String
     public var date: FlightDate
     public var source: FlightSource

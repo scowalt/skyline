@@ -12,7 +12,7 @@ struct SearchView: View {
     @State private var selection: FlightStatus?
     @State private var seat = ""
     @State private var confirmationCode = ""
-    @State private var isAdding = false
+    @State private var offlineIdent: FlightIdent?
 
     var body: some View {
         NavigationStack {
@@ -82,7 +82,7 @@ struct SearchView: View {
                         }
                     }
 
-                    if selection != nil {
+                    if selection != nil || offlineIdent != nil {
                         CockpitSectionHeader(title: "Booking (Optional)")
                             .padding(.top, 4)
                         HStack(spacing: 8) {
@@ -105,16 +105,12 @@ struct SearchView: View {
                         }
 
                         Button {
-                            Task { await add() }
+                            add()
                         } label: {
                             HStack {
                                 Spacer()
-                                if isAdding {
-                                    ProgressView().tint(CockpitTheme.canvas)
-                                } else {
-                                    Text("Track Flight")
-                                        .font(.system(size: 14, weight: .bold))
-                                }
+                                Text("Track Flight")
+                                    .font(.system(size: 14, weight: .bold))
                                 Spacer()
                             }
                             .foregroundStyle(CockpitTheme.canvas)
@@ -122,7 +118,6 @@ struct SearchView: View {
                             .background(CockpitTheme.accent, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                         }
                         .buttonStyle(.plain)
-                        .disabled(isAdding)
                     }
                 }
                 .padding(16)
@@ -137,6 +132,8 @@ struct SearchView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .onChange(of: ident) { offlineIdent = nil }
+        .onChange(of: day) { offlineIdent = nil }
     }
 
     private var flightDate: FlightDate { FlightDate(date: day, in: .current) }
@@ -150,6 +147,7 @@ struct SearchView: View {
         isSearching = true
         issue = nil
         selection = nil
+        offlineIdent = nil
         defer { isSearching = false }
         do throws(SkylineAPIError) {
             matches = try await model.search(ident: parsed.normalized, date: flightDate)
@@ -160,21 +158,28 @@ struct SearchView: View {
             }
         } catch {
             matches = []
-            issue = error.message
+            switch error {
+            case .offline where Airlines.tracked.contains(parsed.airline):
+                offlineIdent = parsed
+                issue = "You're offline. Track \(parsed.display) now and Skyline checks it with \(Airlines.name(for: parsed.airline)) when you're back online."
+            case .offline:
+                issue = "You're offline. Skyline reads United, American and Delta; check \(Airlines.name(for: parsed.airline)) flights when you're back online."
+            default:
+                issue = error.message
+            }
         }
     }
 
-    private func add() async {
-        guard let selection else { return }
-        isAdding = true
-        defer { isAdding = false }
-        do throws(SkylineAPIError) {
+    private func add() {
+        if let selection {
             let date = FlightDate(date: selection.departure, in: selection.origin.timeZone ?? .current)
-            try await model.add(selection, date: date, seat: seat, confirmationCode: confirmationCode)
-            dismiss()
-        } catch {
-            issue = error.message
+            model.add(ident: selection.ident, date: date, status: selection, seat: seat, confirmationCode: confirmationCode)
+        } else if let offlineIdent {
+            model.add(ident: offlineIdent.normalized, date: flightDate, status: nil, seat: seat, confirmationCode: confirmationCode)
+        } else {
+            return
         }
+        dismiss()
     }
 }
 

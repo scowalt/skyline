@@ -1,5 +1,6 @@
 import ActivityKit
 import Foundation
+import Network
 import Observation
 import SkylineCore
 import SkylineKit
@@ -16,9 +17,11 @@ final class AppModel {
     }
 
     private(set) var connection: Connection
-    private(set) var flights: [TrackedFlight] = []
+    private(set) var serverFlights: [TrackedFlight] = []
+    private(set) var outbox = Outbox()
     private(set) var fetchedAt: Date?
     private(set) var isRefreshing = false
+    private(set) var isOnline = true
     private(set) var issue: SkylineAPIError?
     private(set) var notificationsAllowed: Bool?
     private(set) var deviceRegistered = false
@@ -31,6 +34,8 @@ final class AppModel {
     @ObservationIgnored private var pushToStartToken: String?
     @ObservationIgnored private var observedActivities: Set<String> = []
     @ObservationIgnored private var started = false
+    @ObservationIgnored private var refreshAgain = false
+    @ObservationIgnored private let pathMonitor = NWPathMonitor()
 
     init(launchArguments: [String]) {
         let preferences = Preferences()
@@ -38,7 +43,7 @@ final class AppModel {
         if launchArguments.contains("-demo") {
             preferences.usesDemoData = true
             connection = .demo
-            service = DemoFlightService()
+            service = DemoFlightService(offline: launchArguments.contains("-offline"))
         } else if let config = KeychainVault().serverConfig {
             preferences.usesDemoData = false
             connection = .configured(config)
@@ -51,11 +56,23 @@ final class AppModel {
         if let index = launchArguments.firstIndex(of: "-open"), launchArguments.indices.contains(index + 1) {
             path = [FlightID(launchArguments[index + 1])]
         }
-        if connection != .demo, let cached = SnapshotStore.shared?.latest() {
-            flights = cached.flights
-            fetchedAt = cached.fetchedAt
+        if connection == .demo, launchArguments.contains("-offline") {
+            serverFlights = SampleFlights.all(now: .now)
+            fetchedAt = .now.addingTimeInterval(-25 * 60)
+        }
+        if connection != .demo, let store = SnapshotStore.shared {
+            outbox = store.outbox()
+            if let cached = store.latest() {
+                serverFlights = cached.flights
+                fetchedAt = cached.fetchedAt
+            }
         }
     }
+
+    /// What the user sees: the Worker's last list plus changes made on the phone that haven't synced.
+    var flights: [TrackedFlight] { outbox.applied(to: serverFlights) }
+
+    func isPending(_ id: FlightID) -> Bool { outbox.isPending(id) }
 
     var isDemo: Bool { connection == .demo }
     var isConfigured: Bool { connection != .unconfigured }
@@ -76,27 +93,64 @@ final class AppModel {
         guard !started else { return }
         started = true
         observePushToStartTokens()
+        observeNetwork()
         await refresh()
         if !isDemo { await requestNotifications() }
         tick()
     }
 
+    /// Sends queued changes, then reloads the list. Calls made while one runs start another pass.
     func refresh() async {
-        guard isConfigured, !isRefreshing else { return }
+        guard isConfigured else { return }
+        guard !isRefreshing else {
+            refreshAgain = true
+            return
+        }
         isRefreshing = true
         defer { isRefreshing = false }
+        repeat {
+            refreshAgain = false
+            await refreshOnce()
+        } while refreshAgain
+    }
+
+    private func refreshOnce() async {
+        let rejection = await sendPendingChanges()
         do throws(SkylineAPIError) {
+            if let stalled = rejection.stalled { throw stalled }
             let fetched = try await service.flights()
-            flights = fetched
+            serverFlights = fetched
             fetchedAt = .now
-            issue = nil
+            issue = rejection.lastRejection
+            isOnline = true
             now = .now
             try? SnapshotStore.shared?.save(FlightSnapshot(fetchedAt: .now, flights: fetched), as: .app)
             WidgetCenter.shared.reloadAllTimelines()
             await syncLiveActivities()
         } catch {
             issue = error
+            if error == .offline { isOnline = false }
         }
+    }
+
+    private func sendPendingChanges() async -> Outbox.Drain {
+        guard !outbox.isEmpty else { return Outbox.Drain() }
+        let service = service
+        let drain = await Outbox.drain(outbox.changes) { change throws(SkylineAPIError) in
+            switch change {
+            case .add(let request, _): _ = try await service.add(request)
+            case .delete(let id): try await service.delete(id)
+            }
+        }
+        for change in drain.settled { outbox.remove(change) }
+        if !drain.settled.isEmpty { saveOutbox() }
+        return drain
+    }
+
+    private func saveOutbox() {
+        guard !isDemo else { return }
+        try? SnapshotStore.shared?.save(outbox)
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     func search(ident: String, date: FlightDate) async throws(SkylineAPIError) -> [FlightStatus] {
@@ -104,33 +158,29 @@ final class AppModel {
         return try await service.search(ident: ident, date: date)
     }
 
-    func add(_ status: FlightStatus, date: FlightDate, seat: String?, confirmationCode: String?) async throws(SkylineAPIError) {
-        guard isConfigured else { throw .notConfigured }
+    /// Shows the flight at once and sends it when the network allows. `status` is the airline's
+    /// answer from a search, or nil when the flight was entered offline.
+    func add(ident: String, date: FlightDate, status: FlightStatus?, seat: String?, confirmationCode: String?) {
+        guard isConfigured else { return }
         let request = AddFlightRequest(
-            ident: status.ident,
+            ident: ident,
             date: date,
             source: .app,
-            faFlightID: status.faFlightID,
+            faFlightID: status?.faFlightID,
             confirmationCode: confirmationCode?.nilIfBlank,
             seat: seat?.nilIfBlank
         )
-        let flight = try await service.add(request)
-        flights.removeAll { $0.id == flight.id }
-        flights.append(flight)
-        await refresh()
+        outbox.add(request, status: status, at: .now)
+        saveOutbox()
+        Task { await refresh() }
     }
 
     func delete(_ id: FlightID) async {
-        do throws(SkylineAPIError) {
-            try await service.delete(id)
-            flights.removeAll { $0.id == id }
-            let ending = Activity<FlightActivityAttributes>.activities.filter { $0.attributes.flightID == id.rawValue }.map(\.id)
-            await Self.apply(Dictionary(uniqueKeysWithValues: ending.map { ($0, ActivityPlan.end) }))
-            try? SnapshotStore.shared?.save(FlightSnapshot(fetchedAt: fetchedAt ?? .now, flights: flights), as: .app)
-            WidgetCenter.shared.reloadAllTimelines()
-        } catch {
-            issue = error
-        }
+        outbox.delete(id)
+        saveOutbox()
+        let ending = Activity<FlightActivityAttributes>.activities.filter { $0.attributes.flightID == id.rawValue }.map(\.id)
+        await Self.apply(Dictionary(uniqueKeysWithValues: ending.map { ($0, ActivityPlan.end) }))
+        await refresh()
     }
 
     func saveServer(urlString: String, token: String) async -> SkylineAPIError? {
@@ -162,7 +212,8 @@ final class AppModel {
         SnapshotStore.shared?.clear()
         service = DemoFlightService()
         connection = .unconfigured
-        flights = []
+        serverFlights = []
+        outbox = Outbox()
         fetchedAt = nil
         deviceRegistered = false
         WidgetCenter.shared.reloadAllTimelines()
@@ -173,13 +224,29 @@ final class AppModel {
         await registerDevice()
     }
 
+    /// Retries as soon as the phone gets a connection back, instead of waiting for the next tick.
+    private func observeNetwork() {
+        let paths = AsyncStream<Bool> { continuation in
+            pathMonitor.pathUpdateHandler = { continuation.yield($0.status == .satisfied) }
+            pathMonitor.start(queue: DispatchQueue(label: "Skyline.network"))
+        }
+        Task { [weak self] in
+            for await satisfied in paths {
+                guard let self else { return }
+                let regained = satisfied && !self.isOnline
+                self.isOnline = satisfied
+                if regained || (satisfied && !self.outbox.isEmpty) { await self.refresh() }
+            }
+        }
+    }
+
     private func tick() {
         Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
                 guard let self else { return }
                 self.now = .now
-                if let fetchedAt = self.fetchedAt, Date.now.timeIntervalSince(fetchedAt) > self.foregroundRefreshInterval {
+                if !self.outbox.isEmpty || self.fetchedAt.map({ Date.now.timeIntervalSince($0) > self.foregroundRefreshInterval }) ?? false {
                     await self.refresh()
                 }
             }
@@ -241,7 +308,7 @@ final class AppModel {
         }
         await Self.apply(plans)
         let running = Set(Activity<FlightActivityAttributes>.activities.map(\.attributes.flightID))
-        for flight in flights where !running.contains(flight.id.rawValue) {
+        for flight in flights where !running.contains(flight.id.rawValue) && !Outbox.isLocal(flight.id) {
             guard let status = flight.status, Self.wantsLiveActivity(status, at: current) else { continue }
             let content = FlightActivityContent(status: status, at: current)
             do {
