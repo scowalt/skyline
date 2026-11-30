@@ -7,21 +7,19 @@ struct LoungeSection: View {
 
     var body: some View {
         switch Lounges.departing(status) {
-        case .unknownAirport:
+        case .unknownAirport, .awaitingTerminal:
             EmptyView()
-        case .anyTerminal(let lounges):
-            section(title: "Lounges · \(status.origin.code)", lounges: lounges, showTerminal: true)
-        case .terminal(let terminal, let lounges):
-            section(title: "Lounges · \(status.origin.code) T\(terminal)", lounges: lounges, showTerminal: false)
+        case .lounges(let terminal, let lounges):
+            section(title: ["Lounges · \(status.origin.code)", terminal.map { "T\($0)" }].compactMap { $0 }.joined(separator: " "), lounges: lounges)
         }
     }
 
-    private func section(title: String, lounges: [Lounge], showTerminal: Bool) -> some View {
+    private func section(title: String, lounges: [Lounge]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             CockpitSectionHeader(title: title)
             VStack(spacing: 0) {
                 if lounges.isEmpty {
-                    Text("No Amex or Priority Pass lounge in this terminal.")
+                    Text("No Amex or Priority Pass lounge here.")
                         .font(.footnote)
                         .foregroundStyle(CockpitTheme.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -31,7 +29,7 @@ struct LoungeSection: View {
                     if index > 0 {
                         Rectangle().fill(CockpitTheme.subtleHairline).frame(height: 1)
                     }
-                    row(lounge, showTerminal: showTerminal)
+                    row(lounge)
                 }
             }
             .background(CockpitTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -39,15 +37,14 @@ struct LoungeSection: View {
         }
     }
 
-    private func row(_ lounge: Lounge, showTerminal: Bool) -> some View {
+    private func row(_ lounge: Lounge) -> some View {
         let networks = lounge.networks(flying: status.airlineIATA)
-        let location = [showTerminal ? lounge.terminal.map { "T\($0)" } : nil, lounge.location].compactMap { $0 }
         return HStack(alignment: .firstTextBaseline, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(lounge.name)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(CockpitTheme.ink)
-                Text(location.joined(separator: " · "))
+                Text(lounge.location)
                     .font(.system(size: 12))
                     .foregroundStyle(CockpitTheme.muted)
             }

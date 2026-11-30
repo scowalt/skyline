@@ -18,22 +18,25 @@ private func departing(_ code: String, terminal: String?, airline: String) -> Fl
 
 @Test func loungesInTheDepartureTerminalOnly() {
     let result = Lounges.departing(departing("JFK", terminal: "Terminal 4, Concourse B", airline: "UA"), in: lounges)
-    #expect(result == .terminal("4", [lounges[0]]))
+    #expect(result == .lounges(terminal: "4", [lounges[0]]))
 }
 
 @Test func skyClubCountsForAmexOnlyWhenFlyingDelta() {
     let result = Lounges.departing(departing("JFK", terminal: "4", airline: "DL"), in: lounges)
-    #expect(result == .terminal("4", [lounges[1], lounges[0]]))
+    #expect(result == .lounges(terminal: "4", [lounges[1], lounges[0]]))
     #expect(lounges[1].networks(flying: "UA").isEmpty)
 }
 
 @Test func connectedAirsideLoungesMatchAnyTerminal() {
-    #expect(Lounges.departing(departing("LAS", terminal: "1", airline: "DL"), in: lounges) == .terminal("1", [lounges[3]]))
+    #expect(Lounges.departing(departing("LAS", terminal: "1", airline: "DL"), in: lounges) == .lounges(terminal: "1", [lounges[3]]))
 }
 
-@Test func unknownTerminalListsTheWholeAirport() {
-    let result = Lounges.departing(departing("JFK", terminal: nil, airline: "AA"), in: lounges)
-    #expect(result == .anyTerminal([lounges[2], lounges[0]]))
+@Test func unknownTerminalWaitsAtMultiTerminalAirports() {
+    #expect(Lounges.departing(departing("JFK", terminal: nil, airline: "AA"), in: lounges) == .awaitingTerminal)
+}
+
+@Test func unknownTerminalListsConnectedAirsideLounges() {
+    #expect(Lounges.departing(departing("LAS", terminal: nil, airline: "AA"), in: lounges) == .lounges(terminal: nil, [lounges[3]]))
 }
 
 @Test func airportsOutsideTheDataset() {
