@@ -1,3 +1,4 @@
+import { terminalName } from "./airlines";
 import type { DelayBaselines, FlightStatus, UnixSeconds } from "./types";
 
 export interface StoredFlight {
@@ -41,7 +42,12 @@ interface FlightRow {
 }
 
 function parseStatus(json: string | null): FlightStatus | null {
-  return json === null ? null : (JSON.parse(json) as FlightStatus);
+  if (json === null) return null;
+  const status = JSON.parse(json) as FlightStatus;
+  for (const end of [status.origin, status.destination]) {
+    if (end.terminal) end.terminal = terminalName(end.terminal);
+  }
+  return status;
 }
 
 function serializeStatus(status: FlightStatus | null): string | null {
