@@ -22,6 +22,8 @@ public struct Lounge: Hashable, Sendable {
     public var networks: Set<LoungeNetwork>
     /// Amex admits Platinum members only when they fly this airline that day (Delta Sky Club: "DL").
     public var amexRequiresAirline: String?
+    /// Admits only passengers departing on an international flight.
+    public var internationalOnly: Bool
 
     public init(
         airport: String,
@@ -29,7 +31,8 @@ public struct Lounge: Hashable, Sendable {
         terminal: String?,
         location: String,
         networks: Set<LoungeNetwork>,
-        amexRequiresAirline: String? = nil
+        amexRequiresAirline: String? = nil,
+        internationalOnly: Bool = false
     ) {
         self.airport = airport
         self.name = name
@@ -37,6 +40,7 @@ public struct Lounge: Hashable, Sendable {
         self.location = location
         self.networks = networks
         self.amexRequiresAirline = amexRequiresAirline
+        self.internationalOnly = internationalOnly
     }
 
     /// The networks that admit a passenger flying `airline`.
@@ -61,11 +65,21 @@ public enum Lounges {
         guard !atAirport.isEmpty else { return .unknownAirport }
         let admitted = atAirport
             .filter { !$0.networks(flying: status.airlineIATA).isEmpty }
+            .filter { !$0.internationalOnly || status.isInternational }
             .sorted { ($0.terminal ?? "", $0.name) < ($1.terminal ?? "", $1.name) }
         guard let terminal = status.origin.terminalKey else {
             return atAirport.allSatisfy { $0.terminal == nil } ? .lounges(terminal: nil, admitted) : .awaitingTerminal
         }
         return .lounges(terminal: terminal, admitted.filter { $0.terminal == nil || $0.terminal == terminal })
+    }
+}
+
+extension FlightStatus {
+    /// True when the destination is outside the US. ICAO prefixes K (contiguous US), PA (Alaska), PH (Hawaii),
+    /// TJ (Puerto Rico), TI (US Virgin Islands) and PG (Guam, Saipan) count as domestic; an unknown ICAO counts as domestic.
+    public var isInternational: Bool {
+        guard let icao = destination.icao?.uppercased(), icao.count == 4 else { return false }
+        return !(icao.hasPrefix("K") || ["PA", "PH", "TJ", "TI", "PG"].contains(String(icao.prefix(2))))
     }
 }
 
