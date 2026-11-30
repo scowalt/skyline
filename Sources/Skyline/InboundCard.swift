@@ -53,7 +53,13 @@ struct InboundCard: View {
     private var symbol: String {
         switch assessment.verdict {
         case .atGate: "checkmark.circle.fill"
-        case .onTrack: "airplane.arrival"
+        case .onTrack:
+            switch assessment.inboundPhase {
+            case .scheduled: "clock"
+            case .boarding: "figure.walk"
+            case .diverted: "arrow.triangle.branch"
+            default: "airplane.arrival"
+            }
         case .likelyDelay: "exclamationmark.triangle.fill"
         case .cancelled: "xmark.octagon.fill"
         }

@@ -35,7 +35,16 @@ public struct InboundAssessment: Hashable, Sendable {
     public var headline: String {
         switch verdict {
         case .atGate: "Your plane is at the gate"
-        case .onTrack: "Your plane is on its way"
+        case .onTrack:
+            switch inboundPhase {
+            case .scheduled: "Inbound plane scheduled"
+            case .boarding: "Your plane is boarding"
+            case .taxiing, .enRoute: "Your plane is on its way"
+            case .landed: "Your plane has landed"
+            case .diverted: "Inbound flight diverted"
+            case .arrived: "Your plane is at the gate"
+            case .cancelled: "Inbound flight cancelled"
+            }
         case .likelyDelay(let minutes): "Your plane is running \(DurationText.compact(minutes: minutes)) behind"
         case .cancelled: "Inbound flight cancelled"
         }

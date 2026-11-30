@@ -90,6 +90,42 @@ private let now = Date.iso("2026-12-01T18:00:00Z")
     #expect(InboundAssessment(flight: flight.status!, inbound: inbound, at: now).verdict == .cancelled)
 }
 
+@Test func inboundAssessmentHeadlineReflectsInboundPhase() {
+    let flight = SampleFlights.delayedInbound(now: now)
+    var inbound = flight.inbound!
+    inbound.times.gateArrival.actual = nil
+    inbound.times.landing.actual = nil
+    inbound.times.takeoff.actual = nil
+    inbound.times.gateDeparture.actual = nil
+    inbound.times.gateArrival.estimated = flight.status!.times.gateDeparture.projected.addingTimeInterval(-60 * 60)
+
+    // Scheduled in the future (e.g., 2 days away)
+    inbound.times.gateDeparture.scheduled = now.addingTimeInterval(48 * 3600)
+    inbound.times.gateDeparture.estimated = nil
+    let scheduled = InboundAssessment(flight: flight.status!, inbound: inbound, at: now)
+    #expect(scheduled.inboundPhase == .scheduled)
+    #expect(scheduled.headline == "Inbound plane scheduled")
+
+    // Boarding
+    inbound.times.gateDeparture.scheduled = now.addingTimeInterval(20 * 60)
+    let boarding = InboundAssessment(flight: flight.status!, inbound: inbound, at: now)
+    #expect(boarding.inboundPhase == .boarding)
+    #expect(boarding.headline == "Your plane is boarding")
+
+    // En route
+    inbound.times.gateDeparture.actual = now.addingTimeInterval(-30 * 60)
+    inbound.times.takeoff.actual = now.addingTimeInterval(-20 * 60)
+    let enRoute = InboundAssessment(flight: flight.status!, inbound: inbound, at: now)
+    #expect(enRoute.inboundPhase == .enRoute)
+    #expect(enRoute.headline == "Your plane is on its way")
+
+    // Landed (not yet at gate)
+    inbound.times.landing.actual = now.addingTimeInterval(-5 * 60)
+    let landed = InboundAssessment(flight: flight.status!, inbound: inbound, at: now)
+    #expect(landed.inboundPhase == .landed)
+    #expect(landed.headline == "Your plane has landed")
+}
+
 @Test func demoDataCoversEveryHeadlineState() {
     let phases = SampleFlights.all(now: now).map { $0.phase(at: now) }
     #expect(phases == [.enRoute, .scheduled, .scheduled, .arrived])
