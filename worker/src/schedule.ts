@@ -7,6 +7,7 @@ export type PollDecision =
   | { kind: "poll"; afterSeconds: number; includeInbound: boolean };
 
 const FAST_POLL = 5 * MINUTE;
+const GATE_WATCH_WINDOW = 3 * DAY;
 const ARCHIVE_AFTER_ARRIVAL = 30 * MINUTE;
 const STALE_AFTER_SCHEDULED_ARRIVAL = 12 * HOUR;
 
@@ -32,7 +33,8 @@ export function resolvedPollDecision(
   }
   if (now >= toSeconds(status.times.in.scheduled) + STALE_AFTER_SCHEDULED_ARRIVAL) return { kind: "archive" };
   const untilDeparture = departureAt(status) - now;
-  if (untilDeparture > DAY) return poll(Math.min(6 * HOUR, untilDeparture - DAY));
+  if (untilDeparture > GATE_WATCH_WINDOW) return poll(Math.min(6 * HOUR, untilDeparture - GATE_WATCH_WINDOW));
+  if (untilDeparture > DAY) return poll(Math.min(HOUR, untilDeparture - DAY));
   if (untilDeparture > 3 * HOUR) return poll(Math.min(30 * MINUTE, untilDeparture - 3 * HOUR));
   return poll(FAST_POLL, inboundStillFlying(status, inbound));
 }

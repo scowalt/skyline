@@ -35,7 +35,6 @@ export interface StatusAlertResult {
 
 export const SIGNIFICANT_SHIFT = 10 * MINUTE;
 export const MINIMUM_TURN = 35 * MINUTE;
-const FIRST_GATE_WINDOW = 3 * HOUR;
 
 type Side = "origin" | "destination";
 
@@ -50,7 +49,6 @@ function endpointAlerts(
   side: Side,
   previous: Endpoint | null,
   next: Endpoint,
-  firstGateWindowOpen: boolean,
 ): Alert[] {
   const alerts: Alert[] = [];
   const verb = sideVerb[side];
@@ -62,7 +60,7 @@ function endpointAlerts(
       title: `${ident} gate change`,
       body: sentence(`now ${verb} gate ${next.gate} (was ${previousGate})`),
     });
-  } else if (next.gate !== null && previousGate === null && firstGateWindowOpen) {
+  } else if (next.gate !== null && previous !== null && previousGate === null) {
     alerts.push({
       kind: "gate_change",
       key: `gate:${side}:>${next.gate}`,
@@ -183,13 +181,12 @@ export function statusAlerts({ previous, next, inbound, now, baselines }: Status
     });
   }
 
-  const firstGateWindowOpen = now >= projectedTime(next.times.out) - FIRST_GATE_WINDOW;
   if (next.times.out.actual === null) {
-    alerts.push(...endpointAlerts(next.ident, "origin", previous?.origin ?? null, next.origin, firstGateWindowOpen));
+    alerts.push(...endpointAlerts(next.ident, "origin", previous?.origin ?? null, next.origin));
   }
   if (next.times.in.actual === null) {
     alerts.push(
-      ...endpointAlerts(next.ident, "destination", previous?.destination ?? null, next.destination, firstGateWindowOpen),
+      ...endpointAlerts(next.ident, "destination", previous?.destination ?? null, next.destination),
     );
   }
 

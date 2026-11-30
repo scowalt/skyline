@@ -37,13 +37,17 @@ describe("gate and terminal changes", () => {
     expect(run({ next: scheduledStatus({ origin: { gate: null } }) }).alerts).toEqual([]);
   });
 
-  test("announces a first gate only within three hours of departure", () => {
+  test("announces a first gate as soon as the airline posts it", () => {
     const previous = scheduledStatus({ origin: { gate: null } });
     const next = scheduledStatus();
-    expect(run({ previous, next, now: at("2026-12-01T14:00:00Z") }).alerts).toEqual([]);
-    expect(run({ previous, next, now: at("2026-12-01T15:30:00Z") }).alerts).toEqual([
+    expect(run({ previous, next, now: at("2026-11-29T15:00:00Z") }).alerts).toEqual([
       { kind: "gate_change", key: "gate:origin:>F12", title: "UA123 gate assigned", body: "Departing from gate F12." },
     ]);
+  });
+
+  test("does not announce a gate on a flight's first status", () => {
+    const alerts = run({ previous: null, next: scheduledStatus() }).alerts;
+    expect(alerts.filter((alert) => alert.kind === "gate_change")).toEqual([]);
   });
 
   test("stops watching the departure gate after pushback", () => {

@@ -167,7 +167,9 @@ Resolved flights, with `departure = out.actual ?? out.estimated ?? out.scheduled
 2. If there is an arrival (`in.actual ?? on.actual`): archive at or after
    arrival + 30 min. Before that, poll every 5 min.
 3. If `now >= in.scheduled + 12 h` and nothing has arrived → archive.
-4. More than 24 h before departure: poll after `min(6 h, departure − 24 h − now)`.
+4. More than 72 h before departure: poll after `min(6 h, departure − 72 h − now)`.
+   24 h to 72 h before departure: poll after `min(1 h, departure − 24 h − now)`,
+   so a newly posted gate is seen within the hour.
 5. 3 h to 24 h before departure: poll after `min(30 min, departure − 3 h − now)`.
 6. Less than 3 h before departure, up to arrival: poll every 5 min.
    `include_inbound` is true when `inbound_fa_flight_id` is set and the

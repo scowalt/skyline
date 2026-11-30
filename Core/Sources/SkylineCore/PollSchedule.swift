@@ -7,6 +7,8 @@ public enum PollDecision: Hashable, Sendable {
 
 public enum PollSchedule {
     public static let farInterval: TimeInterval = 6 * 60 * 60
+    public static let watchInterval: TimeInterval = 60 * 60
+    public static let watchWindow: TimeInterval = 72 * 60 * 60
     public static let nearInterval: TimeInterval = 30 * 60
     public static let activeInterval: TimeInterval = 5 * 60
     public static let farWindow: TimeInterval = 24 * 60 * 60
@@ -23,8 +25,11 @@ public enum PollSchedule {
         }
         if now.timeIntervalSince(status.times.gateArrival.scheduled) >= staleAfterScheduledArrival { return .archive }
         let untilDeparture = status.departure.timeIntervalSince(now)
+        if untilDeparture > watchWindow {
+            return .poll(after: min(farInterval, untilDeparture - watchWindow), includeInbound: false)
+        }
         if untilDeparture > farWindow {
-            return .poll(after: min(farInterval, untilDeparture - farWindow), includeInbound: false)
+            return .poll(after: min(watchInterval, untilDeparture - farWindow), includeInbound: false)
         }
         if untilDeparture > activeWindow {
             return .poll(after: min(nearInterval, untilDeparture - activeWindow), includeInbound: false)

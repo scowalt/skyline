@@ -1,6 +1,6 @@
 [
   {
-    "name": "two days out polls every six hours",
+    "name": "two days out polls every hour",
     "now": "2026-11-29T18:00:00Z",
     "flight_date": "2026-12-01",
     "cancelled": false,
@@ -30,7 +30,77 @@
     "inbound": null,
     "phase": "scheduled",
     "poll": {
+      "after_seconds": 3600,
+      "include_inbound": false
+    }
+  },
+  {
+    "name": "four days out polls every six hours",
+    "now": "2026-11-27T18:00:00Z",
+    "flight_date": "2026-12-01",
+    "cancelled": false,
+    "diverted": false,
+    "times": {
+      "out": {
+        "scheduled": "2026-12-01T18:00:00Z",
+        "estimated": null,
+        "actual": null
+      },
+      "off": {
+        "scheduled": "2026-12-01T18:15:00Z",
+        "estimated": null,
+        "actual": null
+      },
+      "on": {
+        "scheduled": "2026-12-01T20:45:00Z",
+        "estimated": null,
+        "actual": null
+      },
+      "in": {
+        "scheduled": "2026-12-01T21:00:00Z",
+        "estimated": null,
+        "actual": null
+      }
+    },
+    "inbound": null,
+    "phase": "scheduled",
+    "poll": {
       "after_seconds": 21600,
+      "include_inbound": false
+    }
+  },
+  {
+    "name": "seventy-four hours out stops at the 72 hour boundary",
+    "now": "2026-11-28T16:00:00Z",
+    "flight_date": "2026-12-01",
+    "cancelled": false,
+    "diverted": false,
+    "times": {
+      "out": {
+        "scheduled": "2026-12-01T18:00:00Z",
+        "estimated": null,
+        "actual": null
+      },
+      "off": {
+        "scheduled": "2026-12-01T18:15:00Z",
+        "estimated": null,
+        "actual": null
+      },
+      "on": {
+        "scheduled": "2026-12-01T20:45:00Z",
+        "estimated": null,
+        "actual": null
+      },
+      "in": {
+        "scheduled": "2026-12-01T21:00:00Z",
+        "estimated": null,
+        "actual": null
+      }
+    },
+    "inbound": null,
+    "phase": "scheduled",
+    "poll": {
+      "after_seconds": 7200,
       "include_inbound": false
     }
   },
