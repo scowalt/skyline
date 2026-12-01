@@ -21,6 +21,8 @@ interface ApnsReply {
 export class Harness {
   readonly network = new FakeNetwork();
   readonly legs = new Map<string, LegSpec[]>();
+  /** United schedule bodies by route key, e.g. `UA785:2026-12-02:ORD:EWR`. */
+  readonly schedules = new Map<string, unknown>();
   readonly apnsReplies = new Map<string, ApnsReply>();
   readonly relayFetches: string[] = [];
   relayFailure: number | null = null;
@@ -82,8 +84,9 @@ export class Harness {
     for (const { query_key: key } of pending) {
       this.relayFetches.push(key);
       const legs = this.legs.get(key);
-      const status = this.relayFailure ?? (legs === undefined ? 404 : 200);
-      const body = status === 200 ? JSON.stringify(unitedBody(legs ?? [])) : null;
+      const schedule = this.schedules.get(key);
+      const status = this.relayFailure ?? (legs === undefined && schedule === undefined ? 404 : 200);
+      const body = status !== 200 ? null : JSON.stringify(schedule ?? unitedBody(legs ?? []));
       this.db.sqlite.run(
         "UPDATE airline_fetches SET fetched_at = ?, http_status = ?, body = CASE ? WHEN 200 THEN ? WHEN 404 THEN NULL ELSE body END WHERE query_key = ?",
         [this.now, status, status, body, key],

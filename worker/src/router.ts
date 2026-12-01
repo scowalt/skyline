@@ -34,6 +34,7 @@ import { resolvedPollDecision, unresolvedPollDecision } from "./schedule";
 import { flightLookupFor } from "./services";
 import { DAY, toIso } from "./time";
 import { RECENT_PAST, newFlightId, toTrackedFlight, visibleFlights } from "./tracked";
+import type { FlightIdent } from "./ident";
 import type { FlightStatus } from "./types";
 
 type Handler = (context: Context, request: Request, url: URL, id: string) => Promise<Response>;
@@ -130,18 +131,50 @@ async function mergedResponse(context: Context, flight: StoredFlight, request: A
   return json({ flight: toTrackedFlight(merged) }, 200);
 }
 
-/** The airline's record for the chosen flight, or null when it has none (or didn't answer and `force` is set). */
-async function chosenStatus(context: Context, choice: FlightChoice): Promise<FlightStatus | null> {
-  let matches: FlightStatus[];
+/**
+ * The airline's record for the chosen flight, or null when it has none (or didn't answer and `force` is set).
+ * When the search has nothing but the route is known (`routeId`, a flight key like `UA1659:2026-12-04:ORD:EWR`),
+ * the lookup's refresh is asked too, which for United falls back to the published schedule.
+ */
+async function chosenStatus(context: Context, choice: FlightChoice, routeId: string | null = null): Promise<FlightStatus | null> {
+  const lookup = flightLookupFor(context);
   try {
-    matches = await flightLookupFor(context).search(choice.ident, choice.date);
+    const matches = await lookup.search(choice.ident, choice.date);
+    const found =
+      choice.faFlightId === null
+        ? (matches[0] ?? null)
+        : (matches.find((match) => match.fa_flight_id === choice.faFlightId) ?? null);
+    const id = choice.faFlightId ?? routeId;
+    return found ?? (id === null ? null : await lookup.refresh(id));
   } catch (error) {
     if (choice.force && (error instanceof UpstreamError || error instanceof UnsupportedAirlineError)) return null;
     throw error;
   }
-  return choice.faFlightId === null
-    ? (matches[0] ?? null)
-    : (matches.find((match) => match.fa_flight_id === choice.faFlightId) ?? null);
+}
+
+/** The flight key for `ident` on `date` along the route `status` flew, if it has one. */
+function routeId(ident: FlightIdent, date: string, status: FlightStatus | null): string | null {
+  if (status === null) return null;
+  return `${ident.normalized}:${date}:${status.origin.code}:${status.destination.code}`;
+}
+
+/**
+ * "Moving" a flight onto itself: a flight the airline already knows is left alone, and one still
+ * waiting for the airline is looked up again, by `fa_flight_id` when the caller knows its route.
+ */
+async function refetchFlight(context: Context, flight: StoredFlight, move: FlightChoice): Promise<Response> {
+  if (flight.status !== null) return json({ flight: toTrackedFlight(flight) });
+  const status = await chosenStatus(context, { ...move, force: true });
+  if (status === null) return json({ flight: toTrackedFlight(flight) });
+  const found: StoredFlight = {
+    ...flight,
+    faFlightId: status.fa_flight_id ?? flight.faFlightId,
+    status,
+    ...pollState(context, flight.flightDate, status),
+    updatedAt: context.now,
+  };
+  if (!(await saveMovedFlight(context.env.DB, found))) return alreadyTracked(move);
+  return json({ flight: toTrackedFlight(found) });
 }
 
 function flightNotFound(choice: FlightChoice): Response {
@@ -214,13 +247,14 @@ async function moveFlight(context: Context, request: Request, _url: URL, id: str
 
   const flight = await findFlight(db, id);
   if (flight === null) return errorResponse(404, "not_found");
-  if (flight.ident === move.ident.normalized && flight.flightDate === move.date) {
-    return json({ flight: toTrackedFlight(flight) });
-  }
+  const same = flight.ident === move.ident.normalized && flight.flightDate === move.date;
+  if (same) return refetchFlight(context, flight, move);
 
-  const status = await chosenStatus(context, move);
+  const route = routeId(move.ident, move.date, flight.status);
+  const status = await chosenStatus(context, move, route);
   if (status === null && !move.force) return flightNotFound(move);
-  const faFlightId = status?.fa_flight_id ?? move.faFlightId;
+  // An unpublished flight keeps the old route as its key, so polling can find it in the schedule.
+  const faFlightId = status?.fa_flight_id ?? move.faFlightId ?? route;
   const taken =
     (await findFlightByIdentDate(db, move.ident.normalized, move.date)) ??
     (faFlightId === null ? null : await findFlightByFaFlightId(db, faFlightId));

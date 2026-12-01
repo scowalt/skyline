@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { handleRequest } from "../src/router";
 import type { TrackedFlight } from "../src/types";
 import { ua123, ua456, unitedBody } from "./support/airline";
+import { workerFixture } from "./support/fixtures";
 import { API_TOKEN, FLIGHT_ID, Harness, pushBody } from "./support/harness";
 
 const NOW = "2026-11-30T12:00:00Z";
@@ -279,6 +280,33 @@ describe("PATCH /v1/flights/:id", () => {
     expect((await move(harness, flight.id, { ident: "UA999", date: "2026-12-01" })).body.error).toBe("flight_not_found");
     expect((await move(harness, "flt_missing", { ident: "UA456", date: "2026-12-01" })).status).toBe(404);
     expect((await harness.listFlights()).map((tracked) => tracked.ident).sort()).toEqual(["UA123", "UA456"]);
+  });
+
+  test("a United flight too far out for status comes from the schedule along the old route", async () => {
+    const harness = await harnessWithFlight();
+    harness.setLeg(ua123({ number: "785", date: "2026-12-02", origin: "ORD" }));
+    const flight = await harness.addFlight({ ident: "UA785", date: "2026-12-02" });
+    harness.schedules.set("UA1659:2026-12-04:ORD:EWR", workerFixture("united-schedule-ua785.json"));
+
+    const moved = await move(harness, flight.id, { ident: "UA1659", date: "2026-12-04", force: true });
+    expect(moved.status).toBe(200);
+    expect(moved.body.flight.status).toMatchObject({ schedule_only: true, origin: { code: "ORD" }, destination: { code: "EWR" } });
+  });
+
+  test("an unpublished flight keeps the old route so a later lookup finds its schedule", async () => {
+    const harness = await harnessWithFlight();
+    harness.setLeg(ua123({ number: "785", date: "2026-12-02", origin: "ORD" }));
+    const flight = await harness.addFlight({ ident: "UA785", date: "2026-12-02" });
+
+    const waiting = await move(harness, flight.id, { ident: "UA1659", date: "2026-12-04", force: true });
+    expect(waiting.body.flight.status).toBeNull();
+
+    harness.schedules.set("UA1659:2026-12-04:ORD:EWR", workerFixture("united-schedule-ua785.json"));
+    harness.advanceTo("2026-11-30T19:00:00Z");
+    const again = await move(harness, flight.id, { ident: "UA1659", date: "2026-12-04", fa_flight_id: "UA1659:2026-12-04:ORD:EWR" });
+    expect(again.status).toBe(200);
+    expect(again.body.flight.status?.schedule_only).toBe(true);
+    expect(again.body.flight.moved_from).toEqual([{ ident: "UA785", flight_date: "2026-12-02" }]);
   });
 
   test("force keeps an unpublished flight and polls for it", async () => {
