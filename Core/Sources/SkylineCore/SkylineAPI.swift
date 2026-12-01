@@ -54,6 +54,24 @@ public struct AddFlightRequest: Codable, Hashable, Sendable {
     }
 }
 
+/// Points a tracked flight at the flight the user was rebooked onto (`PATCH /v1/flights/:id`).
+public struct MoveFlightRequest: Codable, Hashable, Sendable {
+    public var ident: String
+    public var date: FlightDate
+    public var faFlightID: String?
+
+    public init(ident: String, date: FlightDate, faFlightID: String? = nil) {
+        self.ident = ident
+        self.date = date
+        self.faFlightID = faFlightID
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case ident, date
+        case faFlightID = "fa_flight_id"
+    }
+}
+
 public enum PushEnvironment: String, Codable, Hashable, Sendable {
     case sandbox
     case production
@@ -141,6 +159,10 @@ public struct SkylineAPI: Hashable, Sendable {
         request(.get, path: ["v1", "flights", "search"], query: [URLQueryItem(name: "ident", value: ident), URLQueryItem(name: "date", value: date.description)])
     }
 
+    public func moveFlight(_ id: FlightID, to body: MoveFlightRequest) -> HTTPRequest {
+        request(.patch, path: ["v1", "flights", id.rawValue], body: body)
+    }
+
     public func deleteFlight(_ id: FlightID) -> HTTPRequest {
         request(.delete, path: ["v1", "flights", id.rawValue])
     }
@@ -169,7 +191,7 @@ public struct SkylineAPI: Hashable, Sendable {
         case (401, _): throw .unauthorized
         case (404, "flight_not_found"): throw .flightNotFound
         case (404, _): throw .notFound
-        case (400, _), (422, _), (502, _): throw .invalidRequest(error?.message ?? "The Skyline server rejected that request.")
+        case (400, _), (409, _), (422, _), (502, _): throw .invalidRequest(error?.message ?? "The Skyline server rejected that request.")
         default: throw .server(status: response.status)
         }
     }

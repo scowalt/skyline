@@ -3,6 +3,8 @@ import SwiftUI
 
 struct SearchView: View {
     let model: AppModel
+    /// Set when rebooking: the search picks the flight this one moves to.
+    var moving: TrackedFlight? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var ident = ""
     @State private var day = Date.now
@@ -13,6 +15,7 @@ struct SearchView: View {
     @State private var seat = ""
     @State private var confirmationCode = ""
     @State private var offlineIdent: FlightIdent?
+    @State private var isMoving = false
 
     var body: some View {
         NavigationStack {
@@ -82,7 +85,27 @@ struct SearchView: View {
                         }
                     }
 
-                    if selection != nil || offlineIdent != nil {
+                    if let moving, let selection {
+                        Button {
+                            Task { await move(moving, to: selection) }
+                        } label: {
+                            HStack {
+                                Spacer()
+                                if isMoving {
+                                    ProgressView().tint(CockpitTheme.canvas)
+                                } else {
+                                    Text("Move \(moving.displayIdent) Here")
+                                        .font(.system(size: 14, weight: .bold))
+                                }
+                                Spacer()
+                            }
+                            .foregroundStyle(CockpitTheme.canvas)
+                            .padding(.vertical, 12)
+                            .background(isMoving ? CockpitTheme.dim : CockpitTheme.accent, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(isMoving)
+                    } else if moving == nil, selection != nil || offlineIdent != nil {
                         CockpitSectionHeader(title: "Booking (Optional)")
                             .padding(.top, 4)
                         HStack(spacing: 8) {
@@ -123,7 +146,7 @@ struct SearchView: View {
                 .padding(16)
             }
             .background(CockpitTheme.canvas.ignoresSafeArea())
-            .navigationTitle("Add Flight")
+            .navigationTitle(moving.map { "Move \($0.displayIdent)" } ?? "Add Flight")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -159,6 +182,8 @@ struct SearchView: View {
         } catch {
             matches = []
             switch error {
+            case .offline where moving != nil:
+                issue = "You're offline. Moving a flight needs the airline to confirm the new one."
             case .offline where Airlines.tracked.contains(parsed.airline):
                 offlineIdent = parsed
                 issue = "You're offline. Track \(parsed.display) now and Skyline checks it with \(Airlines.name(for: parsed.airline)) when you're back online."
@@ -167,6 +192,18 @@ struct SearchView: View {
             default:
                 issue = error.message
             }
+        }
+    }
+
+    private func move(_ flight: TrackedFlight, to status: FlightStatus) async {
+        isMoving = true
+        issue = nil
+        defer { isMoving = false }
+        do throws(SkylineAPIError) {
+            try await model.move(flight.id, to: status)
+            dismiss()
+        } catch {
+            issue = error == .offline ? "You're offline. Try the move again when you're back online." : error.message
         }
     }
 

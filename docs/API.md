@@ -117,6 +117,7 @@ from adsb.lol while the flight is airborne.
   "status": FlightStatus | null,
   "inbound": FlightStatus | null,
   "last_polled_at": "2026-12-01T17:55:00Z",
+  "moved_from": [{ "ident": "UA1659", "flight_date": "2026-12-04" }],
   "created_at": "2026-11-20T03:12:00Z",
   "updated_at": "2026-12-01T17:55:00Z"
 }
@@ -125,7 +126,8 @@ from adsb.lol while the flight is airborne.
 `ident` is normalized: uppercase with no spaces (`"ua 123"` becomes `"UA123"`).
 `flight_date` is the local departure date at the origin. `status` is `null`
 until the airline resolves the flight. `archived` means polling stopped. It does
-not mean the flight is hidden.
+not mean the flight is hidden. `moved_from` lists the flights this one was moved
+from with `PATCH`, oldest first; it is `[]` for a flight never moved.
 
 ## Endpoints
 
@@ -135,6 +137,7 @@ not mean the flight is hidden.
 | `GET` | `/v1/flights` | | `200 {"flights":[TrackedFlight]}`: every non-archived flight, plus archived flights whose departure was within the last 48 hours, sorted by departure ascending |
 | `POST` | `/v1/flights` | `{ident, date, source, fa_flight_id?, confirmation_code?, seat?, notes?, force?}` | `201 {"flight":TrackedFlight}` when created, `200` when the same `(ident, date)` or `fa_flight_id` already exists (non-null optional fields are merged in). `400 invalid_request`. `404 flight_not_found` when the airline has no match, `422 unsupported_airline` for airlines other than United, American and Delta, and `502 upstream_unavailable` when the airline or the relay did not answer; with `force` neither 422 nor 502 is returned. With `force`, the flight is stored unresolved and the poller keeps trying. |
 | `GET` | `/v1/flights/search?ident=UA123&date=2026-12-01` | | `200 {"matches":[FlightStatus]}`, never persisted |
+| `PATCH` | `/v1/flights/:id` | `{ident, date, fa_flight_id?, force?}` | `200 {"flight":TrackedFlight}`: moves the tracked flight to another flight, as after a rebooking. The ID, source, confirmation code, seat and notes stay; the old `(ident, date)` is appended to `moved_from`. Sent alerts are cleared, and any Live Activity for the old flight gets an `end` push and its token is dropped, so the start window opens a new one. Moving to the flight it already tracks changes nothing. `404 not_found` for an unknown ID, `409 already_tracked` when another tracked flight is the target, and the same `404 flight_not_found`, `422`, `502` and `force` rules as `POST`. |
 | `DELETE` | `/v1/flights/:id` | | `204`, or `404 not_found` |
 | `POST` | `/v1/devices` | `{device_id, apns_token, live_activity_start_token?, environment}` | `204`. `environment` is `"sandbox"` or `"production"`. |
 | `POST` | `/v1/flights/:id/live-activity` | `{device_id, push_token}` | `204`, or `404 not_found` |

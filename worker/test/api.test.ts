@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { handleRequest } from "../src/router";
 import type { TrackedFlight } from "../src/types";
-import { ua123, unitedBody } from "./support/airline";
-import { API_TOKEN, FLIGHT_ID, Harness } from "./support/harness";
+import { ua123, ua456, unitedBody } from "./support/airline";
+import { API_TOKEN, FLIGHT_ID, Harness, pushBody } from "./support/harness";
 
 const NOW = "2026-11-30T12:00:00Z";
 
@@ -209,6 +209,84 @@ describe("DELETE /v1/flights/:id", () => {
     expect(harness.row<{ count: number }>("SELECT COUNT(*) AS count FROM live_activity_tokens")?.count).toBe(0);
     expect(harness.row<{ count: number }>("SELECT COUNT(*) AS count FROM sent_alerts")?.count).toBe(0);
     expect((await harness.request("DELETE", `/v1/flights/${flight.id}`)).status).toBe(404);
+  });
+});
+
+describe("PATCH /v1/flights/:id", () => {
+  async function move(harness: Harness, id: string, body: Record<string, unknown>) {
+    const response = await harness.request("PATCH", `/v1/flights/${id}`, body);
+    return { status: response.status, body: (await response.json()) as { flight: TrackedFlight; error?: string } };
+  }
+
+  test("moves a flight to another one under the same ID, keeping booking details and history", async () => {
+    const harness = await harnessWithFlight();
+    harness.setLeg(ua123({ number: "1659", date: "2026-12-04", origin: "ORD", out: "2026-12-05T00:29:00Z", in: "2026-12-05T02:56:00Z" }));
+    const flight = await harness.addFlight({ seat: "28E", confirmation_code: "P0JR71" });
+    harness.db.sqlite.run("INSERT INTO sent_alerts (flight_id, alert_key, sent_at) VALUES (?, 'check_in', 0)", [flight.id]);
+
+    const moved = await move(harness, flight.id, { ident: "UA 1659", date: "2026-12-04" });
+    expect(moved.status).toBe(200);
+    expect(moved.body.flight).toMatchObject({
+      id: flight.id,
+      ident: "UA1659",
+      flight_date: "2026-12-04",
+      seat: "28E",
+      confirmation_code: "P0JR71",
+      moved_from: [{ ident: "UA123", flight_date: "2026-12-01" }],
+    });
+    expect(moved.body.flight.status?.origin.code).toBe("ORD");
+    expect(await harness.listFlights()).toEqual([moved.body.flight]);
+    expect(harness.row<{ count: number }>("SELECT COUNT(*) AS count FROM sent_alerts")?.count).toBe(0);
+
+    const back = await move(harness, flight.id, { ident: "UA123", date: "2026-12-01" });
+    expect(back.body.flight.moved_from).toEqual([
+      { ident: "UA123", flight_date: "2026-12-01" },
+      { ident: "UA1659", flight_date: "2026-12-04" },
+    ]);
+  });
+
+  test("ends the old flight's Live Activity and forgets its token", async () => {
+    const harness = await harnessWithFlight();
+    harness.setLeg(ua456());
+    const flight = await harness.addFlight();
+    await harness.request("POST", "/v1/devices", { device_id: "phone", apns_token: "aa", environment: "sandbox" });
+    await harness.request("POST", `/v1/flights/${flight.id}/live-activity`, { device_id: "phone", push_token: "la" });
+
+    expect((await move(harness, flight.id, { ident: "UA456", date: "2026-12-01" })).status).toBe(200);
+    const pushes = harness.pushes();
+    expect(pushes.map((push) => push.url.pathname)).toEqual(["/3/device/la"]);
+    expect((pushBody(pushes[0]!).aps as { event: string }).event).toBe("end");
+    expect(harness.row<{ count: number }>("SELECT COUNT(*) AS count FROM live_activity_tokens")?.count).toBe(0);
+  });
+
+  test("moving to the same flight changes nothing", async () => {
+    const harness = await harnessWithFlight();
+    const flight = await harness.addFlight();
+    const same = await move(harness, flight.id, { ident: "UA123", date: "2026-12-01" });
+    expect(same.status).toBe(200);
+    expect(same.body.flight.moved_from).toEqual([]);
+  });
+
+  test("refuses a flight that is already tracked, an unknown flight and an unknown ID", async () => {
+    const harness = await harnessWithFlight();
+    harness.setLeg(ua456());
+    const flight = await harness.addFlight();
+    await harness.addFlight({ ident: "UA456" });
+
+    const taken = await move(harness, flight.id, { ident: "UA456", date: "2026-12-01" });
+    expect(taken.status).toBe(409);
+    expect(taken.body.error).toBe("already_tracked");
+    expect((await move(harness, flight.id, { ident: "UA999", date: "2026-12-01" })).body.error).toBe("flight_not_found");
+    expect((await move(harness, "flt_missing", { ident: "UA456", date: "2026-12-01" })).status).toBe(404);
+    expect((await harness.listFlights()).map((tracked) => tracked.ident).sort()).toEqual(["UA123", "UA456"]);
+  });
+
+  test("force keeps an unpublished flight and polls for it", async () => {
+    const harness = await harnessWithFlight();
+    const flight = await harness.addFlight();
+    const forced = await move(harness, flight.id, { ident: "UA999", date: "2026-12-20", force: true });
+    expect(forced.status).toBe(200);
+    expect(forced.body.flight).toMatchObject({ ident: "UA999", flight_date: "2026-12-20", status: null, archived: false });
   });
 });
 

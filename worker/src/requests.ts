@@ -51,31 +51,48 @@ export interface FlightQuery {
   date: string;
 }
 
-export interface AddFlightRequest extends FlightQuery {
-  source: string;
+export interface FlightChoice extends FlightQuery {
   faFlightId: string | null;
-  details: FlightDetails;
   force: boolean;
+}
+
+export interface AddFlightRequest extends FlightChoice {
+  source: string;
+  details: FlightDetails;
+}
+
+function forceField(body: JsonObject): boolean {
+  const force = body["force"];
+  if (force !== undefined && force !== null && typeof force !== "boolean") fail("force must be a boolean.");
+  return force === true;
+}
+
+function flightChoice(body: JsonObject): FlightChoice {
+  return {
+    ident: identField(optionalString(body, "ident")),
+    date: dateField(optionalString(body, "date")),
+    faFlightId: optionalString(body, "fa_flight_id"),
+    force: forceField(body),
+  };
 }
 
 export function parseAddFlight(raw: unknown): Parsed<AddFlightRequest> {
   return parseWith(() => {
     const body = bodyObject(raw);
-    const force = body["force"];
-    if (force !== undefined && force !== null && typeof force !== "boolean") fail("force must be a boolean.");
     return {
-      ident: identField(optionalString(body, "ident")),
-      date: dateField(optionalString(body, "date")),
+      ...flightChoice(body),
       source: requiredString(body, "source"),
-      faFlightId: optionalString(body, "fa_flight_id"),
       details: {
         confirmationCode: optionalString(body, "confirmation_code"),
         seat: optionalString(body, "seat"),
         notes: optionalString(body, "notes"),
       },
-      force: force === true,
     };
   });
+}
+
+export function parseMoveFlight(raw: unknown): Parsed<FlightChoice> {
+  return parseWith(() => flightChoice(bodyObject(raw)));
 }
 
 export function parseFlightQuery(params: URLSearchParams): Parsed<FlightQuery> {

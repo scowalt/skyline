@@ -175,6 +175,19 @@ final class AppModel {
         Task { await refresh() }
     }
 
+    /// Points a tracked flight at the one the user was rebooked onto. Needs the network: unlike adds
+    /// and deletes, a move isn't queued, because the airline has to confirm the new flight first.
+    /// Any Live Activity for the old flight ends here; the next sync starts one for the new flight.
+    func move(_ id: FlightID, to status: FlightStatus) async throws(SkylineAPIError) {
+        guard isConfigured else { throw .notConfigured }
+        let date = FlightDate(date: status.departure, in: status.origin.timeZone ?? .current)
+        let moved = try await service.move(id, to: MoveFlightRequest(ident: status.ident, date: date, faFlightID: status.faFlightID))
+        if let index = serverFlights.firstIndex(where: { $0.id == id }) { serverFlights[index] = moved }
+        let ending = Activity<FlightActivityAttributes>.activities.filter { $0.attributes.flightID == id.rawValue }.map(\.id)
+        await Self.apply(Dictionary(uniqueKeysWithValues: ending.map { ($0, ActivityPlan.end) }))
+        await refresh()
+    }
+
     func delete(_ id: FlightID) async {
         outbox.delete(id)
         saveOutbox()

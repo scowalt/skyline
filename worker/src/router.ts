@@ -10,6 +10,7 @@ import {
   flightsDepartingSince,
   insertFlight,
   mergeFlightDetails,
+  saveMovedFlight,
   upsertDevice,
   upsertLiveActivityToken,
   type StoredFlight,
@@ -20,11 +21,15 @@ import {
   parseDeviceRegistration,
   parseFlightQuery,
   parseLiveActivityRegistration,
+  parseMoveFlight,
   type AddFlightRequest,
+  type FlightChoice,
   type Parsed,
 } from "./requests";
 import { SUPPORTED_AIRLINE_NAMES, UnsupportedAirlineError } from "./lookup";
 import { parseRelayResults, recordRelayResults, waitForRelayRequests } from "./relay";
+import { activityContent, endPayload } from "./liveActivity";
+import { createNotifier } from "./notifier";
 import { resolvedPollDecision, unresolvedPollDecision } from "./schedule";
 import { flightLookupFor } from "./services";
 import { DAY, toIso } from "./time";
@@ -45,6 +50,7 @@ const routes: Route[] = [
   { method: "GET", pattern: /^\/v1\/flights$/, handler: listFlights },
   { method: "POST", pattern: /^\/v1\/flights$/, handler: addFlight },
   { method: "GET", pattern: /^\/v1\/flights\/search$/, handler: searchFlights },
+  { method: "PATCH", pattern: new RegExp(`^/v1/flights/${FLIGHT_ID}$`), handler: moveFlight },
   { method: "DELETE", pattern: new RegExp(`^/v1/flights/${FLIGHT_ID}$`), handler: removeFlight },
   { method: "POST", pattern: /^\/v1\/devices$/, handler: registerDevice },
   { method: "POST", pattern: new RegExp(`^/v1/flights/${FLIGHT_ID}/live-activity$`), handler: registerLiveActivity },
@@ -124,19 +130,36 @@ async function mergedResponse(context: Context, flight: StoredFlight, request: A
   return json({ flight: toTrackedFlight(merged) }, 200);
 }
 
-async function lookupMatches(context: Context, request: AddFlightRequest): Promise<FlightStatus[]> {
+/** The airline's record for the chosen flight, or null when it has none (or didn't answer and `force` is set). */
+async function chosenStatus(context: Context, choice: FlightChoice): Promise<FlightStatus | null> {
+  let matches: FlightStatus[];
   try {
-    return await flightLookupFor(context).search(request.ident, request.date);
+    matches = await flightLookupFor(context).search(choice.ident, choice.date);
   } catch (error) {
-    if (request.force && (error instanceof UpstreamError || error instanceof UnsupportedAirlineError)) return [];
+    if (choice.force && (error instanceof UpstreamError || error instanceof UnsupportedAirlineError)) return null;
     throw error;
   }
+  return choice.faFlightId === null
+    ? (matches[0] ?? null)
+    : (matches.find((match) => match.fa_flight_id === choice.faFlightId) ?? null);
+}
+
+function flightNotFound(choice: FlightChoice): Response {
+  return errorResponse(404, "flight_not_found", `The airline has no ${choice.ident.normalized} on ${choice.date}.`);
+}
+
+function pollState(context: Context, date: string, status: FlightStatus | null) {
+  const { now } = context;
+  const decision = status === null ? unresolvedPollDecision(date, now) : resolvedPollDecision(status, null, now);
+  return {
+    nextPollAt: decision.kind === "poll" ? now + decision.afterSeconds : now,
+    archived: decision.kind === "archive",
+    lastPolledAt: status === null ? null : now,
+  };
 }
 
 function newFlight(context: Context, request: AddFlightRequest, status: FlightStatus | null): StoredFlight {
   const { now } = context;
-  const decision =
-    status === null ? unresolvedPollDecision(request.date, now) : resolvedPollDecision(status, null, now);
   return {
     id: newFlightId(),
     faFlightId: status?.fa_flight_id ?? request.faFlightId,
@@ -148,10 +171,9 @@ function newFlight(context: Context, request: AddFlightRequest, status: FlightSt
     notes: request.details.notes,
     status,
     inbound: null,
-    nextPollAt: decision.kind === "poll" ? now + decision.afterSeconds : now,
-    archived: decision.kind === "archive",
-    lastPolledAt: status === null ? null : now,
+    ...pollState(context, request.date, status),
     baselines: { departure: null, arrival: null, inboundProjection: null },
+    movedFrom: [],
     createdAt: now,
     updatedAt: now,
   };
@@ -165,13 +187,8 @@ async function addFlight(context: Context, request: Request): Promise<Response> 
   const existing = await existingFlight(context, add);
   if (existing !== null) return mergedResponse(context, existing, add);
 
-  const matches = await lookupMatches(context, add);
-  const status = add.faFlightId === null
-    ? (matches[0] ?? null)
-    : (matches.find((match) => match.fa_flight_id === add.faFlightId) ?? null);
-  if (status === null && !add.force) {
-    return errorResponse(404, "flight_not_found", `The airline has no ${add.ident.normalized} on ${add.date}.`);
-  }
+  const status = await chosenStatus(context, add);
+  if (status === null && !add.force) return flightNotFound(add);
 
   if (status !== null && status.fa_flight_id !== null) {
     const sameFlight = await findFlightByFaFlightId(context.env.DB, status.fa_flight_id);
@@ -182,6 +199,54 @@ async function addFlight(context: Context, request: Request): Promise<Response> 
   if (await insertFlight(context.env.DB, flight)) return json({ flight: toTrackedFlight(flight) }, 201);
   const racer = await existingFlight(context, { ...add, faFlightId: flight.faFlightId });
   return racer === null ? errorResponse(409, "conflict") : mergedResponse(context, racer, add);
+}
+
+/**
+ * Points a tracked flight at the flight the user was rebooked onto, keeping its ID, booking details
+ * and a record of where it was. Alerts start over, and any Live Activity for the old flight ends;
+ * the usual start window brings one back for the new flight.
+ */
+async function moveFlight(context: Context, request: Request, _url: URL, id: string): Promise<Response> {
+  const parsed = await parsedBody(request, parseMoveFlight);
+  if (!parsed.ok) return invalid(parsed.message);
+  const move = parsed.value;
+  const db = context.env.DB;
+
+  const flight = await findFlight(db, id);
+  if (flight === null) return errorResponse(404, "not_found");
+  if (flight.ident === move.ident.normalized && flight.flightDate === move.date) {
+    return json({ flight: toTrackedFlight(flight) });
+  }
+
+  const status = await chosenStatus(context, move);
+  if (status === null && !move.force) return flightNotFound(move);
+  const faFlightId = status?.fa_flight_id ?? move.faFlightId;
+  const taken =
+    (await findFlightByIdentDate(db, move.ident.normalized, move.date)) ??
+    (faFlightId === null ? null : await findFlightByFaFlightId(db, faFlightId));
+  if (taken !== null && taken.id !== flight.id) return alreadyTracked(move);
+
+  if (flight.status !== null) {
+    await createNotifier(context).endActivity(flight.id, endPayload(activityContent(flight.status, context.now), context.now));
+  }
+  const moved: StoredFlight = {
+    ...flight,
+    faFlightId,
+    ident: move.ident.normalized,
+    flightDate: move.date,
+    status,
+    inbound: null,
+    ...pollState(context, move.date, status),
+    baselines: { departure: null, arrival: null, inboundProjection: null },
+    movedFrom: [...flight.movedFrom, { ident: flight.ident, flight_date: flight.flightDate }],
+    updatedAt: context.now,
+  };
+  if (!(await saveMovedFlight(db, moved))) return alreadyTracked(move);
+  return json({ flight: toTrackedFlight(moved) });
+}
+
+function alreadyTracked(choice: FlightChoice): Response {
+  return errorResponse(409, "already_tracked", `${choice.ident.normalized} on ${choice.date} is already tracked.`);
 }
 
 async function removeFlight(context: Context, _request: Request, _url: URL, id: string): Promise<Response> {

@@ -1,5 +1,5 @@
 import { terminalName } from "./airlines";
-import type { DelayBaselines, FlightStatus, UnixSeconds } from "./types";
+import type { DelayBaselines, FlightStatus, PreviousFlight, UnixSeconds } from "./types";
 
 export interface StoredFlight {
   id: string;
@@ -16,6 +16,7 @@ export interface StoredFlight {
   archived: boolean;
   lastPolledAt: UnixSeconds | null;
   baselines: DelayBaselines;
+  movedFrom: PreviousFlight[];
   createdAt: UnixSeconds;
   updatedAt: UnixSeconds;
 }
@@ -37,6 +38,7 @@ interface FlightRow {
   alerted_departure: number | null;
   alerted_arrival: number | null;
   alerted_inbound_projection: number | null;
+  moved_from_json: string;
   created_at: number;
   updated_at: number;
 }
@@ -74,6 +76,7 @@ function fromRow(row: FlightRow): StoredFlight {
       arrival: row.alerted_arrival,
       inboundProjection: row.alerted_inbound_projection,
     },
+    movedFrom: JSON.parse(row.moved_from_json) as PreviousFlight[],
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -205,6 +208,33 @@ export async function savePollResult(db: D1Database, id: string, result: PollRes
 
 export async function deferPoll(db: D1Database, id: string, nextPollAt: UnixSeconds): Promise<void> {
   await db.prepare("UPDATE flights SET next_poll_at = ? WHERE id = ?").bind(nextPollAt, id).run();
+}
+
+/** Points the row at another flight. Sent alerts and Live Activity tokens belonged to the old one. */
+export async function saveMovedFlight(db: D1Database, flight: StoredFlight): Promise<boolean> {
+  const [, , updated] = await db.batch([
+    db.prepare("DELETE FROM live_activity_tokens WHERE flight_id = ?").bind(flight.id),
+    db.prepare("DELETE FROM sent_alerts WHERE flight_id = ?").bind(flight.id),
+    db
+      .prepare(
+        `UPDATE OR IGNORE flights SET fa_flight_id = ?, ident = ?, flight_date = ?, status_json = ?, inbound_json = NULL,
+          next_poll_at = ?, archived = ?, last_polled_at = ?, alerted_departure = NULL, alerted_arrival = NULL,
+          alerted_inbound_projection = NULL, moved_from_json = ?, updated_at = ? WHERE id = ?`,
+      )
+      .bind(
+        flight.faFlightId,
+        flight.ident,
+        flight.flightDate,
+        serializeStatus(flight.status),
+        flight.nextPollAt,
+        flight.archived ? 1 : 0,
+        flight.lastPolledAt,
+        JSON.stringify(flight.movedFrom),
+        flight.updatedAt,
+        flight.id,
+      ),
+  ]);
+  return (updated?.meta.changes ?? 0) > 0;
 }
 
 export async function deleteFlight(db: D1Database, id: string): Promise<boolean> {

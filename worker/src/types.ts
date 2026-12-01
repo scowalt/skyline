@@ -68,6 +68,7 @@ export interface TrackedFlight {
   status: FlightStatus | null;
   inbound: FlightStatus | null;
   last_polled_at: IsoTimestamp | null;
+  moved_from: PreviousFlight[];
   created_at: IsoTimestamp;
   updated_at: IsoTimestamp;
 }
@@ -76,4 +77,10 @@ export interface DelayBaselines {
   departure: UnixSeconds | null;
   arrival: UnixSeconds | null;
   inboundProjection: UnixSeconds | null;
+}
+
+/** A flight a tracked row pointed at before the user moved it, oldest first. */
+export interface PreviousFlight {
+  ident: string;
+  flight_date: string;
 }
