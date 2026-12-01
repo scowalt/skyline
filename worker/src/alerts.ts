@@ -166,7 +166,7 @@ export function statusAlerts({ previous, next, inbound, now, baselines }: Status
   if (next.cancelled) {
     const alerts: Alert[] = previous?.cancelled
       ? []
-      : [{ kind: "cancelled", key: "cancelled", title: `${next.ident} cancelled`, body: `Your flight from ${route} is cancelled.` }];
+      : [{ kind: "cancelled", key: "cancelled", title: `${next.ident} cancelled`, body: `Your flight from ${route} is cancelled. Rebooked? Move it to your new flight.` }];
     return { alerts, baselines };
   }
 

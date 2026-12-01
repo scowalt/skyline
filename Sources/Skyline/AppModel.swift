@@ -27,6 +27,8 @@ final class AppModel {
     private(set) var deviceRegistered = false
     var now = Date.now
     var path: [FlightID] = []
+    /// A flight whose detail view should open its move sheet, set by a cancellation push's action.
+    var movingRequest: FlightID?
 
     @ObservationIgnored private var service: any FlightService
     @ObservationIgnored private let vault = KeychainVault()
@@ -55,6 +57,7 @@ final class AppModel {
         }
         if let index = launchArguments.firstIndex(of: "-open"), launchArguments.indices.contains(index + 1) {
             path = [FlightID(launchArguments[index + 1])]
+            if launchArguments.contains("-move") { movingRequest = path.first }
         }
         if connection == .demo, launchArguments.contains("-offline") {
             serverFlights = SampleFlights.all(now: .now)
@@ -85,8 +88,9 @@ final class AppModel {
         flights.first { $0.id == id }
     }
 
-    func open(_ id: FlightID) {
+    func open(_ id: FlightID, moving: Bool = false) {
         path = [id]
+        if moving { movingRequest = id }
     }
 
     func start() async {

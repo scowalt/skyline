@@ -195,7 +195,9 @@ Alerts use `apns-push-type: alert` and `apns-topic: com.scowalt.skyline`.
 ```
 
 `kind` is one of `gate_change`, `terminal_change`, `delay`, `inbound_delay`,
-`check_in`, `boarding`, `landed`, `cancelled`, `diverted`.
+`check_in`, `boarding`, `landed`, `cancelled`, `diverted`. A `cancelled` alert
+also sets `aps.category` to `FLIGHT_CANCELLED`, whose "Move to Another Flight"
+action opens the flight with its move sheet up.
 
 Live Activity pushes use `apns-push-type: liveactivity` and
 `apns-topic: com.scowalt.skyline.push-type.liveactivity`. `content-state` is

@@ -130,6 +130,11 @@ struct FlightDetailView: View {
             .padding(.horizontal, 16)
             .padding(.top, 8)
         }
+        .task(id: model.movingRequest) {
+            guard model.movingRequest == id else { return }
+            model.movingRequest = nil
+            if !model.isPending(id), !Outbox.isLocal(id) { isMoving = true }
+        }
         .sheet(isPresented: $isMoving) {
             SearchView(model: model, moving: flight)
         }
