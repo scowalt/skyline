@@ -33,7 +33,7 @@ import type { FlightStatus, UnixSeconds } from "./types";
 export const POLL_BATCH_SIZE = 25;
 const TRANSIENT_RETRY = 5 * MINUTE;
 const FAILED_RETRY = 30 * MINUTE;
-const LIVE_ACTIVITY_START_WINDOW = 3 * HOUR;
+const LIVE_ACTIVITY_START_WINDOW = 4 * HOUR;
 const LIVE_PHASES: ReadonlySet<FlightPhase> = new Set(["scheduled", "boarding", "taxiing", "enRoute"]);
 
 export async function runPollerTick(context: Context): Promise<void> {

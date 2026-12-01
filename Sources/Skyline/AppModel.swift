@@ -360,7 +360,7 @@ final class AppModel {
     static func wantsLiveActivity(_ status: FlightStatus, at now: Date) -> Bool {
         let phase = status.phase(at: now)
         if phase.isInProgress { return true }
-        return phase == .scheduled && status.departure.timeIntervalSince(now) <= PollSchedule.activeWindow
+        return phase == .scheduled && status.departure.timeIntervalSince(now) <= FlightActivityContent.startWindow
     }
 
     private static var pushEnvironment: PushEnvironment {
