@@ -18,9 +18,13 @@ export interface Notifier {
   startActivity(payload: unknown): Promise<void>;
 }
 
+/** Notification category whose action opens the move sheet in the app. */
+export const CANCELLED_CATEGORY = "FLIGHT_CANCELLED";
+
 export function alertPayload(flightId: string, alert: Alert) {
+  const aps = { alert: { title: alert.title, body: alert.body }, sound: "default", "thread-id": flightId };
   return {
-    aps: { alert: { title: alert.title, body: alert.body }, sound: "default", "thread-id": flightId },
+    aps: alert.kind === "cancelled" ? { ...aps, category: CANCELLED_CATEGORY } : aps,
     flight_id: flightId,
     kind: alert.kind,
   };

@@ -8,7 +8,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     var model: AppModel?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        UNUserNotificationCenter.current().delegate = self
+        let center = UNUserNotificationCenter.current()
+        center.delegate = self
+        let move = UNNotificationAction(identifier: Self.moveAction, title: "Move to Another Flight", options: [.foreground], icon: UNNotificationActionIcon(systemImageName: "arrow.triangle.swap"))
+        center.setNotificationCategories([UNNotificationCategory(identifier: "FLIGHT_CANCELLED", actions: [move], intentIdentifiers: [])])
         return true
     }
 
@@ -23,8 +26,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         guard let id = response.notification.request.content.userInfo["flight_id"] as? String else { return }
-        model?.open(FlightID(id))
+        model?.open(FlightID(id), moving: response.actionIdentifier == Self.moveAction)
     }
+
+    private static let moveAction = "MOVE_FLIGHT"
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         [.banner, .sound, .list]

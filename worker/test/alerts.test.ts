@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { alertPayload } from "../src/notifier";
 import { statusAlerts, type StatusAlertInput } from "../src/alerts";
 import { dueReminders } from "../src/reminders";
 import type { DelayBaselines, FlightStatus } from "../src/types";
@@ -146,7 +147,7 @@ describe("terminal events", () => {
   test("cancellation is the only alert and fires once", () => {
     const next = scheduledStatus({ cancelled: true, origin: { gate: "F99" } });
     expect(run({ next }).alerts).toEqual([
-      { kind: "cancelled", key: "cancelled", title: "UA123 cancelled", body: "Your flight from San Francisco to Newark is cancelled." },
+      { kind: "cancelled", key: "cancelled", title: "UA123 cancelled", body: "Your flight from San Francisco to Newark is cancelled. Rebooked? Move it to your new flight." },
     ]);
     expect(run({ previous: next, next }).alerts).toEqual([]);
   });
@@ -208,5 +209,15 @@ describe("reminders", () => {
     expect(dueReminders(scheduledStatus({ times: { out: { actual: "2026-12-01T17:58:00Z" } } }), at("2026-12-01T17:59:00Z"))).toEqual([]);
     expect(dueReminders(scheduledStatus({ cancelled: true }), at("2026-12-01T17:30:00Z"))).toEqual([]);
     expect(dueReminders(status, at("2026-12-01T18:00:00Z"))).toEqual([]);
+  });
+});
+
+describe("alertPayload", () => {
+  test("a cancellation carries the move category; other alerts don't", () => {
+    const cancelled = alertPayload("flt_1", { kind: "cancelled", key: "cancelled", title: "t", body: "b" });
+    expect(cancelled.aps).toMatchObject({ category: "FLIGHT_CANCELLED", "thread-id": "flt_1" });
+    expect(cancelled).toMatchObject({ flight_id: "flt_1", kind: "cancelled" });
+    const gate = alertPayload("flt_1", { kind: "gate_change", key: "g", title: "t", body: "b" });
+    expect("category" in gate.aps).toBe(false);
   });
 });
