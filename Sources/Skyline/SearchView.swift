@@ -173,7 +173,7 @@ struct SearchView: View {
         offlineIdent = nil
         defer { isSearching = false }
         do throws(SkylineAPIError) {
-            matches = try await model.search(ident: parsed.normalized, date: flightDate)
+            matches = try await searchPatiently(parsed)
             if matches.isEmpty {
                 issue = "No \(parsed.display) found on \(flightDate.description)."
             } else if matches.count == 1 {
@@ -191,6 +191,23 @@ struct SearchView: View {
                 issue = "You're offline. Skyline reads United, American and Delta; check \(Airlines.name(for: parsed.airline)) flights when you're back online."
             default:
                 issue = error.message
+            }
+        }
+    }
+
+    /// Delta is read one flight a minute through a browser, so a busy relay can miss the server's wait.
+    /// The request stays queued, so asking again picks up the answer once it lands.
+    private func searchPatiently(_ parsed: FlightIdent) async throws(SkylineAPIError) -> [FlightStatus] {
+        let date = flightDate
+        var attempt = 1
+        while true {
+            do throws(SkylineAPIError) {
+                return try await model.search(ident: parsed.normalized, date: date)
+            } catch .airlineSlow where attempt < 6 && FlightIdent(ident) == parsed && flightDate == date && !Task.isCancelled {
+                attempt += 1
+                issue = "\(Airlines.name(for: parsed.airline)) is slow, still looking…"
+                try? await Task.sleep(for: .seconds(5))
+                issue = nil
             }
         }
     }
