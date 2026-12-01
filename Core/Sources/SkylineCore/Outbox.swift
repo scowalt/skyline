@@ -110,7 +110,7 @@ extension Outbox {
                 switch (change, error) {
                 case (.delete, .notFound):
                     drain.sent.append(change)
-                case (_, .offline), (_, .transport), (_, .server), (_, .unauthorized), (_, .notConfigured), (_, .undecodable):
+                case (_, .offline), (_, .airlineSlow), (_, .transport), (_, .server), (_, .unauthorized), (_, .notConfigured), (_, .undecodable):
                     drain.stalled = error
                     return drain
                 case (_, .notFound), (_, .flightNotFound), (_, .invalidRequest):

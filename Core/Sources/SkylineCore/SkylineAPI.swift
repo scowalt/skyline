@@ -8,6 +8,8 @@ public enum SkylineAPIError: Error, Hashable, Sendable {
     case invalidRequest(String)
     case server(status: Int)
     case offline
+    /// The airline didn't answer in time; asking again shortly usually works.
+    case airlineSlow
     case undecodable
     case transport(String)
 
@@ -20,6 +22,7 @@ public enum SkylineAPIError: Error, Hashable, Sendable {
         case .invalidRequest(let message): message
         case .server(let status): "The Skyline server returned an error (\(status))."
         case .offline: "You're offline."
+        case .airlineSlow: "The airline did not answer. Try again shortly."
         case .undecodable: "The Skyline server sent a response Skyline couldn't read."
         case .transport(let message): message
         }
@@ -191,6 +194,7 @@ public struct SkylineAPI: Hashable, Sendable {
         case (401, _): throw .unauthorized
         case (404, "flight_not_found"): throw .flightNotFound
         case (404, _): throw .notFound
+        case (502, "upstream_unavailable"): throw .airlineSlow
         case (400, _), (409, _), (422, _), (502, _): throw .invalidRequest(error?.message ?? "The Skyline server rejected that request.")
         default: throw .server(status: response.status)
         }
