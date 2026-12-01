@@ -10,7 +10,7 @@ struct FlightHeroCard: View {
             HStack(spacing: 6) {
                 AirlineLogo(code: flight.airlineCode, size: 22)
                 if let status = flight.status {
-                    Text([flight.displayIdent, flight.airlineName, status.aircraftType].compactMap { $0 }.joined(separator: " · "))
+                    Text((flight.movedLabel.map { [flight.displayIdent, $0] } ?? [flight.displayIdent, flight.airlineName, status.aircraftType]).compactMap { $0 }.joined(separator: " · "))
                         .font(.system(size: 12))
                         .foregroundStyle(CockpitTheme.muted)
                         .lineLimit(1)
@@ -177,6 +177,7 @@ struct FlightRowCard: View {
             return "\(flight.flightDate.description) · waiting for airline"
         }
         var parts: [String] = [flight.displayIdent]
+        if let moved = flight.movedLabel { parts.append(moved) }
         if let city = status.destination.city { parts.insert(city, at: 0) }
         if status.phase(at: now).isFinished {
             parts.append(status.phase(at: now).label)

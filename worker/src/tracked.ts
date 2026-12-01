@@ -16,6 +16,7 @@ export function toTrackedFlight(flight: StoredFlight): TrackedFlight {
     status: flight.status,
     inbound: flight.inbound,
     last_polled_at: flight.lastPolledAt === null ? null : toIso(flight.lastPolledAt),
+    moved_from: flight.movedFrom,
     created_at: toIso(flight.createdAt),
     updated_at: toIso(flight.updatedAt),
   };

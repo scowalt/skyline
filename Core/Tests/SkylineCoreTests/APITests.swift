@@ -37,6 +37,13 @@ private let api = SkylineAPI(baseURL: URL(string: "https://skyline.example.worke
     #expect(String(decoding: try #require(request.body), as: UTF8.self) == #"{"device_id":"dev-1","push_token":"ff00"}"#)
 }
 
+@Test func moveFlightPatchesTheFlightWithSnakeCaseBody() throws {
+    let request = api.moveFlight(FlightID("flt_1"), to: MoveFlightRequest(ident: "UA1659", date: FlightDate("2026-12-04")!, faFlightID: "UA1659:2026-12-04:ORD:EWR"))
+    #expect(request.method == .patch)
+    #expect(request.url.path == "/v1/flights/flt_1")
+    #expect(String(decoding: try #require(request.body), as: UTF8.self) == #"{"date":"2026-12-04","fa_flight_id":"UA1659:2026-12-04:ORD:EWR","ident":"UA1659"}"#)
+}
+
 @Test func deleteTargetsTheFlight() {
     let request = api.deleteFlight(FlightID("flt_1"))
     #expect(request.method == .delete)
@@ -54,6 +61,7 @@ private let api = SkylineAPI(baseURL: URL(string: "https://skyline.example.worke
     (404, #"{"error":"not_found"}"#, .notFound),
     (400, #"{"error":"invalid_request","message":"date must be YYYY-MM-DD"}"#, .invalidRequest("date must be YYYY-MM-DD")),
     (422, #"{"error":"unsupported_airline","message":"Skyline can't look up DL flights yet."}"#, .invalidRequest("Skyline can't look up DL flights yet.")),
+    (409, #"{"error":"already_tracked","message":"UA456 on 2026-12-01 is already tracked."}"#, .invalidRequest("UA456 on 2026-12-01 is already tracked.")),
     (502, #"{"error":"upstream_unavailable","message":"The airline did not answer."}"#, .invalidRequest("The airline did not answer.")),
     (503, "upstream", .server(status: 503)),
 ])
@@ -67,4 +75,14 @@ func mapsErrorResponses(status: Int, body: String, expected: SkylineAPIError) {
     #expect(throws: SkylineAPIError.undecodable) {
         try SkylineAPI.decode(FlightsResponse.self, from: HTTPResponse(status: 200, body: Data("nope".utf8)))
     }
+}
+
+@Test func trackedFlightDecodesMoveHistoryAndToleratesItsAbsence() throws {
+    let previous = try JSONDecoder().decode([PreviousFlight].self, from: Data(#"[{"ident":"UA1659","flight_date":"2026-12-04"}]"#.utf8))
+    #expect(previous == [PreviousFlight(ident: "UA1659", flightDate: FlightDate("2026-12-04")!)])
+    #expect(previous[0].displayIdent == "UA 1659")
+    var flight = SampleFlights.all(now: .now)[0]
+    #expect(flight.movedLabel == nil)
+    flight.movedFrom = [PreviousFlight(ident: "AA2299", flightDate: FlightDate("2026-11-30")!)] + previous
+    #expect(flight.movedLabel == "Moved from UA 1659 Dec 4")
 }

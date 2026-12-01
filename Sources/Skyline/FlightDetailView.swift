@@ -6,6 +6,7 @@ struct FlightDetailView: View {
     let id: FlightID
     @Environment(\.dismiss) private var dismiss
     @State private var isConfirmingDelete = false
+    @State private var isMoving = false
 
     var body: some View {
         Group {
@@ -117,12 +118,20 @@ struct FlightDetailView: View {
                     .background(CockpitTheme.canvas.opacity(0.78), in: Capsule())
                     .overlay(Capsule().stroke(CockpitTheme.hairline, lineWidth: 1))
                 Spacer()
+                if !model.isPending(id), !Outbox.isLocal(id) {
+                    CockpitIconButton(systemImage: "arrow.triangle.swap", label: "Move to another flight") {
+                        isMoving = true
+                    }
+                }
                 CockpitIconButton(systemImage: "trash", label: "Stop tracking", tint: CockpitTheme.red) {
                     isConfirmingDelete = true
                 }
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
+        }
+        .sheet(isPresented: $isMoving) {
+            SearchView(model: model, moving: flight)
         }
         .confirmationDialog("Stop tracking \(flight.displayIdent)?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("Stop Tracking", role: .destructive) {
@@ -142,6 +151,11 @@ struct FlightDetailView: View {
             Text("\(status.airlineName) · \(status.origin.displayCity) to \(status.destination.displayCity) · \(status.origin.day(status.departure))")
                 .font(.system(size: 12))
                 .foregroundStyle(CockpitTheme.muted)
+            if let moved = flight.movedLabel {
+                Label(moved, systemImage: "arrow.triangle.swap")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(CockpitTheme.amber)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 2)

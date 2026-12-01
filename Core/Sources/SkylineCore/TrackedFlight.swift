@@ -66,6 +66,8 @@ public struct TrackedFlight: Identifiable, Codable, Hashable, Sendable {
     public var status: FlightStatus?
     public var inbound: FlightStatus?
     public var lastPolledAt: Date?
+    /// Flights this one was moved from after a rebooking, oldest first.
+    public var movedFrom: [PreviousFlight]
     public var createdAt: Date
     public var updatedAt: Date
 
@@ -81,6 +83,7 @@ public struct TrackedFlight: Identifiable, Codable, Hashable, Sendable {
         status: FlightStatus? = nil,
         inbound: FlightStatus? = nil,
         lastPolledAt: Date? = nil,
+        movedFrom: [PreviousFlight] = [],
         createdAt: Date,
         updatedAt: Date
     ) {
@@ -95,6 +98,7 @@ public struct TrackedFlight: Identifiable, Codable, Hashable, Sendable {
         self.status = status
         self.inbound = inbound
         self.lastPolledAt = lastPolledAt
+        self.movedFrom = movedFrom
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }
@@ -104,8 +108,28 @@ public struct TrackedFlight: Identifiable, Codable, Hashable, Sendable {
         case flightDate = "flight_date"
         case confirmationCode = "confirmation_code"
         case lastPolledAt = "last_polled_at"
+        case movedFrom = "moved_from"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(FlightID.self, forKey: .id)
+        ident = try container.decode(String.self, forKey: .ident)
+        flightDate = try container.decode(FlightDate.self, forKey: .flightDate)
+        source = try container.decode(FlightSource.self, forKey: .source)
+        confirmationCode = try container.decodeIfPresent(String.self, forKey: .confirmationCode)
+        seat = try container.decodeIfPresent(String.self, forKey: .seat)
+        notes = try container.decodeIfPresent(String.self, forKey: .notes)
+        archived = try container.decode(Bool.self, forKey: .archived)
+        status = try container.decodeIfPresent(FlightStatus.self, forKey: .status)
+        inbound = try container.decodeIfPresent(FlightStatus.self, forKey: .inbound)
+        lastPolledAt = try container.decodeIfPresent(Date.self, forKey: .lastPolledAt)
+        // Snapshots saved before moves existed have no `moved_from`.
+        movedFrom = try container.decodeIfPresent([PreviousFlight].self, forKey: .movedFrom) ?? []
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+        updatedAt = try container.decode(Date.self, forKey: .updatedAt)
     }
 
     public func phase(at now: Date) -> FlightPhase? {
@@ -131,6 +155,32 @@ public struct TrackedFlight: Identifiable, Codable, Hashable, Sendable {
     public func inboundAssessment(at now: Date) -> InboundAssessment? {
         guard let status, let inbound else { return nil }
         return InboundAssessment(flight: status, inbound: inbound, at: now)
+    }
+}
+
+extension TrackedFlight {
+    /// "Moved from UA 1659 Dec 4" after a rebooking, naming the flight it was on last.
+    public var movedLabel: String? {
+        movedFrom.last.map { "Moved from \($0.displayIdent) \($0.flightDate.shortLabel)" }
+    }
+}
+
+public struct PreviousFlight: Codable, Hashable, Sendable {
+    public var ident: String
+    public var flightDate: FlightDate
+
+    public init(ident: String, flightDate: FlightDate) {
+        self.ident = ident
+        self.flightDate = flightDate
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case ident
+        case flightDate = "flight_date"
+    }
+
+    public var displayIdent: String {
+        FlightIdent(ident)?.display ?? ident
     }
 }
 

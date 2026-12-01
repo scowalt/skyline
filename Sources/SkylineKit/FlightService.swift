@@ -5,6 +5,7 @@ public protocol FlightService: Sendable {
     func flights() async throws(SkylineAPIError) -> [TrackedFlight]
     func search(ident: String, date: FlightDate) async throws(SkylineAPIError) -> [FlightStatus]
     func add(_ request: AddFlightRequest) async throws(SkylineAPIError) -> TrackedFlight
+    func move(_ id: FlightID, to request: MoveFlightRequest) async throws(SkylineAPIError) -> TrackedFlight
     func delete(_ id: FlightID) async throws(SkylineAPIError)
     func registerDevice(_ registration: DeviceRegistration) async throws(SkylineAPIError)
     func registerLiveActivity(flight: FlightID, deviceID: String, pushToken: String) async throws(SkylineAPIError)
@@ -29,6 +30,10 @@ public struct LiveFlightService: FlightService {
 
     public func add(_ request: AddFlightRequest) async throws(SkylineAPIError) -> TrackedFlight {
         try SkylineAPI.decode(FlightResponse.self, from: await transport.send(api.addFlight(request))).flight
+    }
+
+    public func move(_ id: FlightID, to request: MoveFlightRequest) async throws(SkylineAPIError) -> TrackedFlight {
+        try SkylineAPI.decode(FlightResponse.self, from: await transport.send(api.moveFlight(id, to: request))).flight
     }
 
     public func delete(_ id: FlightID) async throws(SkylineAPIError) {
@@ -102,6 +107,22 @@ public actor DemoFlightService: FlightService {
             updatedAt: now
         )
         stored.append(flight)
+        return flight
+    }
+
+    public func move(_ id: FlightID, to request: MoveFlightRequest) async throws(SkylineAPIError) -> TrackedFlight {
+        if offline { throw .offline }
+        guard let index = stored.firstIndex(where: { $0.id == id }) else { throw .notFound }
+        let match = try await search(ident: request.ident, date: request.date)[0]
+        var flight = stored[index]
+        guard flight.ident != match.ident || flight.flightDate != request.date else { return flight }
+        flight.movedFrom.append(PreviousFlight(ident: flight.ident, flightDate: flight.flightDate))
+        flight.ident = match.ident
+        flight.flightDate = request.date
+        flight.status = match
+        flight.inbound = nil
+        flight.updatedAt = .now
+        stored[index] = flight
         return flight
     }
 

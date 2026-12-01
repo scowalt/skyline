@@ -51,6 +51,12 @@ public struct FlightDate: Hashable, Comparable, Sendable, Codable, CustomStringC
         String(format: "%04d-%02d-%02d", year, month, day)
     }
 
+    /// "Dec 4", for labels where the year is obvious.
+    public var shortLabel: String {
+        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        return "\(months[month - 1]) \(day)"
+    }
+
     public var startOfDayUTC: Date {
         Self.utc.date(from: DateComponents(year: year, month: month, day: day))!
     }
