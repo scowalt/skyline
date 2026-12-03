@@ -36,7 +36,12 @@ scripts/sim run -demo
 scripts/sim launch -demo -open flt_demo_ua431
 scripts/sim screenshot shot.png
 scripts/sim smoke
+scripts/sim shutdown
 ```
+
+Run `scripts/sim shutdown` when you finish with the simulator. Each booted
+simulator runs over 150 processes on the Mac, and a few left running use
+up the per-user process limit on minith, which then refuses every SSH command.
 
 `-demo` shows four sample flights: one in flight, one boarding soon with a late
 inbound aircraft, one tomorrow, and one that just landed. `-open <flight id>`
