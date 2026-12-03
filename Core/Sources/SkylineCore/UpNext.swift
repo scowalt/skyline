@@ -24,7 +24,7 @@ public enum UpNext {
         let end = now.addingTimeInterval(horizon)
         let transitions = flights.compactMap(\.status).flatMap { status -> [Date] in
             [
-                status.boardingTime,
+                status.boarding.start,
                 status.departure,
                 status.times.takeoff.best,
                 status.arrival,

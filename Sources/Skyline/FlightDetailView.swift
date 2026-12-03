@@ -204,9 +204,14 @@ struct FlightDetailView: View {
                 .frame(height: 1)
 
             HStack(alignment: .top, spacing: 8) {
+                if phase == .scheduled {
+                    CockpitMetricCell(label: "Boards", value: status.boardingClock, help: status.boarding.isApproximate ? FlightStatus.approximateBoardingHelp : nil)
+                }
                 CockpitMetricCell(label: "Dep", value: terminalGate(status.origin))
                 CockpitMetricCell(label: "Arr", value: terminalGate(status.destination))
-                CockpitMetricCell(label: "Bags", value: status.destination.baggageClaim ?? "—")
+                if phase != .scheduled {
+                    CockpitMetricCell(label: "Bags", value: status.destination.baggageClaim ?? "—")
+                }
                 CockpitMetricCell(label: "Seat", value: flight.seat ?? "—")
             }
         }

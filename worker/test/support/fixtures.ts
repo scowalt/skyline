@@ -37,6 +37,7 @@ export function scheduledStatus(overrides: StatusOverrides = {}): FlightStatus {
     status_text: "Scheduled",
     progress_percent: 0,
     position: null,
+    boarding_time: null,
     times: {
       out: { scheduled: "2026-12-01T18:00:00Z", estimated: null, actual: null },
       off: { scheduled: "2026-12-01T18:15:00Z", estimated: null, actual: null },

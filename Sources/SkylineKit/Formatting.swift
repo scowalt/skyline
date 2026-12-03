@@ -12,6 +12,15 @@ extension Endpoint {
     }
 }
 
+extension FlightStatus {
+    /// The boarding start at the origin, "~5:45 PM" when the airline hasn't published one.
+    public var boardingClock: String {
+        (boarding.isApproximate ? "~" : "") + origin.time(boarding.start)
+    }
+
+    public static let approximateBoardingHelp = "The airline hasn't published a boarding time yet, so this is 40 minutes before departure, when boarding usually starts."
+}
+
 extension DelayStatus {
     public var tint: Color {
         switch self {
@@ -40,7 +49,8 @@ extension TrackedFlight {
         let phase = status.phase(at: now)
         switch phase {
         case .scheduled:
-            return "Departs in \(DurationText.compact(status.departure.timeIntervalSince(now)))"
+            let boarding = status.boarding
+            return "Boards in \(boarding.isApproximate ? "~" : "")\(DurationText.compact(boarding.start.timeIntervalSince(now)))"
         case .boarding:
             let until = status.departure.timeIntervalSince(now)
             return until > 0 ? "Boarding · departs in \(DurationText.compact(until))" : "Boarding"

@@ -10,8 +10,6 @@ public enum FlightPhase: String, Codable, Hashable, Sendable, CaseIterable {
     case cancelled
     case diverted
 
-    public static let boardingLead: TimeInterval = 40 * 60
-
     public init(status: FlightStatus, at now: Date) {
         let times = status.times
         if status.cancelled {
@@ -26,7 +24,7 @@ public enum FlightPhase: String, Codable, Hashable, Sendable, CaseIterable {
             self = .enRoute
         } else if times.gateDeparture.actual != nil {
             self = .taxiing
-        } else if now >= status.boardingTime {
+        } else if now >= status.boarding.start {
             self = .boarding
         } else {
             self = .scheduled

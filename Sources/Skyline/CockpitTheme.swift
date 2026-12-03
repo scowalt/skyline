@@ -55,13 +55,33 @@ struct CockpitMetricCell: View {
     let label: String
     let value: String
     var monospaced = true
+    var help: String?
+    @State private var isShowingHelp = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label.uppercased())
-                .font(.system(size: 10, weight: .semibold))
-                .tracking(0.5)
-                .foregroundStyle(CockpitTheme.dim)
+            HStack(spacing: 3) {
+                Text(label.uppercased())
+                    .font(.system(size: 10, weight: .semibold))
+                    .tracking(0.5)
+                    .foregroundStyle(CockpitTheme.dim)
+                if let help {
+                    Button { isShowingHelp = true } label: {
+                        Image(systemName: "questionmark.circle")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(CockpitTheme.dim)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("About \(label)")
+                    .popover(isPresented: $isShowingHelp) {
+                        Text(help)
+                            .font(.footnote)
+                            .padding(12)
+                            .frame(width: 260)
+                            .presentationCompactAdaptation(.popover)
+                    }
+                }
+            }
             Text(value)
                 .font(.system(size: 13, weight: .bold, design: monospaced ? .monospaced : .default))
                 .monospacedDigit()

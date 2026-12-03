@@ -33,10 +33,16 @@ struct FlightHeroCard: View {
                     .fill(CockpitTheme.subtleHairline)
                     .frame(height: 1)
 
+                let beforeBoarding = status.phase(at: now) == .scheduled
                 HStack(spacing: 8) {
+                    if beforeBoarding {
+                        CockpitMetricCell(label: "Boards", value: status.boardingClock)
+                    }
                     CockpitMetricCell(label: "Dep Gate", value: status.origin.gate ?? "—")
                     CockpitMetricCell(label: "Arr Gate", value: status.destination.gate ?? "—")
-                    CockpitMetricCell(label: "Bags", value: status.destination.baggageClaim ?? "—")
+                    if !beforeBoarding {
+                        CockpitMetricCell(label: "Bags", value: status.destination.baggageClaim ?? "—")
+                    }
                     CockpitMetricCell(label: "Seat", value: flight.seat ?? "—")
                 }
             } else {
@@ -142,7 +148,26 @@ struct FlightRowCard: View {
 
             Spacer(minLength: 8)
 
-            if let status = flight.status {
+            if let status = flight.status, status.phase(at: now) == .scheduled {
+                let departure = status.times.gateDeparture
+                VStack(alignment: .trailing, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("Boards")
+                            .font(.system(size: 11))
+                            .foregroundStyle(CockpitTheme.dim)
+                        Text(status.boardingClock)
+                            .font(.system(size: 13, weight: .bold).monospacedDigit())
+                            .foregroundStyle(CockpitTheme.ink)
+                    }
+                    HStack(spacing: 0) {
+                        Text("\(status.origin.day(status.departure)) · dep ")
+                            .foregroundStyle(CockpitTheme.dim)
+                        Text(status.origin.time(departure.best))
+                            .foregroundStyle(departureTint(departure.delay))
+                    }
+                    .font(.system(size: 11).monospacedDigit())
+                }
+            } else if let status = flight.status {
                 let times = status.phase(at: now).isFinished ? status.times.gateArrival : status.times.gateDeparture
                 let endpoint = status.phase(at: now).isFinished ? status.destination : status.origin
                 VStack(alignment: .trailing, spacing: 2) {
@@ -200,6 +225,10 @@ struct FlightRowCard: View {
         case .cancelled, .diverted: CockpitTheme.red
         case .scheduled: CockpitTheme.muted
         }
+    }
+
+    private func departureTint(_ delay: DelayStatus) -> Color {
+        if case .delayed = delay { CockpitTheme.amber } else { CockpitTheme.dim }
     }
 
     private func timeColor(_ delay: DelayStatus, finished: Bool) -> Color {

@@ -68,7 +68,8 @@ public enum SampleFlights {
                 takeoff: EventTimes(scheduled: out.addingTimeInterval(15 * 60), estimated: out.addingTimeInterval(35 * 60)),
                 landing: EventTimes(scheduled: out.addingTimeInterval(4 * 3600), estimated: out.addingTimeInterval(4 * 3600 + 20 * 60)),
                 gateArrival: EventTimes(scheduled: out.addingTimeInterval(4 * 3600 + 15 * 60), estimated: out.addingTimeInterval(4 * 3600 + 35 * 60))
-            )
+            ),
+            airlineBoardingTime: out.addingTimeInterval(20 * 60 - 45 * 60)
         )
         let inboundIn = out.addingTimeInterval(-35 * 60 + 50 * 60)
         let inbound = FlightStatus(

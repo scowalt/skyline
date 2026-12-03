@@ -60,6 +60,7 @@
         "actual": null
       }
     },
+    "boarding_time": "2026-12-01T17:20:00Z",
     "position": {
       "latitude": 39.1,
       "longitude": -104.2,
@@ -78,6 +79,7 @@
     "baggageClaim": "4",
     "scheduledDeparture": 1796148000,
     "departure": 1796148300,
+    "airlineBoarding": 1796145600,
     "scheduledArrival": 1796158800,
     "arrival": 1796158500,
     "progress": 0.42,

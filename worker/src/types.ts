@@ -53,6 +53,7 @@ export interface FlightStatus {
   origin: Endpoint;
   destination: Endpoint;
   times: FlightTimes;
+  boarding_time: IsoTimestamp | null;
   position: AircraftPosition | null;
 }
 

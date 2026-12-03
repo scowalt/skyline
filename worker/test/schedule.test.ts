@@ -11,6 +11,7 @@ interface ScheduleCase {
   cancelled: boolean;
   diverted: boolean;
   times: FlightTimes | null;
+  boarding: string | null;
   inbound: { arrived: boolean } | null;
   phase: FlightPhase | null;
   poll: { archive: true } | { after_seconds: number; include_inbound: boolean };
@@ -34,6 +35,7 @@ function caseStatus(testCase: ScheduleCase, times: FlightTimes): FlightStatus {
     diverted: testCase.diverted,
     inbound_fa_flight_id: testCase.inbound === null ? null : INBOUND_ID,
     times,
+    boarding_time: testCase.boarding,
   };
 }
 

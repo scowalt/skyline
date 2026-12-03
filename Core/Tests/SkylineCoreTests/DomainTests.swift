@@ -154,7 +154,7 @@ private let now = Date.iso("2026-12-01T18:00:00Z")
     let dates = UpNext.entryDates(for: [flight], from: now)
     let status = flight.status!
     #expect(dates.first == now)
-    #expect(dates.contains(status.boardingTime))
+    #expect(dates.contains(status.boarding.start))
     #expect(dates.contains(status.departure))
     #expect(dates.contains(status.arrival))
     #expect(dates == dates.sorted())

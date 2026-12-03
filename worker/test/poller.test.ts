@@ -228,6 +228,7 @@ describe("live activities", () => {
           baggageClaim: "4",
           scheduledDeparture: at("2026-12-01T18:00:00Z"),
           departure: at("2026-12-01T18:00:00Z"),
+          airlineBoarding: null,
           scheduledArrival: at("2026-12-01T21:00:00Z"),
           arrival: at("2026-12-01T21:00:00Z"),
           progress: 0,
