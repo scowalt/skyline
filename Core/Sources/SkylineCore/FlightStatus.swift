@@ -145,6 +145,8 @@ public struct FlightStatus: Codable, Hashable, Sendable {
     public var origin: Endpoint
     public var destination: Endpoint
     public var times: FlightTimes
+    /// When the airline says boarding starts. `nil` when it publishes none.
+    public var airlineBoardingTime: Date?
     public var position: AircraftPosition?
 
     public init(
@@ -164,6 +166,7 @@ public struct FlightStatus: Codable, Hashable, Sendable {
         origin: Endpoint,
         destination: Endpoint,
         times: FlightTimes,
+        airlineBoardingTime: Date? = nil,
         position: AircraftPosition? = nil
     ) {
         self.faFlightID = faFlightID
@@ -182,6 +185,7 @@ public struct FlightStatus: Codable, Hashable, Sendable {
         self.origin = origin
         self.destination = destination
         self.times = times
+        self.airlineBoardingTime = airlineBoardingTime
         self.position = position
     }
 
@@ -196,6 +200,7 @@ public struct FlightStatus: Codable, Hashable, Sendable {
         case progressPercent = "progress_percent"
         case inboundFAFlightID = "inbound_fa_flight_id"
         case scheduleOnly = "schedule_only"
+        case airlineBoardingTime = "boarding_time"
     }
 
     public func phase(at now: Date) -> FlightPhase {
@@ -204,7 +209,7 @@ public struct FlightStatus: Codable, Hashable, Sendable {
 
     public var departure: Date { times.gateDeparture.best }
     public var arrival: Date { times.gateArrival.best }
-    public var boardingTime: Date { times.gateDeparture.projected.addingTimeInterval(-FlightPhase.boardingLead) }
+    public var boarding: Boarding { Boarding(airline: airlineBoardingTime, departure: times.gateDeparture.projected) }
     public var airlineName: String { Airlines.name(for: airlineIATA ?? String(ident.prefix(2))) }
 
     public func progress(at now: Date) -> Double {

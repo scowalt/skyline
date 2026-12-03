@@ -1,4 +1,4 @@
-import { toSeconds } from "./time";
+import { MINUTE, toSeconds } from "./time";
 import type { EventTimes, FlightStatus, UnixSeconds } from "./types";
 
 export function bestTime(event: EventTimes): UnixSeconds {
@@ -11,6 +11,21 @@ export function projectedTime(event: EventTimes): UnixSeconds {
 
 export function departureAt(status: FlightStatus): UnixSeconds {
   return bestTime(status.times.out);
+}
+
+/** How long before gate departure boarding usually starts. Matches `Boarding.usualLead` in Core. */
+export const BOARDING_LEAD = 40 * MINUTE;
+
+export interface Boarding {
+  at: UnixSeconds;
+  /** The airline published no boarding time, so `at` is `BOARDING_LEAD` before the projected departure. */
+  approximate: boolean;
+}
+
+export function boardingStart(status: FlightStatus): Boarding {
+  return status.boarding_time === null
+    ? { at: projectedTime(status.times.out) - BOARDING_LEAD, approximate: true }
+    : { at: toSeconds(status.boarding_time), approximate: false };
 }
 
 export function arrivalAt(status: FlightStatus): UnixSeconds {

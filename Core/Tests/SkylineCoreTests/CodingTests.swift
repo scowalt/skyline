@@ -20,6 +20,21 @@ import Testing
     #expect(status.position?.altitudeFeet == 36000)
     #expect(status.inboundFAFlightID == "UAL456-1795990000-airline-0456")
     #expect(status.phase(at: .iso("2026-12-01T19:10:00Z")) == .enRoute)
+    #expect(status.boarding.start == .iso("2026-12-01T17:20:00Z"))
+    #expect(!status.boarding.isApproximate)
+}
+
+@Test func statusStoredBeforeBoardingTimeExistedDecodes() throws {
+    var object = try #require(try JSONSerialization.jsonObject(with: Fixtures.data("flights-response.json")) as? [String: Any])
+    var flights = try #require(object["flights"] as? [[String: Any]])
+    var status = try #require(flights[0]["status"] as? [String: Any])
+    status.removeValue(forKey: "boarding_time")
+    flights[0]["status"] = status
+    object["flights"] = flights
+    let response = try SkylineAPI.decoder.decode(FlightsResponse.self, from: JSONSerialization.data(withJSONObject: object))
+    let boarding = try #require(response.flights.first?.status?.boarding)
+    #expect(boarding.start == .iso("2026-12-01T17:25:00Z"))
+    #expect(boarding.isApproximate)
 }
 
 @Test func liveActivityContentMatchesSharedFixture() throws {
@@ -40,6 +55,18 @@ import Testing
     #expect(content.departureDate == .iso("2026-12-01T18:05:00Z"))
     #expect(content.departureDelay == .delayed(minutes: 5))
     #expect(content.arrivalDelay == .early(minutes: 5))
+    #expect(content.boarding.start == .iso("2026-12-01T17:20:00Z"))
+    #expect(!content.boarding.isApproximate)
+}
+
+@Test func liveActivityContentFromBeforeBoardingTimeExistedFallsBack() throws {
+    let data = try Fixtures.data("live-activity-content.json")
+    let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    var content = try #require(object["content"] as? [String: Any])
+    content.removeValue(forKey: "airlineBoarding")
+    let decoded = try JSONDecoder().decode(FlightActivityContent.self, from: JSONSerialization.data(withJSONObject: content))
+    #expect(decoded.boarding.start == .iso("2026-12-01T17:25:00Z"))
+    #expect(decoded.boarding.isApproximate)
 }
 
 @Test func trackedFlightRoundTripsThroughTheAPICoders() throws {

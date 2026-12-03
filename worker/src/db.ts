@@ -46,6 +46,7 @@ interface FlightRow {
 function parseStatus(json: string | null): FlightStatus | null {
   if (json === null) return null;
   const status = JSON.parse(json) as FlightStatus;
+  status.boarding_time ??= null; // stored before the field existed
   for (const end of [status.origin, status.destination]) {
     if (end.terminal) end.terminal = terminalName(end.terminal);
   }

@@ -73,6 +73,32 @@ struct CockpitMetricCell: View {
     }
 }
 
+/// A (?) that explains `text` in a popover.
+struct CockpitHelpButton: View {
+    let label: String
+    let text: String
+    @State private var isShowing = false
+
+    var body: some View {
+        Button { isShowing = true } label: {
+            Image(systemName: "questionmark.circle")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(CockpitTheme.dim)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("About \(label)")
+        .popover(isPresented: $isShowing) {
+            Text(text)
+                .font(.footnote)
+                .lineLimit(nil)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(12)
+                .frame(width: 260)
+                .presentationCompactAdaptation(.popover)
+        }
+    }
+}
+
 struct CockpitGrabber: View {
     var body: some View {
         Capsule()

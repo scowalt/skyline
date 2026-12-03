@@ -68,7 +68,9 @@ private struct CompactCountdown: View {
 
     var body: some View {
         switch state.phase {
-        case .scheduled, .boarding:
+        case .scheduled:
+            Text(timerInterval: Date.now...max(state.boarding.start, .now), countsDown: true).multilineTextAlignment(.trailing)
+        case .boarding:
             Text(timerInterval: Date.now...max(state.departureDate, .now), countsDown: true).multilineTextAlignment(.trailing)
         case .taxiing, .enRoute, .diverted:
             Text(timerInterval: Date.now...max(state.arrivalDate, .now), countsDown: true).multilineTextAlignment(.trailing)
@@ -100,7 +102,7 @@ private struct ActivityStatusLine: View {
         switch state.phase {
         case .scheduled:
             HStack {
-                Text("Boards \(state.boardingDate, style: .relative)")
+                Text("Boards \(state.boarding.isApproximate ? "~" : "")\(state.boarding.start, style: .time) · in \(state.boarding.start, style: .relative)")
                 Spacer()
                 Text(state.departureGate.map { "Gate \($0)" } ?? "Gate TBA").bold()
             }

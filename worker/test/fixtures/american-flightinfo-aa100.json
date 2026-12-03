@@ -1,0 +1,98 @@
+{
+ "flights": [
+  {
+   "flightStatus": "On time",
+   "flightStatusKey": "flight.status.onTime",
+   "flightStatusParam": "",
+   "flightStatusColor": "GREEN",
+   "flightNumber": "100",
+   "wifiAvailable": true,
+   "powerPortAvailable": true,
+   "airlineCode": "AA",
+   "flightStatusInfo": {
+    "inFlight": false,
+    "landed": false,
+    "diverted": false,
+    "canceled": false,
+    "priorTakeoff": true,
+    "flifoFlightStatusPrimary": "ON TIME",
+    "flifoFlightStatusSecondary": "",
+    "flifoFlightStatusPrimaryColor": "#FF008712",
+    "flifoFlightStatusSecondaryColor": "",
+    "flightBoardingStatus": null
+   },
+   "disruptionMessage": {
+    "teamMemberMessage": {
+     "longMessage": "",
+     "shortMessage": ""
+    },
+    "passengerMessage": {
+     "longMessage": "",
+     "mediumCondensedMessage": "",
+     "mediumFullMessage": "",
+     "shortMessage": "",
+     "shortAdditionalInfoMessage": "",
+     "rebookMessage": ""
+    }
+   },
+   "codeShareInfo": {
+    "operatedBy": null,
+    "operatedByIATACode": "AA",
+    "regionalCarrier": null,
+    "marketCode": "AA",
+    "marketingCarrier": "American Airlines"
+   },
+   "arrivalInfo": {
+    "airportCode": "LHR",
+    "cityName": "London",
+    "gate": "",
+    "terminal": "3",
+    "state": null,
+    "country": "United Kingdom",
+    "baggageClaim": null,
+    "estimatedArrivalTime": "2026-12-04T06:20:00.000+00:00",
+    "scheduledArrivalTime": "2026-12-04T06:20:00.000+00:00",
+    "actualArrivalTime": null,
+    "actualOnTime": null,
+    "actualInTime": null
+   },
+   "departureInfo": {
+    "airportCode": "JFK",
+    "cityName": "New York",
+    "gate": "8",
+    "terminal": "8",
+    "state": "NY",
+    "country": "United States",
+    "estimatedDepartureTime": "2026-12-03T18:25:00.000-05:00",
+    "scheduledDepartureTime": "2026-12-03T18:25:00.000-05:00",
+    "actualDepartureTime": null,
+    "scheduledBoardingTime": "2026-12-03T17:35:00.000-05:00",
+    "estimatedBoardingTime": "2026-12-03T17:35:00.000-05:00",
+    "actualOffTime": null,
+    "actualOutTime": null
+   },
+   "previousFlightInfo": {
+    "priorLegFlightNumber": "0954",
+    "priorLegOriginDate": "2026-12-01"
+   },
+   "stopOverInfo": "NONE",
+   "dupDepStaNum": "0",
+   "legStatusInfo": {
+    "legStatus": " ",
+    "depStatus": "S",
+    "arrStatus": "S",
+    "legStatusDescription": "NORMAL",
+    "arrStatusDescription": "SCHEDULED",
+    "depStatusDescription": "SCHEDULED"
+   },
+   "equipment": {
+    "tailNumber": "7LC",
+    "equipmentCode": "77W",
+    "iataName": "BOEING 777-300ER 4 CABIN EFFECTIVE JUNE 25, 2018",
+    "displayName": "Boeing 777-300ER"
+   },
+   "codeShare": false,
+   "fastWifiAvailable": false
+  }
+ ]
+}

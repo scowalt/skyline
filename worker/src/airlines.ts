@@ -130,6 +130,7 @@ interface Leg {
   origin: Endpoint;
   destination: Endpoint;
   times: FlightStatus["times"];
+  boarding: IsoTimestamp | null;
   aircraftType: string | null;
   registration: string | null;
   statusText: string | null;
@@ -158,6 +159,7 @@ function toStatus(leg: Leg, now: number, scheduleOnly = false): FlightStatus {
     origin: leg.origin,
     destination: leg.destination,
     times,
+    boarding_time: leg.boarding,
     position: null,
   };
 }
@@ -177,6 +179,9 @@ function unitedLeg(query: AirlineQuery, raw: JsonObject): Leg | null {
   const describe = (type: string) =>
     stringField(statuses.find((status) => stringField(status, "StatusType") === type) ?? null, "Description");
   const descriptions = statuses.map((status) => `${stringField(status, "Code") ?? ""} ${stringField(status, "Description") ?? ""}`);
+  const characteristics = asArray(segment["Characteristic"]).map(asObject);
+  const characteristic = (code: string) =>
+    stringField(characteristics.find((item) => stringField(item, "Code") === code) ?? null, "Value");
   const equipment = asObject(segment["Equipment"]);
   const inbound = asObject(segment["InboundFlightSegment"]);
   const inboundNumber = stringField(inbound, "FlightNumber");
@@ -201,6 +206,7 @@ function unitedLeg(query: AirlineQuery, raw: JsonObject): Leg | null {
       on: event(shifted(scheduledIn, -isoMinutes(stringField(segment, "PlannedTaxiIn"), 10)), null, utc(stringField(segment, "OnUTCTime"))),
       in: event(scheduledIn, utc(stringField(segment, "EstimatedArrivalUTCTime")), utc(stringField(segment, "InUTCTime"))),
     },
+    boarding: utc(characteristic("GmtEstimatedBoardStartDateTime")),
     aircraftType: stringField(asObject(equipment?.["Model"]), "Description"),
     registration: stringField(equipment, "TailNumber"),
     statusText: describe("FlightStatus") ?? describe("LegStatus"),
@@ -251,6 +257,7 @@ function americanLeg(query: AirlineQuery, raw: JsonObject): Leg | null {
       on: event(shifted(scheduledIn, -10), null, utc(stringField(arrival, "actualOnTime"))),
       in: event(scheduledIn, utc(stringField(arrival, "estimatedArrivalTime")), utc(stringField(arrival, "actualInTime"))),
     },
+    boarding: utc(stringField(departure, "estimatedBoardingTime") ?? stringField(departure, "scheduledBoardingTime")),
     aircraftType: stringField(equipment, "displayName"),
     registration: null,
     statusText: stringField(raw, "flightStatus"),
@@ -293,6 +300,7 @@ function deltaLeg(query: AirlineQuery, raw: JsonObject): Leg | null {
       on: event(shifted(scheduledIn, -10), null, utc(stringField(raw, "actualOnGMTTimestamp"))),
       in: event(scheduledIn, utc(stringField(arrival, "estimatedGMTDateTime")), utc(stringField(arrival, "actualGMTDateTime"))),
     },
+    boarding: null,
     aircraftType: stringField(asObject(raw["aircraft"]), "name"),
     registration: null,
     statusText: status,
@@ -353,6 +361,7 @@ export function parseUnitedSchedule(query: RouteQuery, body: unknown, now: numbe
       on: event(shifted(scheduledIn, -10), null, null),
       in: event(scheduledIn, null, null),
     },
+    boarding: null,
     aircraftType: stringField(raw, "aircraft"),
     registration: null,
     statusText: "Scheduled",

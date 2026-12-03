@@ -51,6 +51,10 @@ describe("United flight status", () => {
     expect(leg?.destination.gate).toBeNull();
   });
 
+  test("boarding starts when United's estimated board start says", () => {
+    expect(legs.map((leg) => leg.boarding_time)).toEqual(["2026-11-28T12:25:00Z", "2026-11-28T18:15:00Z"]);
+  });
+
   test("an arrived leg is complete", () => {
     expect(legs[0]?.progress_percent).toBe(100);
     expect(legs[0]?.status_text).toBe("Arrived Gate 8 Minutes Early");
@@ -73,6 +77,17 @@ describe("American flight status", () => {
   test("the ship number is not reported as a registration", () => {
     expect(leg?.registration).toBeNull();
   });
+
+  test("American publishes boarding on the day of the flight, not before", () => {
+    expect(leg?.boarding_time).toBeNull();
+    const [dayOf] = parseAirlineStatus(
+      { airline: "AA", number: "100", date: "2026-12-03" },
+      workerFixture("american-flightinfo-aa100.json"),
+      at("2026-12-03T20:00:00Z"),
+    );
+    expect(dayOf?.times.out.scheduled).toBe("2026-12-03T23:25:00Z");
+    expect(dayOf?.boarding_time).toBe("2026-12-03T22:35:00Z");
+  });
 });
 
 describe("Delta flight status", () => {
@@ -91,6 +106,10 @@ describe("Delta flight status", () => {
     expect(leg?.origin).toMatchObject({ code: "SFO", terminal: "1", gate: "C4" });
     expect(leg?.destination).toMatchObject({ code: "BOS", terminal: "A", gate: "A21", baggage_claim: "3", timezone: "America/New_York" });
     expect(leg?.ident_icao).toBe("DAL400");
+  });
+
+  test("Delta publishes no boarding time", () => {
+    expect(leg?.boarding_time).toBeNull();
   });
 });
 

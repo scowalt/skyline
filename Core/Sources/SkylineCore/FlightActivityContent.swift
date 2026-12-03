@@ -12,6 +12,8 @@ public struct FlightActivityContent: Codable, Hashable, Sendable {
     public var baggageClaim: String?
     public var scheduledDeparture: Int
     public var departure: Int
+    /// `boarding_time` from the airline, or `nil` when it publishes none.
+    public var airlineBoarding: Int?
     public var scheduledArrival: Int
     public var arrival: Int
     public var progress: Double
@@ -26,6 +28,7 @@ public struct FlightActivityContent: Codable, Hashable, Sendable {
         baggageClaim = status.destination.baggageClaim
         scheduledDeparture = Self.seconds(status.times.gateDeparture.scheduled)
         departure = Self.seconds(status.departure)
+        airlineBoarding = status.airlineBoardingTime.map(Self.seconds)
         scheduledArrival = Self.seconds(status.times.gateArrival.scheduled)
         arrival = Self.seconds(status.arrival)
         progress = min(max(Double(status.progressPercent ?? 0) / 100, 0), 1)
@@ -34,7 +37,9 @@ public struct FlightActivityContent: Codable, Hashable, Sendable {
 
     public var departureDate: Date { Date(timeIntervalSince1970: TimeInterval(departure)) }
     public var arrivalDate: Date { Date(timeIntervalSince1970: TimeInterval(arrival)) }
-    public var boardingDate: Date { departureDate.addingTimeInterval(-FlightPhase.boardingLead) }
+    public var boarding: Boarding {
+        Boarding(airline: airlineBoarding.map { Date(timeIntervalSince1970: TimeInterval($0)) }, departure: departureDate)
+    }
     public var updatedDate: Date { Date(timeIntervalSince1970: TimeInterval(updatedAt)) }
 
     public var departureDelay: DelayStatus {

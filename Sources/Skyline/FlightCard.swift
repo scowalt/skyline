@@ -24,7 +24,7 @@ struct FlightHeroCard: View {
 
             if let status = flight.status {
                 HStack(alignment: .center, spacing: 10) {
-                    endpoint(status.origin, times: status.times.gateDeparture, alignment: .leading)
+                    endpoint(status.origin, times: status.times.gateDeparture, alignment: .leading, boarding: status.phase(at: now) == .scheduled ? status.boardingClock : nil)
                     RouteProgress(progress: status.progress(at: now), tint: progressTint(for: status))
                     endpoint(status.destination, times: status.times.gateArrival, alignment: .trailing)
                 }
@@ -73,7 +73,8 @@ struct FlightHeroCard: View {
         }
     }
 
-    private func endpoint(_ endpoint: Endpoint, times: EventTimes, alignment: HorizontalAlignment) -> some View {
+    /// Before boarding the origin leads with `boarding` and moves departure to a small line under it.
+    private func endpoint(_ endpoint: Endpoint, times: EventTimes, alignment: HorizontalAlignment, boarding: String? = nil) -> some View {
         VStack(alignment: alignment, spacing: 3) {
             Text(endpoint.code)
                 .font(.system(size: 28, weight: .heavy, design: .monospaced))
@@ -84,18 +85,46 @@ struct FlightHeroCard: View {
                     .foregroundStyle(CockpitTheme.ink.opacity(0.8))
                     .lineLimit(1)
             }
-            HStack(spacing: 4) {
-                if times.delay != .onTime {
-                    Text(endpoint.time(times.scheduled))
-                        .strikethrough()
+            if let boarding {
+                HStack(spacing: 4) {
+                    Text("boards")
                         .foregroundStyle(CockpitTheme.dim)
+                    Text(boarding)
+                        .foregroundStyle(CockpitTheme.ink)
                 }
-                Text(endpoint.time(times.best))
-                    .foregroundStyle(delayColor(times.delay))
+                .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                .lineLimit(1)
+                .fixedSize()
+                HStack(spacing: 4) {
+                    Text("dep")
+                        .foregroundStyle(CockpitTheme.dim)
+                    eventTimes(endpoint, times)
+                }
+                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                .lineLimit(1)
+                .fixedSize()
+            } else {
+                eventTimes(endpoint, times)
+                    .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                    .lineLimit(1)
+                    .fixedSize()
             }
-            .font(.system(size: 13, weight: .semibold).monospacedDigit())
-            .lineLimit(1)
-            .fixedSize()
+        }
+        // Centre on the rows the destination also has, so the codes and the route line stay level.
+        .alignmentGuide(VerticalAlignment.center) { d in
+            boarding == nil ? d[VerticalAlignment.center] : (d.height - 16) / 2
+        }
+    }
+
+    private func eventTimes(_ endpoint: Endpoint, _ times: EventTimes) -> some View {
+        HStack(spacing: 4) {
+            if times.delay != .onTime {
+                Text(endpoint.time(times.scheduled))
+                    .strikethrough()
+                    .foregroundStyle(CockpitTheme.dim)
+            }
+            Text(endpoint.time(times.best))
+                .foregroundStyle(delayColor(times.delay))
         }
     }
 
@@ -142,7 +171,26 @@ struct FlightRowCard: View {
 
             Spacer(minLength: 8)
 
-            if let status = flight.status {
+            if let status = flight.status, status.phase(at: now) == .scheduled {
+                let departure = status.times.gateDeparture
+                VStack(alignment: .trailing, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("Boards")
+                            .font(.system(size: 11))
+                            .foregroundStyle(CockpitTheme.dim)
+                        Text(status.boardingClock)
+                            .font(.system(size: 13, weight: .bold).monospacedDigit())
+                            .foregroundStyle(CockpitTheme.ink)
+                    }
+                    HStack(spacing: 0) {
+                        Text("\(status.origin.weekday(status.departure)) · dep ")
+                            .foregroundStyle(CockpitTheme.dim)
+                        Text(status.origin.time(departure.best))
+                            .foregroundStyle(departureTint(departure.delay))
+                    }
+                    .font(.system(size: 11).monospacedDigit())
+                }
+            } else if let status = flight.status {
                 let times = status.phase(at: now).isFinished ? status.times.gateArrival : status.times.gateDeparture
                 let endpoint = status.phase(at: now).isFinished ? status.destination : status.origin
                 VStack(alignment: .trailing, spacing: 2) {
@@ -200,6 +248,10 @@ struct FlightRowCard: View {
         case .cancelled, .diverted: CockpitTheme.red
         case .scheduled: CockpitTheme.muted
         }
+    }
+
+    private func departureTint(_ delay: DelayStatus) -> Color {
+        if case .delayed = delay { CockpitTheme.amber } else { CockpitTheme.dim }
     }
 
     private func timeColor(_ delay: DelayStatus, finished: Bool) -> Color {

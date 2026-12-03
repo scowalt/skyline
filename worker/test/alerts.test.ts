@@ -205,6 +205,14 @@ describe("reminders", () => {
     expect(dueReminders(delayed, at("2026-12-01T17:20:00Z")).map((alert) => alert.kind)).toEqual(["check_in"]);
   });
 
+  test("boarding starts when the airline says, not 40 minutes before departure", () => {
+    const published = scheduledStatus({ boarding_time: "2026-12-01T17:05:00Z" });
+    expect(dueReminders(published, at("2026-12-01T17:04:00Z")).map((alert) => alert.kind)).toEqual(["check_in"]);
+    expect(dueReminders(published, at("2026-12-01T17:05:00Z"))).toEqual([
+      { kind: "boarding", key: "boarding", title: "UA123 boarding soon", body: "Boarding starts at 9:05 AM at gate F12." },
+    ]);
+  });
+
   test("nothing once departed or cancelled", () => {
     expect(dueReminders(scheduledStatus({ times: { out: { actual: "2026-12-01T17:58:00Z" } } }), at("2026-12-01T17:59:00Z"))).toEqual([]);
     expect(dueReminders(scheduledStatus({ cancelled: true }), at("2026-12-01T17:30:00Z"))).toEqual([]);

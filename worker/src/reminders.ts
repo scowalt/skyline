@@ -1,6 +1,5 @@
 import type { Alert } from "./alerts";
-import { BOARDING_LEAD } from "./phase";
-import { cityOf, projectedTime } from "./status";
+import { boardingStart, cityOf, projectedTime } from "./status";
 import { DAY, clockTime } from "./time";
 import type { FlightStatus, UnixSeconds } from "./types";
 
@@ -8,16 +7,16 @@ export function dueReminders(status: FlightStatus, now: UnixSeconds): Alert[] {
   if (status.cancelled || status.times.out.actual !== null) return [];
   const departure = projectedTime(status.times.out);
   if (departure <= now) return [];
-  const boardingAt = departure - BOARDING_LEAD;
+  const boarding = boardingStart(status);
   const timeZone = status.origin.timezone;
-  if (now >= boardingAt) {
+  if (now >= boarding.at) {
     const gate = status.origin.gate === null ? "" : ` at gate ${status.origin.gate}`;
     return [
       {
         kind: "boarding",
         key: "boarding",
         title: `${status.ident} boarding soon`,
-        body: `Boarding starts around ${clockTime(boardingAt, timeZone)}${gate}.`,
+        body: `Boarding starts ${boarding.approximate ? "around" : "at"} ${clockTime(boarding.at, timeZone)}${gate}.`,
       },
     ];
   }

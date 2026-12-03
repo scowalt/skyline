@@ -46,12 +46,13 @@ struct ScheduleCase: Decodable, CustomTestStringConvertible {
     var cancelled: Bool
     var diverted: Bool
     var times: FlightTimes?
+    var boarding: Date?
     var inbound: Inbound?
     var phase: FlightPhase?
     var poll: Poll
 
     enum CodingKeys: String, CodingKey {
-        case name, now, cancelled, diverted, times, inbound, phase, poll
+        case name, now, cancelled, diverted, times, boarding, inbound, phase, poll
         case flightDate = "flight_date"
     }
 
@@ -66,7 +67,8 @@ struct ScheduleCase: Decodable, CustomTestStringConvertible {
             inboundFAFlightID: inbound == nil ? nil : "UAL456-inbound",
             origin: Endpoint(code: "SFO"),
             destination: Endpoint(code: "EWR"),
-            times: times
+            times: times,
+            airlineBoardingTime: boarding
         )
     }
 

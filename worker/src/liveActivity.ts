@@ -12,6 +12,8 @@ export interface FlightActivityContent {
   baggageClaim: string | null;
   scheduledDeparture: UnixSeconds;
   departure: UnixSeconds;
+  /** `boarding_time` from the airline, or null when it publishes none. */
+  airlineBoarding: UnixSeconds | null;
   scheduledArrival: UnixSeconds;
   arrival: UnixSeconds;
   progress: number;
@@ -37,6 +39,7 @@ export function activityContent(status: FlightStatus, now: UnixSeconds): FlightA
     baggageClaim: status.destination.baggage_claim,
     scheduledDeparture: toSeconds(status.times.out.scheduled),
     departure: departureAt(status),
+    airlineBoarding: status.boarding_time === null ? null : toSeconds(status.boarding_time),
     scheduledArrival: toSeconds(status.times.in.scheduled),
     arrival: arrivalAt(status),
     progress: Math.min(1, Math.max(0, (status.progress_percent ?? 0) / 100)),

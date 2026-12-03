@@ -87,6 +87,7 @@ destination.
   "origin": Endpoint,
   "destination": Endpoint,
   "times": FlightTimes,
+  "boarding_time": "2026-12-01T17:20:00Z",
   "position": AircraftPosition | null
 }
 ```
@@ -101,6 +102,15 @@ the flight's route, and gates, estimates and status stay empty until the
 status service takes over. `registration` is
 `null` for American and Delta, which publish a fleet number instead. `position` comes
 from adsb.lol while the flight is airborne.
+
+`boarding_time` is when the airline says boarding starts: American's
+`estimatedBoardingTime` (else `scheduledBoardingTime`) and United's
+`GmtEstimatedBoardStartDateTime`. Both publish it only on the day of the
+flight, and Delta never does, so it is often `null`. Wherever Skyline needs a
+boarding start, it uses `boarding_time`, or 40 minutes before
+`out.estimated ?? out.scheduled` when that is `null`, and the app marks that
+fallback as approximate. Statuses stored before this field existed read as
+`null`.
 
 ### `TrackedFlight`
 
@@ -156,8 +166,8 @@ from a `FlightStatus` and the current time, checking these rules in order:
 4. `on.actual` → `landed`
 5. `off.actual` → `enRoute`
 6. `out.actual` → `taxiing`
-7. `now >= departure − 40 min` → `boarding`, where departure is
-   `out.estimated ?? out.scheduled`
+7. `now >=` the boarding start → `boarding`: `boarding_time`, or
+   `out.estimated ?? out.scheduled` minus 40 minutes when it is `null`
 8. otherwise → `scheduled`
 
 ## Adaptive polling
@@ -223,4 +233,6 @@ and an `alert`. Ending sends `"event": "end"` and `"dismissal-date"`.
 The `FlightActivityContent` test vector is in `fixtures/live-activity-content.json`.
 `departure` is `out.actual ?? out.estimated ?? out.scheduled` and `arrival` is
 `in.actual ?? in.estimated ?? in.scheduled`. `progress` is
-`progress_percent / 100`, clamped to the range 0 to 1.
+`progress_percent / 100`, clamped to the range 0 to 1. `airlineBoarding` is
+`boarding_time` in Unix seconds, or `null`; content without the key reads as
+`null`.

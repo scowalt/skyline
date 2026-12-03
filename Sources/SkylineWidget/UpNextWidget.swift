@@ -109,7 +109,9 @@ private struct InlineFlightView: View {
     var body: some View {
         let phase = status.phase(at: now)
         switch phase {
-        case .scheduled, .boarding:
+        case .scheduled:
+            Label("\(flight.displayIdent) boards \(status.boardingClock)", systemImage: "figure.walk")
+        case .boarding:
             Label("\(flight.displayIdent) \(status.origin.code) \(status.origin.time(status.departure))", systemImage: "airplane.departure")
         case .taxiing, .enRoute, .diverted:
             Label("\(flight.displayIdent) lands \(status.destination.time(status.arrival))", systemImage: "airplane")
@@ -146,6 +148,7 @@ private struct RectangularFlightView: View {
 
     private func detail(_ phase: FlightPhase) -> String {
         let gate = status.origin.gate.map { "Gate \($0)" } ?? "Gate TBA"
+        if phase == .scheduled { return "\(gate) · boards \(status.boardingClock)" }
         return "\(gate) · \(status.origin.time(status.departure)) · \(status.times.gateDeparture.delay.label)"
     }
 }
@@ -185,11 +188,17 @@ private struct BigTime: View {
         let arriving = phase == .taxiing || phase == .enRoute || phase == .diverted || phase == .landed || phase == .arrived
         let endpoint = arriving ? status.destination : status.origin
         let times = arriving ? status.times.gateArrival : status.times.gateDeparture
+        let beforeBoarding = phase == .scheduled
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(endpoint.time(times.best)).font(.headline.monospacedDigit()).foregroundStyle(times.delay.tint)
+            Text(beforeBoarding ? status.boardingClock : endpoint.time(times.best))
+                .font(.headline.monospacedDigit())
+                .foregroundStyle(beforeBoarding ? Color.primary : times.delay.tint)
             if let gate = endpoint.gate {
                 Text(gate).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             }
+        }
+        if beforeBoarding {
+            Text("Departs \(endpoint.time(times.best))").font(.caption2.monospacedDigit()).foregroundStyle(times.delay == .onTime ? Color.secondary : times.delay.tint)
         }
     }
 }
@@ -220,7 +229,9 @@ private struct MediumFlightView: View {
                 Spacer()
                 EndpointColumn(endpoint: status.destination, times: status.times.gateArrival, alignment: .trailing)
             }
-            Text(flight.headline(at: now)).font(.footnote.weight(.medium)).lineLimit(1)
+            Text(phase == .scheduled ? "Boards \(status.boardingClock) · in \(DurationText.compact(status.boarding.start.timeIntervalSince(now)))" : flight.headline(at: now))
+                .font(.footnote.weight(.medium))
+                .lineLimit(1)
         }
     }
 }
