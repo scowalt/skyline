@@ -17,6 +17,7 @@ export interface LegSpec {
   terminalDestination?: string | null;
   baggage?: string | null;
   tail?: string | null;
+  boarding?: string | null;
   statuses?: [string, string, string][];
   inbound?: { number: string; date: string; origin: string; destination: string } | null;
 }
@@ -86,6 +87,9 @@ export function unitedSegment(spec: LegSpec): Record<string, unknown> {
       Description,
     })),
   };
+  if (spec.boarding != null) {
+    segment["Characteristic"] = [{ Code: "GmtEstimatedBoardStartDateTime", Value: naive(spec.boarding) }];
+  }
   if (spec.inbound != null) {
     segment["InboundFlightSegment"] = {
       CarrierCode: "UA",

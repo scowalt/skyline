@@ -260,12 +260,18 @@ describe("PATCH /v1/flights/:id", () => {
     expect(harness.row<{ count: number }>("SELECT COUNT(*) AS count FROM live_activity_tokens")?.count).toBe(0);
   });
 
-  test("moving to the same flight changes nothing", async () => {
+  test("moving to the same flight fetches it from the airline again", async () => {
     const harness = await harnessWithFlight();
     const flight = await harness.addFlight();
+    harness.setLeg(ua123({ gateOrigin: "F9", boarding: "2026-12-01T17:15:00Z" }));
+    harness.advanceTo("2026-11-30T12:05:00Z");
     const same = await move(harness, flight.id, { ident: "UA123", date: "2026-12-01" });
     expect(same.status).toBe(200);
+    expect(same.body.flight.id).toBe(flight.id);
     expect(same.body.flight.moved_from).toEqual([]);
+    expect(same.body.flight.status?.origin.gate).toBe("F9");
+    expect(same.body.flight.status?.boarding_time).toBe("2026-12-01T17:15:00Z");
+    expect(same.body.flight.last_polled_at).toBe("2026-11-30T12:05:00Z");
   });
 
   test("refuses a flight that is already tracked, an unknown flight and an unknown ID", async () => {

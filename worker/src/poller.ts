@@ -51,6 +51,10 @@ export async function runPollerTick(context: Context): Promise<void> {
   await sendTimedNotifications(context, notifier);
 }
 
+export async function pollNow(context: Context, flight: StoredFlight): Promise<void> {
+  await pollFlight(context, flightLookupFor(context), createNotifier(context), flight);
+}
+
 async function refreshedStatus(lookup: FlightLookup, flight: StoredFlight): Promise<FlightStatus | null> {
   const current = flight.status;
   const id = current?.fa_flight_id ?? flight.faFlightId;

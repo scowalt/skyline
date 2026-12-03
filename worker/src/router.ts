@@ -30,6 +30,7 @@ import { SUPPORTED_AIRLINE_NAMES, UnsupportedAirlineError } from "./lookup";
 import { parseRelayResults, recordRelayResults, waitForRelayRequests } from "./relay";
 import { activityContent, endPayload } from "./liveActivity";
 import { createNotifier } from "./notifier";
+import { pollNow } from "./poller";
 import { resolvedPollDecision, unresolvedPollDecision } from "./schedule";
 import { flightLookupFor } from "./services";
 import { DAY, toIso } from "./time";
@@ -158,12 +159,11 @@ function routeId(ident: FlightIdent, date: string, status: FlightStatus | null):
   return `${ident.normalized}:${date}:${status.origin.code}:${status.destination.code}`;
 }
 
-/**
- * "Moving" a flight onto itself: a flight the airline already knows is left alone, and one still
- * waiting for the airline is looked up again, by `fa_flight_id` when the caller knows its route.
- */
 async function refetchFlight(context: Context, flight: StoredFlight, move: FlightChoice): Promise<Response> {
-  if (flight.status !== null) return json({ flight: toTrackedFlight(flight) });
+  if (flight.status !== null) {
+    await pollNow(context, flight);
+    return json({ flight: toTrackedFlight((await findFlight(context.env.DB, flight.id)) ?? flight) });
+  }
   const status = await chosenStatus(context, { ...move, force: true });
   if (status === null) return json({ flight: toTrackedFlight(flight) });
   const found: StoredFlight = {
