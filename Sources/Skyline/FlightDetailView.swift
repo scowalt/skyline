@@ -176,12 +176,33 @@ struct FlightDetailView: View {
                     Text(status.origin.code)
                         .font(.system(size: 26, weight: .heavy, design: .monospaced))
                         .foregroundStyle(CockpitTheme.ink)
-                    Text(status.origin.time(status.times.gateDeparture.best))
-                        .font(.system(size: 14, weight: .bold).monospacedDigit())
-                        .foregroundStyle(depTint)
+                    if phase == .scheduled {
+                        HStack(spacing: 4) {
+                            Text("boards")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(CockpitTheme.dim)
+                            Text(status.boardingClock)
+                                .font(.system(size: 14, weight: .bold).monospacedDigit())
+                                .foregroundStyle(CockpitTheme.ink)
+                            if status.boarding.isApproximate {
+                                CockpitHelpButton(label: "boarding time", text: FlightStatus.approximateBoardingHelp)
+                            }
+                        }
+                        Text("dep \(status.origin.time(status.times.gateDeparture.best))")
+                            .font(.system(size: 11, weight: .medium).monospacedDigit())
+                            .foregroundStyle(depTint)
+                    } else {
+                        Text(status.origin.time(status.times.gateDeparture.best))
+                            .font(.system(size: 14, weight: .bold).monospacedDigit())
+                            .foregroundStyle(depTint)
+                    }
                     Text("Runway \(status.origin.time(status.times.takeoff.best))")
                         .font(.system(size: 11).monospacedDigit())
                         .foregroundStyle(CockpitTheme.muted)
+                }
+                // Centre on the rows the destination also has, so the codes and the route line stay level.
+                .alignmentGuide(VerticalAlignment.center) { d in
+                    phase == .scheduled ? (d.height - 15) / 2 : d[VerticalAlignment.center]
                 }
 
                 RouteProgress(progress: status.progress(at: now), tint: phase == .enRoute ? CockpitTheme.accent : depTint)
@@ -204,14 +225,9 @@ struct FlightDetailView: View {
                 .frame(height: 1)
 
             HStack(alignment: .top, spacing: 8) {
-                if phase == .scheduled {
-                    CockpitMetricCell(label: "Boards", value: status.boardingClock, help: status.boarding.isApproximate ? FlightStatus.approximateBoardingHelp : nil)
-                }
                 CockpitMetricCell(label: "Dep", value: terminalGate(status.origin))
                 CockpitMetricCell(label: "Arr", value: terminalGate(status.destination))
-                if phase != .scheduled {
-                    CockpitMetricCell(label: "Bags", value: status.destination.baggageClaim ?? "—")
-                }
+                CockpitMetricCell(label: "Bags", value: status.destination.baggageClaim ?? "—")
                 CockpitMetricCell(label: "Seat", value: flight.seat ?? "—")
             }
         }

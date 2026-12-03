@@ -24,7 +24,7 @@ struct FlightHeroCard: View {
 
             if let status = flight.status {
                 HStack(alignment: .center, spacing: 10) {
-                    endpoint(status.origin, times: status.times.gateDeparture, alignment: .leading)
+                    endpoint(status.origin, times: status.times.gateDeparture, alignment: .leading, boarding: status.phase(at: now) == .scheduled ? status.boardingClock : nil)
                     RouteProgress(progress: status.progress(at: now), tint: progressTint(for: status))
                     endpoint(status.destination, times: status.times.gateArrival, alignment: .trailing)
                 }
@@ -33,16 +33,10 @@ struct FlightHeroCard: View {
                     .fill(CockpitTheme.subtleHairline)
                     .frame(height: 1)
 
-                let beforeBoarding = status.phase(at: now) == .scheduled
                 HStack(spacing: 8) {
-                    if beforeBoarding {
-                        CockpitMetricCell(label: "Boards", value: status.boardingClock)
-                    }
                     CockpitMetricCell(label: "Dep Gate", value: status.origin.gate ?? "—")
                     CockpitMetricCell(label: "Arr Gate", value: status.destination.gate ?? "—")
-                    if !beforeBoarding {
-                        CockpitMetricCell(label: "Bags", value: status.destination.baggageClaim ?? "—")
-                    }
+                    CockpitMetricCell(label: "Bags", value: status.destination.baggageClaim ?? "—")
                     CockpitMetricCell(label: "Seat", value: flight.seat ?? "—")
                 }
             } else {
@@ -79,7 +73,8 @@ struct FlightHeroCard: View {
         }
     }
 
-    private func endpoint(_ endpoint: Endpoint, times: EventTimes, alignment: HorizontalAlignment) -> some View {
+    /// Before boarding the origin leads with `boarding` and moves departure to a small line under it.
+    private func endpoint(_ endpoint: Endpoint, times: EventTimes, alignment: HorizontalAlignment, boarding: String? = nil) -> some View {
         VStack(alignment: alignment, spacing: 3) {
             Text(endpoint.code)
                 .font(.system(size: 28, weight: .heavy, design: .monospaced))
@@ -90,18 +85,46 @@ struct FlightHeroCard: View {
                     .foregroundStyle(CockpitTheme.ink.opacity(0.8))
                     .lineLimit(1)
             }
-            HStack(spacing: 4) {
-                if times.delay != .onTime {
-                    Text(endpoint.time(times.scheduled))
-                        .strikethrough()
+            if let boarding {
+                HStack(spacing: 4) {
+                    Text("boards")
                         .foregroundStyle(CockpitTheme.dim)
+                    Text(boarding)
+                        .foregroundStyle(CockpitTheme.ink)
                 }
-                Text(endpoint.time(times.best))
-                    .foregroundStyle(delayColor(times.delay))
+                .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                .lineLimit(1)
+                .fixedSize()
+                HStack(spacing: 4) {
+                    Text("dep")
+                        .foregroundStyle(CockpitTheme.dim)
+                    eventTimes(endpoint, times)
+                }
+                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                .lineLimit(1)
+                .fixedSize()
+            } else {
+                eventTimes(endpoint, times)
+                    .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                    .lineLimit(1)
+                    .fixedSize()
             }
-            .font(.system(size: 13, weight: .semibold).monospacedDigit())
-            .lineLimit(1)
-            .fixedSize()
+        }
+        // Centre on the rows the destination also has, so the codes and the route line stay level.
+        .alignmentGuide(VerticalAlignment.center) { d in
+            boarding == nil ? d[VerticalAlignment.center] : (d.height - 16) / 2
+        }
+    }
+
+    private func eventTimes(_ endpoint: Endpoint, _ times: EventTimes) -> some View {
+        HStack(spacing: 4) {
+            if times.delay != .onTime {
+                Text(endpoint.time(times.scheduled))
+                    .strikethrough()
+                    .foregroundStyle(CockpitTheme.dim)
+            }
+            Text(endpoint.time(times.best))
+                .foregroundStyle(delayColor(times.delay))
         }
     }
 
