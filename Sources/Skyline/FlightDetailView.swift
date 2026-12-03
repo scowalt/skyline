@@ -188,6 +188,8 @@ struct FlightDetailView: View {
                                 CockpitHelpButton(label: "boarding time", text: FlightStatus.approximateBoardingHelp)
                             }
                         }
+                        .lineLimit(1)
+                        .fixedSize()
                         Text("dep \(status.origin.time(status.times.gateDeparture.best))")
                             .font(.system(size: 11, weight: .medium).monospacedDigit())
                             .foregroundStyle(depTint)
