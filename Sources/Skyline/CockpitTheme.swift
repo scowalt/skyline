@@ -90,6 +90,7 @@ struct CockpitHelpButton: View {
         .popover(isPresented: $isShowing) {
             Text(text)
                 .font(.footnote)
+                .lineLimit(nil)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(12)
                 .frame(width: 260)
