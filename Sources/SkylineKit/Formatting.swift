@@ -10,6 +10,10 @@ extension Endpoint {
     public func day(_ date: Date) -> String {
         date.formatted(Date.FormatStyle(timeZone: timeZone ?? .current).weekday(.abbreviated).month(.abbreviated).day())
     }
+
+    public func weekday(_ date: Date) -> String {
+        date.formatted(Date.FormatStyle(timeZone: timeZone ?? .current).weekday(.abbreviated))
+    }
 }
 
 extension FlightStatus {

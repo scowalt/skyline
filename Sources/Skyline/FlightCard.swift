@@ -160,7 +160,7 @@ struct FlightRowCard: View {
                             .foregroundStyle(CockpitTheme.ink)
                     }
                     HStack(spacing: 0) {
-                        Text("\(status.origin.day(status.departure)) · dep ")
+                        Text("\(status.origin.weekday(status.departure)) · dep ")
                             .foregroundStyle(CockpitTheme.dim)
                         Text(status.origin.time(departure.best))
                             .foregroundStyle(departureTint(departure.delay))
