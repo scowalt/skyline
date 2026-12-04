@@ -102,7 +102,7 @@ private struct ActivityStatusLine: View {
         switch state.phase {
         case .scheduled:
             HStack {
-                Text("Boards \(state.boarding.isApproximate ? "~" : "")\(state.boarding.start, style: .time) · in \(state.boarding.start, style: .relative)")
+                Text("Boards \(state.boarding.isApproximate ? "~" : "")\(state.boarding.start, style: .time) · in \(Text(timerInterval: Date.now...max(state.boarding.start, .now), countsDown: true))")
                 Spacer()
                 Text(state.departureGate.map { "Gate \($0)" } ?? "Gate TBA").bold()
             }
