@@ -1,0 +1,327 @@
+#!/usr/bin/env python3
+"""Fetch airport gates, security, lounges, baggage claims, and indoor corridors
+from OpenStreetMap's /api/0.6/map.json endpoint for the 30 US hubs in Core/lounges.json,
+write Core/airport-wayfinding.json, and generate Core/Sources/SkylineCore/AirportWayfindingData.swift.
+"""
+import json
+import math
+import pathlib
+import sys
+import time
+import urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+LOUNGES_PATH = ROOT / "Core/lounges.json"
+AIRPORT_DATA_TS = ROOT / "worker/src/airportData.ts"
+OUT_JSON = ROOT / "Core/airport-wayfinding.json"
+OUT_SWIFT = ROOT / "Core/Sources/SkylineCore/AirportWayfindingData.swift"
+
+# ~1.7 km half-box around airport center (covers terminals/concourses while staying within OSM 0.6 node limit).
+LAT_PAD = 0.015
+LON_PAD = 0.020
+
+
+def load_hub_coords():
+    lounges = json.loads(LOUNGES_PATH.read_text())
+    hubs = sorted(set(l["airport"] for l in lounges))
+    coords = {}
+    for line in AIRPORT_DATA_TS.read_text().splitlines():
+        line = line.strip()
+        if not line.startswith('["'):
+            continue
+        try:
+            row = json.loads(line.rstrip(","))
+        except Exception:
+            continue
+        if row[0] in hubs:
+            coords[row[0]] = (float(row[5]), float(row[6]))
+    return coords
+
+
+def fetch_osm_bbox(w, s, e, n):
+    url = f"https://api.openstreetmap.org/api/0.6/map.json?bbox={w:.5f},{s:.5f},{e:.5f},{n:.5f}"
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": "SkylineWayfindingBuilder/1.0 (https://github.com/scowalt/skyline)"},
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def parse_level(tags):
+    lvl = tags.get("level")
+    if not lvl:
+        return None
+    first = str(lvl).split(";")[0].split(",")[0].strip()
+    try:
+        return int(float(first))
+    except ValueError:
+        return None
+
+
+def r5(x):
+    return round(float(x), 5)
+
+
+def dist_m(lat1, lon1, lat2, lon2):
+    r = 6371000.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.atan2(math.sqrt(a), math.sqrt(max(0.0, 1 - a)))
+
+
+def fetch_airport(code, lat, lon):
+    # Try standard box; if OSM returns 400 (too many nodes in dense urban area), shrink box slightly.
+    data = None
+    for scale in (1.0, 0.78, 0.60):
+        s, w, n, e = lat - LAT_PAD * scale, lon - LON_PAD * scale, lat + LAT_PAD * scale, lon + LON_PAD * scale
+        try:
+            data = fetch_osm_bbox(w, s, e, n)
+            break
+        except urllib.error.HTTPError as exc:
+            if exc.code == 400 and scale > 0.60:
+                continue
+            raise
+    elements = data.get("elements", [])
+
+    node_coords = {}
+    way_centers = {}
+    for el in elements:
+        if el.get("type") == "node" and "lat" in el and "lon" in el:
+            node_coords[el["id"]] = (el["lat"], el["lon"])
+
+    for el in elements:
+        if el.get("type") == "way":
+            pts = [node_coords[nid] for nid in el.get("nodes", []) if nid in node_coords]
+            if pts:
+                way_centers[el["id"]] = (
+                    sum(p[0] for p in pts) / len(pts),
+                    sum(p[1] for p in pts) / len(pts),
+                )
+
+    def element_center(el):
+        t = el.get("type")
+        if t == "node" and "lat" in el and "lon" in el:
+            return (el["lat"], el["lon"])
+        if t == "way":
+            return way_centers.get(el["id"])
+        if t == "relation":
+            pts = []
+            for m in el.get("members", []):
+                if m.get("type") == "way" and m.get("ref") in way_centers:
+                    pts.append(way_centers[m["ref"]])
+                elif m.get("type") == "node" and m.get("ref") in node_coords:
+                    pts.append(node_coords[m["ref"]])
+            if pts:
+                return (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
+        return None
+
+    gates = {}
+    security = []
+    lounges = []
+    baggage = []
+    corridor_ways = []
+
+    for el in elements:
+        tags = el.get("tags")
+        if not tags:
+            continue
+
+        if el.get("type") == "way" and (
+            tags.get("highway") == "corridor" or tags.get("indoor") == "corridor"
+        ):
+            nodes = el.get("nodes", [])
+            if len(nodes) >= 2:
+                corridor_ways.append(nodes)
+            continue
+
+        center = element_center(el)
+        if not center:
+            continue
+        el_lat, el_lon = center
+        lvl = parse_level(tags)
+        name = (tags.get("name") or "").strip()
+        name_l = name.lower()
+        ref = (tags.get("ref") or "").strip()
+
+        # Gates
+        if tags.get("aeroway") == "gate" and ref:
+            key = ref.upper()
+            if key not in gates:
+                gates[key] = {
+                    "ref": key,
+                    "lat": r5(el_lat),
+                    "lon": r5(el_lon),
+                    **({"level": lvl} if lvl is not None else {}),
+                }
+            continue
+
+        # Lounges (tagged amenity=lounge OR airport lounge mapped as bar/restaurant/room)
+        is_lounge = (
+            tags.get("amenity") == "lounge"
+            or (
+                any(k in name_l for k in ("lounge", "sky club", "admirals club", "united club", "centurion", "escape lounge", "the club ", "clubhouse"))
+                and tags.get("amenity") in ("bar", "restaurant", "cafe", "lounge", None)
+                and tags.get("highway") is None
+                and tags.get("tourism") != "viewpoint"
+            )
+        )
+        if is_lounge and name:
+            lounges.append({
+                "name": name,
+                "lat": r5(el_lat),
+                "lon": r5(el_lon),
+                **({"level": lvl} if lvl is not None else {}),
+            })
+            continue
+
+        # Security checkpoints
+        is_security = (
+            tags.get("amenity") == "security_control"
+            or tags.get("security") == "checkpoint"
+            or tags.get("aeroway") == "security_control"
+            or ("security checkpoint" in name_l or "tsa checkpoint" in name_l)
+        )
+        if is_security:
+            security.append({
+                "name": name or (f"Security {ref}" if ref else "Security Checkpoint"),
+                "lat": r5(el_lat),
+                "lon": r5(el_lon),
+                **({"level": lvl} if lvl is not None else {}),
+            })
+            continue
+
+        # Baggage claim
+        is_baggage = (
+            tags.get("aeroway") == "baggage_claim"
+            or tags.get("amenity") == "baggage_claim"
+            or (
+                ("baggage claim" in name_l or "baggage carousel" in name_l)
+                and tags.get("highway") is None
+                and "re-check" not in name_l
+                and "odd size" not in name_l
+                and "oversize" not in name_l
+            )
+        )
+        if is_baggage:
+            baggage.append({
+                "name": name or (f"Baggage Claim {ref}" if ref else "Baggage Claim"),
+                **({"ref": ref.upper()} if ref else {}),
+                "lat": r5(el_lat),
+                "lon": r5(el_lon),
+                **({"level": lvl} if lvl is not None else {}),
+            })
+
+    def dedup(items):
+        res = []
+        for item in sorted(items, key=lambda x: (x["name"], x["lat"], x["lon"])):
+            if any(
+                o["name"].lower() == item["name"].lower()
+                and dist_m(o["lat"], o["lon"], item["lat"], item["lon"]) < 25
+                for o in res
+            ):
+                continue
+            res.append(item)
+        return res
+
+    # Compact corridor graph
+    degree = {}
+    for w_nodes in corridor_ways:
+        for nid in w_nodes:
+            degree[nid] = degree.get(nid, 0) + 1
+
+    graph_nodes = []
+    nid_to_idx = {}
+    edge_set = set()
+
+    def get_idx(nid):
+        if nid not in nid_to_idx:
+            nlat, nlon = node_coords[nid]
+            nid_to_idx[nid] = len(graph_nodes)
+            graph_nodes.append([r5(nlat), r5(nlon)])
+        return nid_to_idx[nid]
+
+    for w_nodes in corridor_ways:
+        kept = []
+        for k, nid in enumerate(w_nodes):
+            if nid not in node_coords:
+                continue
+            if not kept or k == len(w_nodes) - 1 or degree.get(nid, 0) > 1:
+                kept.append(nid)
+                continue
+            plat, plon = node_coords[kept[-1]]
+            clat, clon = node_coords[nid]
+            if dist_m(plat, plon, clat, clon) >= 18.0:
+                kept.append(nid)
+        for a, b in zip(kept, kept[1:]):
+            if a == b:
+                continue
+            ia, ib = get_idx(a), get_idx(b)
+            if ia != ib:
+                edge_set.add((min(ia, ib), max(ia, ib)))
+
+    return {
+        "code": code,
+        "gates": [gates[k] for k in sorted(gates.keys())],
+        "security": dedup(security),
+        "lounges": dedup(lounges),
+        "baggage": dedup(baggage),
+        "nodes": graph_nodes,
+        "edges": [list(e) for e in sorted(edge_set)],
+    }
+
+
+def write_swift(airports):
+    payload = json.dumps(airports, separators=(",", ":"), ensure_ascii=False)
+    swift = (
+        "// Generated by scripts/fetch-airport-wayfinding from Core/airport-wayfinding.json. Do not edit.\n"
+        "import Foundation\n\n"
+        "enum AirportWayfindingData {\n"
+        "    static let jsonData: Data = Data(rawJSON.utf8)\n"
+        f'    private static let rawJSON = ###"{payload}"###\n'
+        "}\n"
+    )
+    OUT_SWIFT.write_text(swift)
+
+
+def main():
+    coords = load_hub_coords()
+    existing = {}
+    if OUT_JSON.exists():
+        try:
+            for item in json.loads(OUT_JSON.read_text()):
+                existing[item["code"]] = item
+        except Exception:
+            pass
+
+    only = set(a.upper() for a in sys.argv[1:])
+    results = dict(existing)
+
+    for code, (lat, lon) in sorted(coords.items()):
+        if only and code not in only:
+            continue
+        try:
+            info = fetch_airport(code, lat, lon)
+            results[code] = info
+            print(
+                f"{code}: gates={len(info['gates'])} sec={len(info['security'])} "
+                f"lounges={len(info['lounges'])} bag={len(info['baggage'])} "
+                f"nodes={len(info['nodes'])} edges={len(info['edges'])}",
+                flush=True,
+            )
+            ordered = [results[c] for c in sorted(results.keys())]
+            OUT_JSON.write_text(json.dumps(ordered, indent=2) + "\n")
+            time.sleep(0.4)
+        except Exception as exc:
+            print(f"{code}: FAILED ({exc})", file=sys.stderr, flush=True)
+
+    ordered = [results[c] for c in sorted(results.keys())]
+    OUT_JSON.write_text(json.dumps(ordered, indent=2) + "\n")
+    write_swift(ordered)
+    print(f"Wrote {len(ordered)} airports ({OUT_SWIFT.stat().st_size // 1024} KB Swift)")
+
+
+if __name__ == "__main__":
+    main()
