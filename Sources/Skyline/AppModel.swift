@@ -29,6 +29,7 @@ final class AppModel {
     var path: [FlightID] = []
     /// A flight whose detail view should open its move sheet, set by a cancellation push's action.
     var movingRequest: FlightID?
+    let location = AirportLocationManager()
 
     @ObservationIgnored private var service: any FlightService
     @ObservationIgnored private let vault = KeychainVault()
@@ -46,6 +47,7 @@ final class AppModel {
             preferences.usesDemoData = true
             connection = .demo
             service = DemoFlightService(offline: launchArguments.contains("-offline"))
+            location.enableDemoLocation()
         } else if let config = KeychainVault().serverConfig {
             preferences.usesDemoData = false
             connection = .configured(config)
