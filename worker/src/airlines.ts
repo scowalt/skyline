@@ -1,7 +1,7 @@
 import { airportByIata } from "./airports";
 import { asArray, asObject, booleanField, numberField, stringField, type JsonObject } from "./json";
 import { MINUTE, toIso, toSeconds } from "./time";
-import type { Endpoint, EventTimes, FlightStatus, IsoTimestamp } from "./types";
+import type { Endpoint, EventTimes, FlightStatus, IsoTimestamp, UnixSeconds } from "./types";
 
 export const AIRLINES = {
   UA: { icao: "UAL", name: "United" },
@@ -116,11 +116,22 @@ function endpoint(iata: string, details: EndpointDetails): Endpoint {
   };
 }
 
-function progress(off: IsoTimestamp | null, on: EventTimes, arrived: boolean, now: number): number | null {
+/**
+ * When the airline estimates only the gate arrival, the landing moves with it: United publishes no
+ * runway estimate, so a flight 24 minutes early would otherwise look 24 minutes behind.
+ */
+function expectedLanding(on: EventTimes, gateIn: EventTimes): UnixSeconds {
+  const landing = on.actual ?? on.estimated;
+  if (landing !== null) return toSeconds(landing);
+  const gateShift = gateIn.estimated === null ? 0 : toSeconds(gateIn.estimated) - toSeconds(gateIn.scheduled);
+  return toSeconds(on.scheduled) + gateShift;
+}
+
+function progress(off: IsoTimestamp | null, times: FlightStatus["times"], arrived: boolean, now: number): number | null {
   if (arrived) return 100;
   if (off === null) return 0;
   const start = toSeconds(off);
-  const end = toSeconds(on.actual ?? on.estimated ?? on.scheduled);
+  const end = expectedLanding(times.on, times.in);
   if (end <= start) return null;
   return Math.max(0, Math.min(99, Math.round(((now - start) / (end - start)) * 100)));
 }
@@ -153,7 +164,7 @@ function toStatus(leg: Leg, now: number, scheduleOnly = false): FlightStatus {
     status_text: leg.statusText,
     cancelled: leg.cancelled,
     diverted: leg.diverted,
-    progress_percent: leg.cancelled ? null : progress(times.off.actual, times.on, arrived, now),
+    progress_percent: leg.cancelled ? null : progress(times.off.actual, times, arrived, now),
     inbound_fa_flight_id: leg.inbound === null ? null : flightKeyId(leg.inbound),
     schedule_only: scheduleOnly,
     origin: leg.origin,

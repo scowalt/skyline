@@ -1,0 +1,9 @@
+{"ac":[
+{"hex":"a3d2c0","type":"adsb_icao","flight":"UAL1733 ","r":"N34535","t":"A21N","alt_baro":10000,"alt_geom":10300,"gs":309.8,"track":110.60,"baro_rate":-320,"squawk":"6203","emergency":"none","category":"A3","nav_qnh":1024.8,"nav_altitude_mcp":7008,"nav_heading":0.00,"lat":40.906128,"lon":-75.197937,"nic":8,"rc":186,"seen_pos":0.267,"version":2,"nic_baro":1,"nac_p":10,"nac_v":2,"sil":3,"sil_type":"perhour","gva":2,"sda":2,"alert":0,"spi":0,"mlat":[],"tisb":[],"messages":72080,"seen":0.2,"rssi":-13.8}
+]
+,"msg": "No error"
+,"now": 1796425655000
+,"total": 1
+,"ctime": 1796425655000
+,"ptime": 0
+}

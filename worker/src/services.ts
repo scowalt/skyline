@@ -1,12 +1,15 @@
 import { createAdsbSources } from "./adsb";
 import type { Context } from "./context";
 import { createFlightLookup, type FlightLookup } from "./lookup";
-import { createAirlineFeed } from "./relay";
+import { createAirlineFeed, createRelayedFetch } from "./relay";
+
+/** adsb.lol refuses Cloudflare's network, so positions come through the relay like airline pages. */
+const POSITIONS = { maxAge: 30, waitMs: 10_000 };
 
 export function flightLookupFor(context: Context): FlightLookup {
   return createFlightLookup(
     createAirlineFeed(context.env.DB, context.now, context.sleep),
-    createAdsbSources(context.fetch, context.now),
+    createAdsbSources(createRelayedFetch(context.env.DB, context.now, context.sleep, POSITIONS), context.now),
     context.now,
   );
 }

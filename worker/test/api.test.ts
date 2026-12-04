@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { createRelayedFetch } from "../src/relay";
 import { handleRequest } from "../src/router";
 import type { TrackedFlight } from "../src/types";
 import { ua123, ua456, unitedBody } from "./support/airline";
@@ -384,6 +385,7 @@ describe("relay", () => {
       requests: [
         { key: "UA123:2026-12-01", airline: "UA", flight_number: "123", date: "2026-12-01", origin: null, destination: null },
       ],
+      fetches: [],
     });
 
     const posted = await harness.request("POST", "/v1/relay/results", {
@@ -393,6 +395,43 @@ describe("relay", () => {
     const search = await harness.request("GET", "/v1/flights/search?ident=UA123&date=2026-12-01");
     const { matches } = (await search.json()) as { matches: { fa_flight_id: string }[] };
     expect(matches.map((match) => match.fa_flight_id)).toEqual([FLIGHT_ID]);
+  });
+
+  test("hands out adsb.lol fetches and answers the Worker's request with what the relay fetched", async () => {
+    const harness = await Harness.create({ now: NOW });
+    harness.relayDown = true;
+    const context = harness.context();
+    harness.db.sqlite.run("INSERT INTO relay_heartbeat (id, last_seen) VALUES (1, ?)", [harness.now]);
+    const url = "https://api.adsb.lol/v2/reg/N34535";
+    let relayAnswered = false;
+    const relayedFetch = createRelayedFetch(context.env.DB, context.now, async () => {
+      if (relayAnswered) return;
+      relayAnswered = true;
+      const polled = await harness.request("GET", "/v1/relay/requests?wait=0");
+      expect(await polled.json()).toEqual({ requests: [], fetches: [{ url }] });
+      const posted = await harness.request("POST", "/v1/relay/results", { fetches: [{ url, status: 200, body: '{"ac":[]}' }] });
+      expect(posted.status).toBe(204);
+    }, { maxAge: 30, waitMs: 10_000 });
+
+    const response = await relayedFetch(url, {});
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ac: [] });
+  });
+
+  test("a fetch the Worker gave up on a minute ago is not handed out", async () => {
+    const harness = await Harness.create({ now: NOW });
+    harness.relayDown = true;
+    harness.db.sqlite.run("INSERT INTO url_fetches (url, requested_at) VALUES (?, ?)", ["https://api.adsb.lol/v2/reg/N1", harness.now - 61]);
+    const polled = await harness.request("GET", "/v1/relay/requests?wait=0");
+    expect(await polled.json()).toEqual({ requests: [], fetches: [] });
+  });
+
+  test("the relay fetches only from adsb.lol", async () => {
+    const harness = await Harness.create({ now: NOW });
+    const context = harness.context();
+    const relayedFetch = createRelayedFetch(context.env.DB, context.now, context.sleep, { maxAge: 30, waitMs: 10_000 });
+    expect(relayedFetch("https://example.com/", {})).rejects.toThrow();
+    expect(harness.row("SELECT url FROM url_fetches")).toBeNull();
   });
 
   test("rejects malformed results", async () => {

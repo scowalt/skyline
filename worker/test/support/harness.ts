@@ -73,11 +73,21 @@ export class Harness {
         [this.now],
       );
     }
-    return { env: this.env, fetch: this.network.fetch, now: this.now, sleep: async () => this.serveRelay() };
+    return { env: this.env, fetch: this.network.fetch, now: this.now, sleep: () => this.serveRelay() };
   }
 
-  private serveRelay(): void {
+  private async serveRelay(): Promise<void> {
     if (this.relayDown) return;
+    const urls = this.db.sqlite.query<{ url: string }, []>("SELECT url FROM url_fetches WHERE fetched_at IS NULL").all();
+    for (const { url } of urls) {
+      const response = await this.network.fetch(url, {});
+      this.db.sqlite.run("UPDATE url_fetches SET fetched_at = ?, http_status = ?, body = ? WHERE url = ?", [
+        this.now,
+        response.status,
+        await response.text(),
+        url,
+      ]);
+    }
     const pending = this.db.sqlite
       .query<{ query_key: string }, []>("SELECT query_key FROM airline_fetches WHERE fetched_at IS NULL")
       .all();

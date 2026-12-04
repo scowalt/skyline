@@ -6,6 +6,7 @@ import { createFlightLookup, UnsupportedAirlineError } from "../src/lookup";
 import type { AirlineFeed } from "../src/relay";
 import { at, workerFixture } from "./support/fixtures";
 import { FakeNetwork } from "./support/network";
+import { unitedBody } from "./support/airline";
 
 const NOW = at("2026-11-28T20:00:00Z");
 
@@ -42,7 +43,7 @@ describe("United flight status", () => {
     expect(leg?.registration).toBe("N17438");
     expect(leg?.destination).toMatchObject({ code: "HNL", gate: "G1", baggage_claim: "Carousel 31", timezone: "Pacific/Honolulu" });
     expect(leg?.inbound_fa_flight_id).toBe("UA2661:2026-11-28:PHL:SFO");
-    expect(leg?.progress_percent).toBe(15);
+    expect(leg?.progress_percent).toBe(14);
   });
 
   test("United's HOLD placeholder is not a gate", () => {
@@ -179,5 +180,39 @@ describe("flight lookup", () => {
     const lookup = createFlightLookup(feed, createAdsbSources(new FakeNetwork().fetch, NOW), NOW);
     expect(await lookup.refresh("AA1:2026-12-20:JFK:LAX")).toBeNull();
     expect(feed.asked).toEqual(["AA1:2026-12-20"]);
+  });
+});
+
+describe("progress of an airborne flight", () => {
+  // UA1733 ORD-EWR on 2026-12-04 at 23:06Z, 24 minutes early: United put it at 66%, adsb.lol 60 miles from Newark.
+  const NOW_UA1733 = at("2026-12-04T23:06:00Z");
+  const ua1733 = unitedBody([
+    {
+      number: "1733",
+      date: "2026-12-04",
+      origin: "ORD",
+      destination: "EWR",
+      out: "2026-12-04T21:29:00Z",
+      in: "2026-12-04T23:53:00Z",
+      estimatedIn: "2026-12-04T23:29:00Z",
+      actualOut: "2026-12-04T21:35:00Z",
+      actualOff: "2026-12-04T21:53:00Z",
+      tail: "N34535",
+    },
+  ]);
+  const feed = feedOf({ "UA1733:2026-12-04": ua1733 });
+
+  test("follows the reported position along the route", async () => {
+    const network = new FakeNetwork().onJson("GET", /api\.adsb\.lol\/v2\/reg\/N34535$/, workerFixture("adsblol-reg-n34535.json"));
+    const leg = await createFlightLookup(feed, createAdsbSources(network.fetch, NOW_UA1733), NOW_UA1733).refresh("UA1733:2026-12-04:ORD:EWR");
+    expect(leg?.position).toMatchObject({ latitude: 40.906128, longitude: -75.197937 });
+    expect(leg?.progress_percent).toBe(92);
+  });
+
+  test("without a position, an early gate arrival moves the landing earlier", async () => {
+    const network = new FakeNetwork().onJson("GET", /api\.adsb\.lol\/v2\/reg\/N34535$/, { ac: [] });
+    const leg = await createFlightLookup(feed, createAdsbSources(network.fetch, NOW_UA1733), NOW_UA1733).refresh("UA1733:2026-12-04:ORD:EWR");
+    expect(leg?.position).toBeNull();
+    expect(leg?.progress_percent).toBe(90);
   });
 });
