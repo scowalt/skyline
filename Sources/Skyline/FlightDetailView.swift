@@ -2,11 +2,20 @@ import SkylineCore
 import SwiftUI
 
 struct FlightDetailView: View {
+    private enum HeroMapMode {
+        case route
+        case airport
+    }
+
     let model: AppModel
     let id: FlightID
     @Environment(\.dismiss) private var dismiss
     @State private var isConfirmingDelete = false
     @State private var isMoving = false
+    @State private var mapMode: HeroMapMode = .route
+    @State private var focusedPOIID: String?
+    @State private var fallbackPOIs: [AirportPOI] = []
+    @State private var hasAutoSelectedMap = false
 
     var body: some View {
         Group {
@@ -24,14 +33,40 @@ struct FlightDetailView: View {
 
     private func content(_ flight: TrackedFlight) -> some View {
         let now = model.now
+        let wayfinding = flight.status.flatMap { status in
+            Wayfinding.plan(
+                for: status,
+                userLocation: model.location.currentLocation,
+                at: now,
+                extraPOIs: fallbackPOIs
+            )
+        }
         return ZStack(alignment: .top) {
             CockpitTheme.canvas.ignoresSafeArea()
 
             ScrollView {
                 VStack(spacing: 0) {
                     if let status = flight.status {
-                        RouteMapView(status: status, inbound: flight.inbound, now: now)
-                            .frame(height: 265)
+                        ZStack(alignment: .bottomTrailing) {
+                            if mapMode == .airport, let wayfinding {
+                                AirportMapView(
+                                    plan: wayfinding,
+                                    focusedID: focusedPOIID,
+                                    isSimulatedLocation: model.location.isSimulated
+                                ) { selectedID in
+                                    focusedPOIID = selectedID
+                                }
+                            } else {
+                                RouteMapView(status: status, inbound: flight.inbound, now: now)
+                            }
+
+                            if let wayfinding {
+                                mapModeToggle(airportCode: wayfinding.context.endpoint.code)
+                                    .padding(.trailing, 14)
+                                    .padding(.bottom, 30)
+                            }
+                        }
+                        .frame(height: 265)
                     } else {
                         CockpitTheme.canvas.frame(height: 110)
                     }
@@ -58,7 +93,16 @@ struct FlightDetailView: View {
                                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(CockpitTheme.subtleHairline, lineWidth: 1))
                             }
 
+                            if let wayfinding, wayfinding.context.isAtAirport {
+                                wayfindingCard(wayfinding)
+                            }
+
                             flightStrip(flight, status: status, now: now)
+
+                            if let wayfinding, !wayfinding.context.isAtAirport {
+                                wayfindingCard(wayfinding)
+                            }
+
                             if [.scheduled, .boarding, .cancelled].contains(status.phase(at: now)) {
                                 LoungeSection(status: status)
                             }
@@ -134,6 +178,25 @@ struct FlightDetailView: View {
             guard model.movingRequest == id else { return }
             model.movingRequest = nil
             if !model.isPending(id), !Outbox.isLocal(id) { isMoving = true }
+        }
+        .task(id: "\(flight.status?.origin.code ?? "")-\(flight.status?.origin.gate ?? "")-\(flight.status?.destination.code ?? "")-\(flight.status?.destination.baggageClaim ?? "")") {
+            model.location.startUpdating()
+            if let wayfinding, wayfinding.context.isAtAirport, !hasAutoSelectedMap {
+                mapMode = .airport
+                hasAutoSelectedMap = true
+            }
+            if let status = flight.status, let wayfinding, !wayfinding.missingKinds.isEmpty {
+                fallbackPOIs = await AirportPOISearch.shared.missingPOIs(for: wayfinding, status: status)
+            }
+        }
+        .onChange(of: model.location.currentLocation) { _, _ in
+            if let wayfinding, wayfinding.context.isAtAirport, !hasAutoSelectedMap {
+                mapMode = .airport
+                hasAutoSelectedMap = true
+            }
+        }
+        .onDisappear {
+            model.location.stopUpdating()
         }
         .sheet(isPresented: $isMoving) {
             SearchView(model: model, moving: flight)
@@ -266,6 +329,48 @@ struct FlightDetailView: View {
         .padding(14)
         .background(CockpitTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(CockpitTheme.hairline, lineWidth: 1))
+    }
+
+    private func mapModeToggle(airportCode: String) -> some View {
+        HStack(spacing: 2) {
+            modeButton(title: "Route", active: mapMode == .route) {
+                withAnimation(.easeInOut(duration: 0.2)) { mapMode = .route }
+            }
+            modeButton(title: airportCode, active: mapMode == .airport) {
+                withAnimation(.easeInOut(duration: 0.2)) { mapMode = .airport }
+            }
+        }
+        .padding(3)
+        .background(CockpitTheme.canvas.opacity(0.86), in: Capsule())
+        .overlay(Capsule().stroke(CockpitTheme.hairline, lineWidth: 1))
+    }
+
+    private func modeButton(title: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .foregroundStyle(active ? CockpitTheme.canvas : CockpitTheme.muted)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(active ? CockpitTheme.accent : Color.clear, in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func wayfindingCard(_ plan: WayfindingPlan) -> some View {
+        WayfindingSection(
+            plan: plan,
+            authorization: model.location.authorization,
+            floorLevel: model.location.floorLevel,
+            focusedID: focusedPOIID,
+            onRequestLocation: { model.location.requestPermissionIfNeeded() },
+            onSelect: { item in
+                focusedPOIID = item.id
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    mapMode = .airport
+                }
+            }
+        )
     }
 
     private func terminalGate(_ endpoint: Endpoint) -> String {

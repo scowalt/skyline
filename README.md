@@ -44,7 +44,8 @@ simulator runs over 150 processes on the Mac, and a few left running use
 up the per-user process limit on minith, which then refuses every SSH command.
 
 `-demo` shows four sample flights: one in flight, one boarding soon with a late
-inbound aircraft and United's boarding time, one tomorrow that shows the
+inbound aircraft and United's boarding time (with a simulated user location in
+SFO Terminal 3 to exercise live airport wayfinding), one tomorrow that shows the
 approximate 40-minute boarding time, and one that just landed. `-open <flight id>`
 opens a flight's detail screen. `-demo -offline` fails every request as if the
 phone had no network, to try the offline banner and adding a flight offline. `install` removes `aps-environment` before

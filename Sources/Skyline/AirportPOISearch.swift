@@ -1,0 +1,94 @@
+import MapKit
+import SkylineCore
+
+/// Hybrid MapKit fallback for airports or POIs not present in the bundled OSM dataset.
+actor AirportPOISearch {
+    static let shared = AirportPOISearch()
+
+    private var cache: [String: [AirportPOI]] = [:]
+
+    func missingPOIs(for plan: WayfindingPlan, status: FlightStatus) async -> [AirportPOI] {
+        let missing = plan.missingKinds
+        guard !missing.isEmpty, let center = plan.context.endpoint.coordinate else { return [] }
+
+        let code = plan.context.endpoint.code
+        let cacheKey = "\(code)-\(plan.context.role)-\(plan.context.endpoint.gate ?? "")-\(plan.context.endpoint.baggageClaim ?? "")-\(missing.map(\.rawValue).sorted().joined(separator: ","))"
+        if let cached = cache[cacheKey] {
+            return cached
+        }
+
+        let region = MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: center.latitude, longitude: center.longitude),
+            latitudinalMeters: 3500,
+            longitudinalMeters: 3500
+        )
+
+        var results: [AirportPOI] = []
+
+        if missing.contains(.gate), let gate = plan.context.endpoint.gate {
+            if let item = await firstMatch(query: "Gate \(gate) \(code)", in: region, near: center) {
+                results.append(AirportPOI(
+                    id: "mk-gate-\(code)-\(gate)",
+                    kind: .gate,
+                    title: "Gate \(AirportLayout.normalizeGate(gate))",
+                    subtitle: plan.context.endpoint.terminalKey.map { "T\($0)" },
+                    coordinate: item.coordinate,
+                    source: .mapKit
+                ))
+            }
+        }
+
+        if missing.contains(.security) {
+            if let item = await firstMatch(query: "Security Checkpoint \(code)", in: region, near: center) {
+                results.append(AirportPOI(
+                    id: "mk-sec-\(code)",
+                    kind: .security,
+                    title: item.name ?? "Security Checkpoint",
+                    coordinate: item.coordinate,
+                    source: .mapKit
+                ))
+            }
+        }
+
+        if missing.contains(.baggage) {
+            let bagQuery = plan.context.endpoint.baggageClaim.map { "Baggage Claim \($0) \(code)" } ?? "Baggage Claim \(code)"
+            if let item = await firstMatch(query: bagQuery, in: region, near: center) {
+                let title = plan.context.endpoint.baggageClaim.map { "Carousel \($0)" } ?? (item.name ?? "Baggage Claim")
+                results.append(AirportPOI(
+                    id: "mk-bag-\(code)",
+                    kind: .baggage,
+                    title: title,
+                    subtitle: item.name,
+                    coordinate: item.coordinate,
+                    source: .mapKit
+                ))
+            }
+        }
+
+        cache[cacheKey] = results
+        return results
+    }
+
+    private func firstMatch(
+        query: String,
+        in region: MKCoordinateRegion,
+        near center: GeoPoint
+    ) async -> (name: String?, coordinate: GeoPoint)? {
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = query
+        request.region = region
+        do {
+            let response = try await MKLocalSearch(request: request).start()
+            for item in response.mapItems {
+                let coord = item.location.coordinate
+                let point = GeoPoint(latitude: coord.latitude, longitude: coord.longitude)
+                if Geo.distanceMeters(center, point) <= 3000 {
+                    return (item.name, point)
+                }
+            }
+        } catch {
+            return nil
+        }
+        return nil
+    }
+}
