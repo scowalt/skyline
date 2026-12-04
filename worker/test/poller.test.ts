@@ -217,7 +217,14 @@ describe("live activities", () => {
         event: "start",
         "stale-date": now + 3600,
         "attributes-type": "FlightActivityAttributes",
-        attributes: { flightID: flightId, ident: "UA123", originCode: "SFO", destinationCode: "EWR" },
+        attributes: {
+          flightID: flightId,
+          ident: "UA123",
+          originCode: "SFO",
+          destinationCode: "EWR",
+          originTimezone: "America/Los_Angeles",
+          destinationTimezone: "America/New_York",
+        },
         alert: { title: "UA123 to EWR", body: "Departs 10:00 AM from SFO, gate F12." },
         "content-state": {
           phase: "scheduled",

@@ -18,13 +18,13 @@ struct FlightLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.leading) {
                     VStack(alignment: .leading) {
                         Text(context.attributes.originCode).font(.title2.weight(.bold).monospaced())
-                        Text(state.departureDate, style: .time).font(.caption).foregroundStyle(state.departureDelay.tint)
+                        Text(context.attributes.originTime(state.departureDate)).font(.caption).foregroundStyle(state.departureDelay.tint)
                     }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     VStack(alignment: .trailing) {
                         Text(context.attributes.destinationCode).font(.title2.weight(.bold).monospaced())
-                        Text(state.arrivalDate, style: .time).font(.caption).foregroundStyle(state.arrivalDelay.tint)
+                        Text(context.attributes.destinationTime(state.arrivalDate)).font(.caption).foregroundStyle(state.arrivalDelay.tint)
                     }
                 }
                 DynamicIslandExpandedRegion(.center) {
@@ -33,7 +33,7 @@ struct FlightLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 6) {
                         ActivityProgress(state: state)
-                        ActivityStatusLine(state: state)
+                        ActivityStatusLine(attributes: context.attributes, state: state)
                             .font(.caption)
                     }
                 }
@@ -43,7 +43,7 @@ struct FlightLiveActivity: Widget {
                     Text(compactLeading(state, attributes: context.attributes)).font(.caption2.weight(.semibold).monospaced())
                 }
             } compactTrailing: {
-                CompactCountdown(state: state)
+                CompactCountdown(attributes: context.attributes, state: state)
                     .font(.caption2.monospacedDigit())
                     .frame(maxWidth: 52)
             } minimal: {
@@ -64,6 +64,7 @@ struct FlightLiveActivity: Widget {
 }
 
 private struct CompactCountdown: View {
+    let attributes: FlightActivityAttributes
     let state: FlightActivityContent
 
     var body: some View {
@@ -75,7 +76,7 @@ private struct CompactCountdown: View {
         case .taxiing, .enRoute, .diverted:
             Text(timerInterval: Date.now...max(state.arrivalDate, .now), countsDown: true).multilineTextAlignment(.trailing)
         case .landed, .arrived:
-            Text(state.arrivalDate, style: .time)
+            Text(attributes.destinationTime(state.arrivalDate))
         case .cancelled:
             Text("CXL")
         }
@@ -96,19 +97,20 @@ private struct ActivityProgress: View {
 }
 
 private struct ActivityStatusLine: View {
+    let attributes: FlightActivityAttributes
     let state: FlightActivityContent
 
     var body: some View {
         switch state.phase {
         case .scheduled:
             HStack {
-                Text("Boards \(state.boarding.isApproximate ? "~" : "")\(state.boarding.start, style: .time) · in \(Text(timerInterval: Date.now...max(state.boarding.start, .now), countsDown: true))")
+                Text("Boards \(state.boarding.isApproximate ? "~" : "")\(attributes.originTime(state.boarding.start)) · in \(Text(timerInterval: Date.now...max(state.boarding.start, .now), countsDown: true))")
                 Spacer()
                 Text(state.departureGate.map { "Gate \($0)" } ?? "Gate TBA").bold()
             }
         case .boarding:
             HStack {
-                Text("Boarding · departs \(state.departureDate, style: .time)")
+                Text("Boarding · departs \(attributes.originTime(state.departureDate))")
                 Spacer()
                 Text(state.departureGate.map { "Gate \($0)" } ?? "Gate TBA").bold()
             }
@@ -116,7 +118,7 @@ private struct ActivityStatusLine: View {
             HStack {
                 Text(state.phase.label)
                 Spacer()
-                Text("ETA \(state.arrivalDate, style: .time)").bold()
+                Text("ETA \(attributes.destinationTime(state.arrivalDate))").bold()
             }
         case .landed, .arrived:
             HStack {
@@ -170,9 +172,9 @@ struct LockScreenActivityView: View {
                                 .font(.caption.weight(.bold).monospaced())
                         }
                         HStack {
-                            Text(state.departureDate, style: .time)
+                            Text(attributes.originTime(state.departureDate))
                             Spacer()
-                            Text(state.arrivalDate, style: .time)
+                            Text(attributes.destinationTime(state.arrivalDate))
                         }
                         .font(.caption.weight(.medium).monospacedDigit())
                         .foregroundStyle(.secondary)
@@ -274,7 +276,7 @@ struct LockScreenActivityView: View {
     private var bannerLeadingText: some View {
         switch state.phase {
         case .scheduled:
-            Text("Boards \(state.boarding.isApproximate ? "~" : "")\(state.boarding.start, style: .time)")
+            Text("Boards \(state.boarding.isApproximate ? "~" : "")\(attributes.originTime(state.boarding.start))")
         case .boarding:
             Text("Boarding now")
         case .taxiing:
