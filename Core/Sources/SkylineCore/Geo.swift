@@ -7,6 +7,10 @@ public enum Geo {
         earthRadiusMiles * centralAngle(a, b)
     }
 
+    public static func distanceMeters(_ a: GeoPoint, _ b: GeoPoint) -> Double {
+        distanceMiles(a, b) * 1609.344
+    }
+
     public static func interpolate(_ a: GeoPoint, _ b: GeoPoint, fraction: Double) -> GeoPoint {
         let angle = centralAngle(a, b)
         guard angle > 1e-9 else { return a }
