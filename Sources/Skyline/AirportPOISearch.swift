@@ -39,7 +39,16 @@ actor AirportPOISearch {
         }
 
         if missing.contains(.security) {
-            if let item = await firstMatch(query: "Security Checkpoint \(code)", in: region, near: center) {
+            let gateCoord = plan.items.first(where: { $0.poi.kind == .gate })?.coordinate
+            let secAnchor = gateCoord ?? center
+            let secRegion = MKCoordinateRegion(
+                center: CLLocationCoordinate2D(latitude: secAnchor.latitude, longitude: secAnchor.longitude),
+                latitudinalMeters: gateCoord != nil ? 1600 : 3500,
+                longitudinalMeters: gateCoord != nil ? 1600 : 3500
+            )
+            let maxDistance = (gateCoord != nil && plan.context.endpoint.terminalKey != nil) ? 800.0 : 3000.0
+            let secQuery = plan.context.endpoint.terminalKey.map { "Terminal \($0) Security Checkpoint \(code)" } ?? "Security Checkpoint \(code)"
+            if let item = await firstMatch(query: secQuery, in: secRegion, near: secAnchor, maxDistance: maxDistance) {
                 results.append(AirportPOI(
                     id: "mk-sec-\(code)",
                     kind: .security,
@@ -72,7 +81,8 @@ actor AirportPOISearch {
     private func firstMatch(
         query: String,
         in region: MKCoordinateRegion,
-        near center: GeoPoint
+        near center: GeoPoint,
+        maxDistance: Double = 3000
     ) async -> (name: String?, coordinate: GeoPoint)? {
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = query
@@ -82,7 +92,7 @@ actor AirportPOISearch {
             for item in response.mapItems {
                 let coord = item.location.coordinate
                 let point = GeoPoint(latitude: coord.latitude, longitude: coord.longitude)
-                if Geo.distanceMeters(center, point) <= 3000 {
+                if Geo.distanceMeters(center, point) <= maxDistance {
                     return (item.name, point)
                 }
             }

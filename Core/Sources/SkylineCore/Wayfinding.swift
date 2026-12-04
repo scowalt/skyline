@@ -439,6 +439,8 @@ public enum AirportRouter {
 // MARK: - Wayfinding Planner
 
 public enum Wayfinding {
+    private static let maxGateToSecurityMeters = 800.0
+
     public static func plan(
         for status: FlightStatus,
         userLocation: GeoPoint?,
@@ -475,10 +477,17 @@ public enum Wayfinding {
         // 2. Security (departure only)
         let landmarkAnchor = context.userLocation ?? gatePOI?.coordinate ?? endpoint.coordinate
         if context.role == .departure {
-            let osmSecurity = (resolvedLayout?.security ?? []).sorted { a, b in
-                guard let refPoint = landmarkAnchor else { return a.name < b.name }
-                return Geo.distanceMeters(refPoint, a.coordinate) < Geo.distanceMeters(refPoint, b.coordinate)
+            let securityAnchor = gatePOI?.coordinate ?? context.userLocation ?? endpoint.coordinate
+            let isPlausibleSecurity: (GeoPoint) -> Bool = { coord in
+                guard let gateCoord = gatePOI?.coordinate, endpoint.terminalKey != nil else { return true }
+                return Geo.distanceMeters(gateCoord, coord) <= maxGateToSecurityMeters
             }
+            let osmSecurity = (resolvedLayout?.security ?? [])
+                .filter { isPlausibleSecurity($0.coordinate) }
+                .sorted { a, b in
+                    guard let refPoint = securityAnchor else { return a.name < b.name }
+                    return Geo.distanceMeters(refPoint, a.coordinate) < Geo.distanceMeters(refPoint, b.coordinate)
+                }
             if !osmSecurity.isEmpty {
                 for (i, sec) in osmSecurity.prefix(2).enumerated() {
                     pois.append(AirportPOI(
@@ -491,7 +500,7 @@ public enum Wayfinding {
                         source: .bundledOSM
                     ))
                 }
-            } else if let mkSec = extraPOIs.first(where: { $0.kind == .security }) {
+            } else if let mkSec = extraPOIs.first(where: { $0.kind == .security && isPlausibleSecurity($0.coordinate) }) {
                 pois.append(mkSec)
             }
         }
