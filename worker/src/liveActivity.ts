@@ -25,6 +25,8 @@ export interface FlightActivityAttributes {
   ident: string;
   originCode: string;
   destinationCode: string;
+  originTimezone: string | null;
+  destinationTimezone: string | null;
 }
 
 const STALE_AFTER = HOUR;
@@ -57,6 +59,8 @@ export function activityAttributes(flightId: string, status: FlightStatus): Flig
     ident: status.ident,
     originCode: status.origin.code,
     destinationCode: status.destination.code,
+    originTimezone: status.origin.timezone,
+    destinationTimezone: status.destination.timezone,
   };
 }
 

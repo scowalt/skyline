@@ -16,6 +16,16 @@ extension Endpoint {
     }
 }
 
+extension FlightActivityAttributes {
+    public func originTime(_ date: Date) -> String {
+        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: originTimeZone ?? .current))
+    }
+
+    public func destinationTime(_ date: Date) -> String {
+        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: destinationTimeZone ?? .current))
+    }
+}
+
 extension FlightStatus {
     /// The boarding start at the origin, "~5:45 PM" when the airline hasn't published one.
     public var boardingClock: String {

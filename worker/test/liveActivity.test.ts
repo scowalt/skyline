@@ -43,7 +43,14 @@ describe("live activity payloads", () => {
     expect(payload.aps).toMatchObject({
       event: "start",
       "attributes-type": "FlightActivityAttributes",
-      attributes: { flightID: "flt_3k9x2m", ident: "UA123", originCode: "SFO", destinationCode: "EWR" },
+      attributes: {
+        flightID: "flt_3k9x2m",
+        ident: "UA123",
+        originCode: "SFO",
+        destinationCode: "EWR",
+        originTimezone: "America/Los_Angeles",
+        destinationTimezone: "America/New_York",
+      },
       alert,
       "content-state": vector.content,
     });
