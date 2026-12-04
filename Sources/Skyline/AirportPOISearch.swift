@@ -60,8 +60,17 @@ actor AirportPOISearch {
         }
 
         if missing.contains(.baggage) {
-            let bagQuery = plan.context.endpoint.baggageClaim.map { "Baggage Claim \($0) \(code)" } ?? "Baggage Claim \(code)"
-            if let item = await firstMatch(query: bagQuery, in: region, near: center) {
+            let gateCoord = plan.items.first(where: { $0.poi.kind == .gate })?.poi.coordinate
+            let bagAnchor = gateCoord ?? center
+            let bagRegion = MKCoordinateRegion(
+                center: CLLocationCoordinate2D(latitude: bagAnchor.latitude, longitude: bagAnchor.longitude),
+                latitudinalMeters: gateCoord != nil ? 1600 : 3500,
+                longitudinalMeters: gateCoord != nil ? 1600 : 3500
+            )
+            let maxDistance = (gateCoord != nil && plan.context.endpoint.terminalKey != nil) ? 800.0 : 3000.0
+            let terminalPrefix = plan.context.endpoint.terminalKey.map { "Terminal \($0) " } ?? ""
+            let bagQuery = plan.context.endpoint.baggageClaim.map { "\(terminalPrefix)Baggage Claim \($0) \(code)" } ?? "\(terminalPrefix)Baggage Claim \(code)"
+            if let item = await firstMatch(query: bagQuery, in: bagRegion, near: bagAnchor, maxDistance: maxDistance) {
                 let title = plan.context.endpoint.baggageClaim.map { "Carousel \($0)" } ?? (item.name ?? "Baggage Claim")
                 results.append(AirportPOI(
                     id: "mk-bag-\(code)",
