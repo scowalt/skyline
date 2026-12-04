@@ -101,7 +101,11 @@ yet. Its times, terminals and aircraft come from United's booking search for
 the flight's route, and gates, estimates and status stay empty until the
 status service takes over. `registration` is
 `null` for American and Delta, which publish a fleet number instead. `position` comes
-from adsb.lol while the flight is airborne.
+from adsb.lol while the flight is airborne, and then `progress_percent` is
+how far along the great-circle route that position is. Without a position,
+`progress_percent` is the time since takeoff over the time to the expected
+landing: the airline's runway estimate, else the scheduled landing moved by
+as much as the gate arrival estimate moved.
 
 `boarding_time` is when the airline says boarding starts: American's
 `estimatedBoardingTime` (else `scheduledBoardingTime`) and United's
@@ -152,8 +156,8 @@ from with `PATCH`, oldest first; it is `[]` for a flight never moved.
 | `POST` | `/v1/devices` | `{device_id, apns_token, live_activity_start_token?, environment}` | `204`. `environment` is `"sandbox"` or `"production"`. |
 | `POST` | `/v1/flights/:id/live-activity` | `{device_id, push_token}` | `204`, or `404 not_found` |
 | `DELETE` | `/v1/flights/:id/live-activity?device_id=…` | | `204` |
-| `GET` | `/v1/relay/requests?wait=20` | | `200 {"requests":[{key, airline, flight_number, date}]}`. Long-polls up to `wait` seconds (20 at most) and records the relay as alive. Only the relay calls this. |
-| `POST` | `/v1/relay/results` | `{results:[{key, status, body}]}` | `204`, or `400 invalid_request`. `body` is the airline's raw response text. |
+| `GET` | `/v1/relay/requests?wait=20` | | `200 {"requests":[{key, airline, flight_number, date, origin, destination}], "fetches":[{url}]}`. `fetches` are adsb.lol URLs the Worker is waiting on, requested within the last minute. Long-polls up to `wait` seconds (20 at most) and records the relay as alive. Only the relay calls this. |
+| `POST` | `/v1/relay/results` | `{results?:[{key, status, body}], fetches?:[{url, status, body}]}` | `204`, or `400 invalid_request`. `body` is the raw response text from the airline or adsb.lol. |
 
 ## Flight phase
 

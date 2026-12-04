@@ -11,7 +11,7 @@ import {
 import type { FlightIdent } from "./ident";
 import type { AirlineFeed, FeedOptions } from "./relay";
 import { isAirborne } from "./status";
-import type { FlightStatus, UnixSeconds } from "./types";
+import type { AircraftPosition, Endpoint, FlightStatus, UnixSeconds } from "./types";
 
 export interface FlightLookup {
   search(ident: FlightIdent, date: string): Promise<FlightStatus[]>;
@@ -30,6 +30,28 @@ const SEARCH: FeedOptions = { maxAge: 60, waitMs: 15_000 };
 const REFRESH: FeedOptions = { maxAge: 60, waitMs: 20_000 };
 const SCHEDULE: FeedOptions = { maxAge: 6 * 3600, waitMs: 20_000 };
 
+function radians(degrees: number): number {
+  return (degrees * Math.PI) / 180;
+}
+
+function centralAngle(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }): number {
+  const dLat = radians(b.latitude - a.latitude);
+  const dLon = radians(b.longitude - a.longitude);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(radians(a.latitude)) * Math.cos(radians(b.latitude)) * Math.sin(dLon / 2) ** 2;
+  return 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+
+/** How far along the route the aircraft is, as the share of its flown plus remaining great-circle distance. */
+export function positionProgress(origin: Endpoint, position: AircraftPosition, destination: Endpoint): number | null {
+  if (origin.latitude === null || origin.longitude === null || destination.latitude === null || destination.longitude === null) {
+    return null;
+  }
+  const flown = centralAngle({ latitude: origin.latitude, longitude: origin.longitude }, position);
+  const remaining = centralAngle(position, { latitude: destination.latitude, longitude: destination.longitude });
+  if (flown + remaining === 0) return null;
+  return Math.max(0, Math.min(99, Math.round((flown / (flown + remaining)) * 100)));
+}
+
 export function createFlightLookup(feed: AirlineFeed, adsb: AdsbSources, now: UnixSeconds): FlightLookup {
   async function legs(query: AirlineQuery, options: FeedOptions): Promise<FlightStatus[]> {
     const body = await feed.status(query, options);
@@ -43,7 +65,13 @@ export function createFlightLookup(feed: AirlineFeed, adsb: AdsbSources, now: Un
         ? adsb.aircraftByCallsign(status.ident_icao)
         : adsb.aircraftByRegistration(status.registration));
       const position = aircraft.find((candidate) => candidate.position !== null)?.position ?? null;
-      return { ...status, position, aircraft_type: status.aircraft_type ?? aircraft[0]?.aircraftType ?? null };
+      const progress = position === null ? null : positionProgress(status.origin, position, status.destination);
+      return {
+        ...status,
+        position,
+        progress_percent: progress ?? status.progress_percent,
+        aircraft_type: status.aircraft_type ?? aircraft[0]?.aircraftType ?? null,
+      };
     } catch {
       return status;
     }

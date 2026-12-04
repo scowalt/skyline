@@ -29,7 +29,11 @@ search in `stealthfox` ([`relay/united_schedule.py`](relay/united_schedule.py)).
 Schedules are reused for six hours. Browser requests run one at a time.
 
 Live positions come from adsb.lol, by registration (United) or callsign
-(American and Delta). Airport names, coordinates and timezones are bundled in
+(American and Delta). adsb.lol also refuses Cloudflare's network, so the
+Worker queues those URLs in `url_fetches`, the relay fetches them from
+`api.adsb.lol` (and nowhere else), and the Worker waits up to 10 seconds and
+reuses an answer for 30. While a flight is airborne its `progress_percent` is
+the aircraft's share of the great-circle route, from that position. Airport names, coordinates and timezones are bundled in
 `src/airportData.ts`; `bun scripts/generate-airports.ts` regenerates it from
 [mwgg/Airports](https://github.com/mwgg/Airports).
 

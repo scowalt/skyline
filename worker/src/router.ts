@@ -322,13 +322,15 @@ async function removeLiveActivity(context: Context, _request: Request, url: URL,
 async function relayRequests(context: Context, _request: Request, url: URL): Promise<Response> {
   const waitSeconds = Number(url.searchParams.get("wait") ?? "0");
   const waitMs = Number.isFinite(waitSeconds) && waitSeconds > 0 ? waitSeconds * 1000 : 0;
-  return json({ requests: await waitForRelayRequests(context.env.DB, context.now, waitMs, context.sleep) });
+  return json(await waitForRelayRequests(context.env.DB, context.now, waitMs, context.sleep));
 }
 
 async function relayResults(context: Context, request: Request): Promise<Response> {
   const body = await readJson(request);
   const results = body.ok ? parseRelayResults(body.value) : null;
-  if (results === null) return invalid("Body must be {\"results\": [{\"key\", \"status\", \"body\"}]}.");
+  if (results === null) {
+    return invalid("Body must be {\"results\": [{\"key\", \"status\", \"body\"}], \"fetches\": [{\"url\", \"status\", \"body\"}]}.");
+  }
   await recordRelayResults(context.env.DB, results, context.now);
   return noContent();
 }

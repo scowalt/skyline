@@ -31,6 +31,13 @@ interface RelayResult {
   body: string;
 }
 
+/** The only origin the relay fetches arbitrary URLs from. Matches `RELAY_FETCH_ORIGIN` in src/relay.ts. */
+const FETCH_ORIGIN = "https://api.adsb.lol/";
+
+interface UrlFetch {
+  url: string;
+}
+
 const AIRLINE_TIMEOUT_SECONDS = 20;
 const STATUS_MARKER = "\n__skyline_status__";
 
@@ -165,6 +172,18 @@ async function worker(path: string, init: RequestInit = {}): Promise<Response> {
   return response;
 }
 
+async function fetchUrl({ url }: UrlFetch): Promise<Fetched> {
+  if (!url.startsWith(FETCH_ORIGIN)) return { status: 403, body: "" };
+  try {
+    const response = await curl(url, { headers: { "user-agent": "skyline-relay" } });
+    console.log(`${url} -> ${response.status}`);
+    return response;
+  } catch (error) {
+    console.error(`${url} failed`, error);
+    return { status: 0, body: "" };
+  }
+}
+
 const inFlight = new Set<string>();
 const BUSY_PAUSE_MS = 2_000;
 
@@ -179,16 +198,33 @@ async function deliver(request: RelayRequest): Promise<void> {
   }
 }
 
+async function deliverFetch(request: UrlFetch): Promise<void> {
+  try {
+    const { status, body } = await fetchUrl(request);
+    await worker("/v1/relay/results", { method: "POST", body: JSON.stringify({ fetches: [{ url: request.url, status, body }] }) });
+  } catch (error) {
+    console.error(`${request.url} not delivered`, error);
+  } finally {
+    inFlight.delete(request.url);
+  }
+}
+
 async function cycle(): Promise<void> {
-  const { requests } = (await (await worker(`/v1/relay/requests?wait=${LONG_POLL_SECONDS}`)).json()) as {
+  const { requests, fetches = [] } = (await (await worker(`/v1/relay/requests?wait=${LONG_POLL_SECONDS}`)).json()) as {
     requests: RelayRequest[];
+    fetches?: UrlFetch[];
   };
   const fresh = requests.filter((request) => !inFlight.has(request.key));
   for (const request of fresh) {
     inFlight.add(request.key);
     void deliver(request);
   }
-  if (requests.length > 0 && fresh.length === 0) await Bun.sleep(BUSY_PAUSE_MS);
+  const freshFetches = fetches.filter((request) => !inFlight.has(request.url));
+  for (const request of freshFetches) {
+    inFlight.add(request.url);
+    void deliverFetch(request);
+  }
+  if (requests.length + fetches.length > 0 && fresh.length + freshFetches.length === 0) await Bun.sleep(BUSY_PAUSE_MS);
 }
 
 if (API_TOKEN === "") throw new Error("SKYLINE_API_TOKEN is required");

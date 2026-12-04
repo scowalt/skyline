@@ -31,8 +31,8 @@ Skyline (`com.scowalt.skyline`) is a personal native iOS flight tracker inspired
 ```text
 ScoBot (email / chat) ──┐
                         ▼  Bearer token (HTTPS)
-iOS App (Skyline) ◄────► Cloudflare Worker ◄──── relay on beegent ────► united.com, aa.com, delta.com
-                             └─────────────────────► adsb.lol (positions)
+iOS App (Skyline) ◄────► Cloudflare Worker ◄──── relay on beegent ────► united.com, aa.com, delta.com,
+                                                                          adsb.lol (positions)
   ├─ SwiftUI App            ├─ D1 (SQLite)
   ├─ SkylineKit             ├─ Cron Trigger (adaptive polling)
   ├─ SkylineCore            └─ APNs HTTP/2 (ES256 JWT via Web Crypto)
