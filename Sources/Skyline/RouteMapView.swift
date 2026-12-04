@@ -25,7 +25,10 @@ struct RouteMapView: View {
         let fix = AircraftFix(status: status, at: now)
         let flown = Geo.greatCircle(origin, fix.coordinate, segments: 32).map(\.clCoordinate)
         let inboundPath: [CLLocationCoordinate2D] = {
-            guard let inOrigin = inbound?.origin.coordinate, let inDest = inbound?.destination.coordinate else { return [] }
+            guard phase.isPreDeparture,
+                  let inOrigin = inbound?.origin.coordinate,
+                  let inDest = inbound?.destination.coordinate
+            else { return [] }
             return Geo.greatCircle(inOrigin, inDest, segments: 24).map(\.clCoordinate)
         }()
         let allCoordinates = path + inboundPath

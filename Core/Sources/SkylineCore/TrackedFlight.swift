@@ -153,7 +153,7 @@ public struct TrackedFlight: Identifiable, Codable, Hashable, Sendable {
     }
 
     public func inboundAssessment(at now: Date) -> InboundAssessment? {
-        guard let status, let inbound else { return nil }
+        guard let status, let inbound, status.phase(at: now).isPreDeparture else { return nil }
         return InboundAssessment(flight: status, inbound: inbound, at: now)
     }
 }
