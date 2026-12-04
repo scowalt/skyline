@@ -129,3 +129,46 @@ private let sampleLayout = AirportLayout(
         #expect(layout.code == code)
     }
 }
+
+@Test func wayfindingExcludesSecurityCheckpointsInOtherTerminals() {
+    let now = Date()
+    var status = SampleFlights.delayedInbound(now: now).status!
+    status.origin = Endpoint(
+        code: "ORD",
+        name: "Chicago O'Hare",
+        coordinate: GeoPoint(latitude: 41.9742, longitude: -87.9073),
+        terminal: "1",
+        gate: "B14"
+    )
+    let userNearB14 = GeoPoint(latitude: 41.9809, longitude: -87.9065)
+
+    let plan = Wayfinding.plan(for: status, userLocation: userNearB14, at: now)!
+    #expect(plan.primary?.poi.title == "Gate B14")
+    #expect(!plan.items.contains { $0.poi.kind == .security })
+    #expect(plan.missingKinds.contains(.security))
+}
+
+@Test func wayfindingAnchorsSecurityToDepartureGateNotUserLocation() {
+    let now = Date()
+    var status = SampleFlights.delayedInbound(now: now).status!
+    status.origin = Endpoint(
+        code: "TST",
+        name: "Test Hub",
+        coordinate: GeoPoint(latitude: 41.9800, longitude: -87.9000),
+        terminal: "1",
+        gate: "B14"
+    )
+    let layout = AirportLayout(
+        code: "TST",
+        gates: [AirportGate(ref: "B14", lat: 41.9810, lon: -87.9065, level: 1)],
+        security: [
+            AirportNamedPOI(name: "T1 Security", lat: 41.9795, lon: -87.9060, level: 1),
+            AirportNamedPOI(name: "T5 Security", lat: 41.9747, lon: -87.8910, level: 1),
+        ]
+    )
+    let userAtT5 = GeoPoint(latitude: 41.9748, longitude: -87.8912)
+
+    let plan = Wayfinding.plan(for: status, userLocation: userAtT5, at: now, layout: layout)!
+    let securityTitles = plan.items.filter { $0.poi.kind == .security }.map(\.poi.title)
+    #expect(securityTitles == ["T1 Security"])
+}
