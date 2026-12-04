@@ -35,9 +35,9 @@ struct FlightHeroCard: View {
 
                 HStack(spacing: 8) {
                     CockpitMetricCell(label: "Dep Gate", value: status.origin.gate ?? "—")
+                    CockpitMetricCell(label: "Seat", value: flight.seat ?? "—")
                     CockpitMetricCell(label: "Arr Gate", value: status.destination.gate ?? "—")
                     CockpitMetricCell(label: "Bags", value: status.destination.baggageClaim ?? "—")
-                    CockpitMetricCell(label: "Seat", value: flight.seat ?? "—")
                 }
             } else {
                 Text("\(flight.flightDate.description) · waiting for the airline")

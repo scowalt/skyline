@@ -291,9 +291,9 @@ struct FlightDetailView: View {
 
             HStack(alignment: .top, spacing: 8) {
                 CockpitMetricCell(label: "Dep", value: terminalGate(status.origin))
+                CockpitMetricCell(label: "Seat", value: flight.seat ?? "—")
                 CockpitMetricCell(label: "Arr", value: terminalGate(status.destination))
                 CockpitMetricCell(label: "Bags", value: status.destination.baggageClaim ?? "—")
-                CockpitMetricCell(label: "Seat", value: flight.seat ?? "—")
             }
         }
         .padding(14)
