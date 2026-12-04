@@ -128,6 +128,71 @@ private let now = Date.iso("2026-12-01T18:00:00Z")
     #expect(landed.headline == "Your plane has landed")
 }
 
+@Test func inboundAssessmentIsNilOnceFlightDepartsOrCancels() throws {
+    let base = SampleFlights.delayedInbound(now: now)
+    var inbound = try #require(base.inbound)
+    inbound.times.gateArrival.actual = now.addingTimeInterval(-45 * 60)
+
+    func flight(mutating mutate: (inout FlightStatus) -> Void) -> TrackedFlight {
+        var copy = base
+        var status = copy.status!
+        mutate(&status)
+        copy.status = status
+        copy.inbound = inbound
+        return copy
+    }
+
+    // Pre-departure: scheduled and boarding keep the assessment.
+    let scheduled = flight { _ in }
+    #expect(scheduled.phase(at: now) == .scheduled)
+    #expect(scheduled.inboundAssessment(at: now)?.verdict == .atGate)
+
+    let boarding = flight { status in
+        status.airlineBoardingTime = nil
+        status.times.gateDeparture.scheduled = now.addingTimeInterval(20 * 60)
+        status.times.gateDeparture.estimated = nil
+    }
+    #expect(boarding.phase(at: now) == .boarding)
+    #expect(boarding.inboundAssessment(at: now)?.verdict == .atGate)
+
+    // Once departed or cancelled, inbound plane status is no longer relevant.
+    let taxiing = flight { $0.times.gateDeparture.actual = now.addingTimeInterval(-5 * 60) }
+    #expect(taxiing.phase(at: now) == .taxiing)
+    #expect(taxiing.inboundAssessment(at: now) == nil)
+
+    let enRoute = flight {
+        $0.times.gateDeparture.actual = now.addingTimeInterval(-30 * 60)
+        $0.times.takeoff.actual = now.addingTimeInterval(-20 * 60)
+    }
+    #expect(enRoute.phase(at: now) == .enRoute)
+    #expect(enRoute.inboundAssessment(at: now) == nil)
+
+    let landed = flight {
+        $0.times.gateDeparture.actual = now.addingTimeInterval(-90 * 60)
+        $0.times.takeoff.actual = now.addingTimeInterval(-80 * 60)
+        $0.times.landing.actual = now.addingTimeInterval(-5 * 60)
+    }
+    #expect(landed.phase(at: now) == .landed)
+    #expect(landed.inboundAssessment(at: now) == nil)
+
+    let arrived = flight {
+        $0.times.gateDeparture.actual = now.addingTimeInterval(-90 * 60)
+        $0.times.takeoff.actual = now.addingTimeInterval(-80 * 60)
+        $0.times.landing.actual = now.addingTimeInterval(-10 * 60)
+        $0.times.gateArrival.actual = now.addingTimeInterval(-2 * 60)
+    }
+    #expect(arrived.phase(at: now) == .arrived)
+    #expect(arrived.inboundAssessment(at: now) == nil)
+
+    let cancelled = flight { $0.cancelled = true }
+    #expect(cancelled.phase(at: now) == .cancelled)
+    #expect(cancelled.inboundAssessment(at: now) == nil)
+
+    let diverted = flight { $0.diverted = true }
+    #expect(diverted.phase(at: now) == .diverted)
+    #expect(diverted.inboundAssessment(at: now) == nil)
+}
+
 @Test func demoDataCoversEveryHeadlineState() {
     let phases = SampleFlights.all(now: now).map { $0.phase(at: now) }
     #expect(phases == [.enRoute, .scheduled, .scheduled, .arrived])

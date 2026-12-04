@@ -31,6 +31,10 @@ public enum FlightPhase: String, Codable, Hashable, Sendable, CaseIterable {
         }
     }
 
+    public var isPreDeparture: Bool {
+        self == .scheduled || self == .boarding
+    }
+
     public var isInProgress: Bool {
         switch self {
         case .boarding, .taxiing, .enRoute, .landed, .diverted: true

@@ -79,7 +79,7 @@ struct FlightDetailView: View {
 
                             if let inbound = flight.inboundAssessment(at: now) {
                                 InboundCard(assessment: inbound, departure: status.origin)
-                            } else if status.inboundFAFlightID != nil {
+                            } else if status.inboundFAFlightID != nil, status.phase(at: now).isPreDeparture {
                                 HStack(spacing: 8) {
                                     Image(systemName: "clock")
                                         .foregroundStyle(CockpitTheme.muted)
