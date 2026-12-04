@@ -39,7 +39,7 @@ actor AirportPOISearch {
         }
 
         if missing.contains(.security) {
-            let gateCoord = plan.items.first(where: { $0.poi.kind == .gate })?.coordinate
+            let gateCoord = plan.items.first(where: { $0.poi.kind == .gate })?.poi.coordinate
             let secAnchor = gateCoord ?? center
             let secRegion = MKCoordinateRegion(
                 center: CLLocationCoordinate2D(latitude: secAnchor.latitude, longitude: secAnchor.longitude),
