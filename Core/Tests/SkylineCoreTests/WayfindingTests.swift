@@ -172,3 +172,49 @@ private let sampleLayout = AirportLayout(
     let securityTitles = plan.items.filter { $0.poi.kind == .security }.map(\.poi.title)
     #expect(securityTitles == ["T1 Security"])
 }
+
+@Test func wayfindingExcludesBaggageClaimsInOtherTerminals() {
+    let now = Date()
+    var status = SampleFlights.inFlight(now: now).status!
+    status.destination = Endpoint(
+        code: "EWR",
+        name: "Newark Liberty",
+        coordinate: GeoPoint(latitude: 40.6895, longitude: -74.1745),
+        terminal: "A",
+        gate: "A15",
+        baggageClaim: "Carousel 3"
+    )
+    let userNearA15 = GeoPoint(latitude: 40.6834, longitude: -74.1832)
+
+    let plan = Wayfinding.plan(for: status, userLocation: userNearA15, at: now)!
+    #expect(plan.context.role == .arrival)
+    #expect(plan.primary?.poi.title == "Gate A15")
+    #expect(!plan.items.contains { $0.poi.kind == .baggage })
+    #expect(plan.missingKinds.contains(.baggage))
+}
+
+@Test func wayfindingAnchorsBaggageToArrivalGateNotUserLocation() {
+    let now = Date()
+    var status = SampleFlights.inFlight(now: now).status!
+    status.destination = Endpoint(
+        code: "TST",
+        name: "Test Hub",
+        coordinate: GeoPoint(latitude: 41.9800, longitude: -87.9000),
+        terminal: "1",
+        gate: "B14",
+        baggageClaim: "3"
+    )
+    let layout = AirportLayout(
+        code: "TST",
+        gates: [AirportGate(ref: "B14", lat: 41.9810, lon: -87.9065, level: 1)],
+        baggage: [
+            AirportBaggageClaim(name: "T5 Baggage Claim", ref: "3", lat: 41.9747, lon: -87.8910, level: 0),
+            AirportBaggageClaim(name: "T1 Baggage Claim", ref: "3", lat: 41.9795, lon: -87.9060, level: 0),
+        ]
+    )
+    let userAtT5 = GeoPoint(latitude: 41.9748, longitude: -87.8912)
+
+    let plan = Wayfinding.plan(for: status, userLocation: userAtT5, at: now, layout: layout)!
+    let baggageSubtitles = plan.items.filter { $0.poi.kind == .baggage }.compactMap(\.poi.subtitle)
+    #expect(baggageSubtitles == ["T1 Baggage Claim"])
+}

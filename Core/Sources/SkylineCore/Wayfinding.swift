@@ -440,6 +440,7 @@ public enum AirportRouter {
 
 public enum Wayfinding {
     private static let maxGateToSecurityMeters = 800.0
+    private static let maxGateToBaggageMeters = 800.0
 
     public static func plan(
         for status: FlightStatus,
@@ -475,7 +476,6 @@ public enum Wayfinding {
         }
 
         // 2. Security (departure only)
-        let landmarkAnchor = context.userLocation ?? gatePOI?.coordinate ?? endpoint.coordinate
         if context.role == .departure {
             let securityAnchor = gatePOI?.coordinate ?? context.userLocation ?? endpoint.coordinate
             let isPlausibleSecurity: (GeoPoint) -> Bool = { coord in
@@ -554,7 +554,12 @@ public enum Wayfinding {
 
         // 5. Baggage claim (arrival only)
         if context.role == .arrival {
-            let claims = resolvedLayout?.baggage ?? []
+            let baggageAnchor = gatePOI?.coordinate ?? context.userLocation ?? endpoint.coordinate
+            let isPlausibleBaggage: (GeoPoint) -> Bool = { coord in
+                guard let gateCoord = gatePOI?.coordinate, endpoint.terminalKey != nil else { return true }
+                return Geo.distanceMeters(gateCoord, coord) <= maxGateToBaggageMeters
+            }
+            let claims = (resolvedLayout?.baggage ?? []).filter { isPlausibleBaggage($0.coordinate) }
             if let bagRef = endpoint.baggageClaim?.uppercased(),
                let matched = claims.first(where: { $0.ref?.uppercased() == bagRef || $0.name.uppercased().contains(bagRef) }) {
                 pois.append(AirportPOI(
@@ -567,7 +572,7 @@ public enum Wayfinding {
                     source: .bundledOSM
                 ))
             } else if let nearest = claims.sorted(by: { a, b in
-                guard let refPoint = landmarkAnchor else { return a.name < b.name }
+                guard let refPoint = baggageAnchor else { return a.name < b.name }
                 return Geo.distanceMeters(refPoint, a.coordinate) < Geo.distanceMeters(refPoint, b.coordinate)
             }).first {
                 let title = endpoint.baggageClaim.map { "Carousel \($0)" } ?? nearest.name
@@ -580,7 +585,7 @@ public enum Wayfinding {
                     level: nearest.level,
                     source: .bundledOSM
                 ))
-            } else if let mkBag = extraPOIs.first(where: { $0.kind == .baggage }) {
+            } else if let mkBag = extraPOIs.first(where: { $0.kind == .baggage && isPlausibleBaggage($0.coordinate) }) {
                 pois.append(mkBag)
             }
         }
