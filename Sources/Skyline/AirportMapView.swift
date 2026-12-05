@@ -135,18 +135,3 @@ extension AirportPOIKind {
         }
     }
 }
-
-extension AirportPOI {
-    var shortPinLabel: String {
-        switch kind {
-        case .gate:
-            title.replacingOccurrences(of: "Gate ", with: "")
-        case .security:
-            "SEC"
-        case .lounge:
-            "LOUNGE"
-        case .baggage:
-            title.replacingOccurrences(of: "Carousel ", with: "BAG ")
-        }
-    }
-}

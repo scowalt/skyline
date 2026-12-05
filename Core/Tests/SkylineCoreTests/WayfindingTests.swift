@@ -255,17 +255,39 @@ private let sampleLayout = AirportLayout(
         let matched = arrivalPlan(baggageClaim: raw, layout: matchedLayout).primary!.poi
         #expect(matched.kind == .baggage)
         #expect(matched.title == "Carousel 3")
+        #expect(matched.shortPinLabel == "BAG 3")
         #expect(matched.subtitle == "Baggage Claim 3")
 
         let generic = arrivalPlan(baggageClaim: raw, layout: genericLayout).primary!.poi
         #expect(generic.kind == .baggage)
         #expect(generic.title == "Carousel 3")
+        #expect(generic.shortPinLabel == "BAG 3")
     }
 
     let carousel2 = arrivalPlan(baggageClaim: "Carousel 2", layout: matchedLayout).primary!.poi
     #expect(carousel2.title == "Carousel 2")
+    #expect(carousel2.shortPinLabel == "BAG 2")
     #expect(carousel2.subtitle == "Baggage Claim Carousel 2")
 
     let emptyPrefix = arrivalPlan(baggageClaim: "Carousel", layout: genericLayout).primary!.poi
     #expect(emptyPrefix.title == "Baggage Claim")
+    #expect(emptyPrefix.shortPinLabel == "Baggage Claim")
+}
+
+@Test func baggageClaimTitleAndPinLabelAvoidDuplicatePrefixes() {
+    #expect(Wayfinding.baggageClaimTitle("3") == "Carousel 3")
+    #expect(Wayfinding.baggageClaimTitle("Carousel 3") == "Carousel 3")
+    #expect(Wayfinding.baggageClaimTitle("Carousel D4") == "Carousel D4")
+    #expect(Wayfinding.baggageClaimTitle("  carousel   31  ") == "Carousel 31")
+    #expect(Wayfinding.baggageClaimTitle("Carousel Carousel 3") == "Carousel 3")
+    #expect(Wayfinding.baggageClaimTitle("Carousel") == nil)
+    #expect(Wayfinding.baggageClaimTitle("   ") == nil)
+
+    let point = GeoPoint(latitude: 40.0, longitude: -74.0)
+    #expect(AirportPOI(id: "1", kind: .baggage, title: "Carousel 3", coordinate: point, source: .bundledOSM).shortPinLabel == "BAG 3")
+    #expect(AirportPOI(id: "2", kind: .baggage, title: "Carousel Carousel 3", coordinate: point, source: .mapKit).shortPinLabel == "BAG 3")
+    #expect(AirportPOI(id: "3", kind: .baggage, title: "Baggage Claim", coordinate: point, source: .bundledOSM).shortPinLabel == "Baggage Claim")
+    #expect(AirportPOI(id: "4", kind: .gate, title: "Gate F14", coordinate: point, source: .bundledOSM).shortPinLabel == "F14")
+    #expect(AirportPOI(id: "5", kind: .security, title: "T3 Security", coordinate: point, source: .bundledOSM).shortPinLabel == "SEC")
+    #expect(AirportPOI(id: "6", kind: .lounge, title: "Centurion Lounge", coordinate: point, source: .bundledOSM).shortPinLabel == "LOUNGE")
 }
