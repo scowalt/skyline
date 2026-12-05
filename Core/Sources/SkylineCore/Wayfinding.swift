@@ -51,6 +51,25 @@ public struct AirportPOI: Identifiable, Hashable, Sendable {
         self.source = source
         self.badges = badges
     }
+
+    public var shortPinLabel: String {
+        switch kind {
+        case .gate:
+            title.replacingOccurrences(of: "Gate ", with: "")
+        case .security:
+            "SEC"
+        case .lounge:
+            "LOUNGE"
+        case .baggage:
+            title
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .replacingOccurrences(
+                    of: #"^(?:carousel\s+)+"#,
+                    with: "BAG ",
+                    options: [.regularExpression, .caseInsensitive]
+                )
+        }
+    }
 }
 
 public enum WalkEstimateMethod: String, Hashable, Sendable {
@@ -560,12 +579,14 @@ public enum Wayfinding {
                 return Geo.distanceMeters(gateCoord, coord) <= maxGateToBaggageMeters
             }
             let claims = (resolvedLayout?.baggage ?? []).filter { isPlausibleBaggage($0.coordinate) }
-            if let bagRef = endpoint.baggageClaim?.uppercased(),
-               let matched = claims.first(where: { $0.ref?.uppercased() == bagRef || $0.name.uppercased().contains(bagRef) }) {
+            let bagRef = endpoint.baggageClaim.flatMap(Self.normalizeBaggageClaim)
+            let bagTitle = endpoint.baggageClaim.flatMap(Self.baggageClaimTitle)
+            if let bagRef, let bagTitle,
+               let matched = claims.first(where: { Self.matchesBaggageClaim($0, ref: bagRef) }) {
                 pois.append(AirportPOI(
-                    id: "bag-\(endpoint.code)-\(bagRef)",
+                    id: "bag-\(endpoint.code)-\(bagRef.uppercased())",
                     kind: .baggage,
-                    title: "Carousel \(bagRef)",
+                    title: bagTitle,
                     subtitle: matched.name,
                     coordinate: matched.coordinate,
                     level: matched.level,
@@ -575,11 +596,10 @@ public enum Wayfinding {
                 guard let refPoint = baggageAnchor else { return a.name < b.name }
                 return Geo.distanceMeters(refPoint, a.coordinate) < Geo.distanceMeters(refPoint, b.coordinate)
             }).first {
-                let title = endpoint.baggageClaim.map { "Carousel \($0)" } ?? nearest.name
                 pois.append(AirportPOI(
                     id: "bag-\(endpoint.code)-\(nearest.name)",
                     kind: .baggage,
-                    title: title,
+                    title: bagTitle ?? nearest.name,
                     subtitle: nearest.level.map { "Level \($0)" } ?? nearest.name,
                     coordinate: nearest.coordinate,
                     level: nearest.level,
@@ -650,6 +670,26 @@ public enum Wayfinding {
             return nil
         }
         return String(text[range])
+    }
+
+    public static func normalizeBaggageClaim(_ raw: String) -> String? {
+        let stripped = raw
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: #"^(?:carousel(?:\s+|$))+"#, with: "", options: [.regularExpression, .caseInsensitive])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return stripped.isEmpty ? nil : stripped
+    }
+
+    public static func baggageClaimTitle(_ raw: String) -> String? {
+        normalizeBaggageClaim(raw).map { "Carousel \($0)" }
+    }
+
+    private static func matchesBaggageClaim(_ claim: AirportBaggageClaim, ref: String) -> Bool {
+        if claim.ref?.uppercased() == ref.uppercased() {
+            return true
+        }
+        let pattern = #"(?<![A-Za-z0-9])"# + NSRegularExpression.escapedPattern(for: ref) + #"(?![A-Za-z0-9])"#
+        return claim.name.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
 }
 

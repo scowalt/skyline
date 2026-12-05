@@ -69,9 +69,10 @@ actor AirportPOISearch {
             )
             let maxDistance = (gateCoord != nil && plan.context.endpoint.terminalKey != nil) ? 800.0 : 3000.0
             let terminalPrefix = plan.context.endpoint.terminalKey.map { "Terminal \($0) " } ?? ""
-            let bagQuery = plan.context.endpoint.baggageClaim.map { "\(terminalPrefix)Baggage Claim \($0) \(code)" } ?? "\(terminalPrefix)Baggage Claim \(code)"
+            let bagRef = plan.context.endpoint.baggageClaim.flatMap(Wayfinding.normalizeBaggageClaim)
+            let bagQuery = bagRef.map { "\(terminalPrefix)Baggage Claim \($0) \(code)" } ?? "\(terminalPrefix)Baggage Claim \(code)"
             if let item = await firstMatch(query: bagQuery, in: bagRegion, near: bagAnchor, maxDistance: maxDistance) {
-                let title = plan.context.endpoint.baggageClaim.map { "Carousel \($0)" } ?? (item.name ?? "Baggage Claim")
+                let title = plan.context.endpoint.baggageClaim.flatMap(Wayfinding.baggageClaimTitle) ?? (item.name ?? "Baggage Claim")
                 results.append(AirportPOI(
                     id: "mk-bag-\(code)",
                     kind: .baggage,

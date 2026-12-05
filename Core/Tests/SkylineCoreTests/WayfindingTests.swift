@@ -218,3 +218,76 @@ private let sampleLayout = AirportLayout(
     let baggageSubtitles = plan.items.filter { $0.poi.kind == .baggage }.compactMap(\.poi.subtitle)
     #expect(baggageSubtitles == ["T1 Baggage Claim"])
 }
+
+@Test func wayfindingNormalizesBaggageClaimCarouselPrefix() {
+    let now = Date()
+    let matchedLayout = AirportLayout(
+        code: "TST",
+        gates: [AirportGate(ref: "A1", lat: 40.0010, lon: -74.0010, level: 1)],
+        baggage: [
+            AirportBaggageClaim(name: "Baggage Claim Carousel 12", ref: nil, lat: 40.0012, lon: -74.0012, level: 0),
+            AirportBaggageClaim(name: "Baggage Claim Carousel 2", ref: nil, lat: 40.0013, lon: -74.0013, level: 0),
+            AirportBaggageClaim(name: "Baggage Claim 3", ref: "3", lat: 40.0014, lon: -74.0014, level: 0),
+        ]
+    )
+    let genericLayout = AirportLayout(
+        code: "TST",
+        gates: [AirportGate(ref: "A1", lat: 40.0010, lon: -74.0010, level: 1)],
+        baggage: [
+            AirportBaggageClaim(name: "Baggage Claim", ref: nil, lat: 40.0014, lon: -74.0014, level: 0),
+        ]
+    )
+
+    func arrivalPlan(baggageClaim: String?, layout: AirportLayout) -> WayfindingPlan {
+        var status = SampleFlights.inFlight(now: now).status!
+        status.destination = Endpoint(
+            code: "TST",
+            name: "Test Hub",
+            coordinate: GeoPoint(latitude: 40.0000, longitude: -74.0000),
+            terminal: "A",
+            gate: "A1",
+            baggageClaim: baggageClaim
+        )
+        return Wayfinding.plan(for: status, userLocation: nil, at: now, layout: layout)!
+    }
+
+    for raw in ["3", "Carousel 3", "carousel 3", "CAROUSEL 3", "  Carousel   3  ", "Carousel Carousel 3"] {
+        let matched = arrivalPlan(baggageClaim: raw, layout: matchedLayout).primary!.poi
+        #expect(matched.kind == .baggage)
+        #expect(matched.title == "Carousel 3")
+        #expect(matched.shortPinLabel == "BAG 3")
+        #expect(matched.subtitle == "Baggage Claim 3")
+
+        let generic = arrivalPlan(baggageClaim: raw, layout: genericLayout).primary!.poi
+        #expect(generic.kind == .baggage)
+        #expect(generic.title == "Carousel 3")
+        #expect(generic.shortPinLabel == "BAG 3")
+    }
+
+    let carousel2 = arrivalPlan(baggageClaim: "Carousel 2", layout: matchedLayout).primary!.poi
+    #expect(carousel2.title == "Carousel 2")
+    #expect(carousel2.shortPinLabel == "BAG 2")
+    #expect(carousel2.subtitle == "Baggage Claim Carousel 2")
+
+    let emptyPrefix = arrivalPlan(baggageClaim: "Carousel", layout: genericLayout).primary!.poi
+    #expect(emptyPrefix.title == "Baggage Claim")
+    #expect(emptyPrefix.shortPinLabel == "Baggage Claim")
+}
+
+@Test func baggageClaimTitleAndPinLabelAvoidDuplicatePrefixes() {
+    #expect(Wayfinding.baggageClaimTitle("3") == "Carousel 3")
+    #expect(Wayfinding.baggageClaimTitle("Carousel 3") == "Carousel 3")
+    #expect(Wayfinding.baggageClaimTitle("Carousel D4") == "Carousel D4")
+    #expect(Wayfinding.baggageClaimTitle("  carousel   31  ") == "Carousel 31")
+    #expect(Wayfinding.baggageClaimTitle("Carousel Carousel 3") == "Carousel 3")
+    #expect(Wayfinding.baggageClaimTitle("Carousel") == nil)
+    #expect(Wayfinding.baggageClaimTitle("   ") == nil)
+
+    let point = GeoPoint(latitude: 40.0, longitude: -74.0)
+    #expect(AirportPOI(id: "1", kind: .baggage, title: "Carousel 3", coordinate: point, source: .bundledOSM).shortPinLabel == "BAG 3")
+    #expect(AirportPOI(id: "2", kind: .baggage, title: "Carousel Carousel 3", coordinate: point, source: .mapKit).shortPinLabel == "BAG 3")
+    #expect(AirportPOI(id: "3", kind: .baggage, title: "Baggage Claim", coordinate: point, source: .bundledOSM).shortPinLabel == "Baggage Claim")
+    #expect(AirportPOI(id: "4", kind: .gate, title: "Gate F14", coordinate: point, source: .bundledOSM).shortPinLabel == "F14")
+    #expect(AirportPOI(id: "5", kind: .security, title: "T3 Security", coordinate: point, source: .bundledOSM).shortPinLabel == "SEC")
+    #expect(AirportPOI(id: "6", kind: .lounge, title: "Centurion Lounge", coordinate: point, source: .bundledOSM).shortPinLabel == "LOUNGE")
+}
