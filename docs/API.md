@@ -205,11 +205,11 @@ The test vectors are in `fixtures/schedule-cases.json`.
 Alerts use `apns-push-type: alert` and `apns-topic: com.scowalt.skyline`.
 
 ```json
-{ "aps": { "alert": { "title": "UA123 gate change", "body": "Now departing from gate F14 (was F12)." }, "sound": "default", "thread-id": "flt_3k9x2m" }, "flight_id": "flt_3k9x2m", "kind": "gate_change" }
+{ "aps": { "alert": { "title": "UA123 terminal change", "body": "Now departing from terminal 1 (was 3)." }, "sound": "default", "thread-id": "flt_3k9x2m" }, "flight_id": "flt_3k9x2m", "kind": "terminal_change" }
 ```
 
-`kind` is one of `gate_change`, `terminal_change`, `delay`, `inbound_delay`,
-`check_in`, `boarding`, `landed`, `cancelled`, `diverted`. A `cancelled` alert
+`kind` is one of `terminal_change`, `delay`, `inbound_delay`, `check_in`,
+`boarding`, `landed`, `cancelled`, `diverted`. A `cancelled` alert
 also sets `aps.category` to `FLIGHT_CANCELLED`, whose "Move to Another Flight"
 action opens the flight with its move sheet up.
 

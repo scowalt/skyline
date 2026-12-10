@@ -4,7 +4,6 @@ import { HOUR, MINUTE, clockTime, describeDuration, toSeconds } from "./time";
 import type { DelayBaselines, Endpoint, FlightStatus, UnixSeconds } from "./types";
 
 export type AlertKind =
-  | "gate_change"
   | "terminal_change"
   | "delay"
   | "inbound_delay"
@@ -45,40 +44,21 @@ function sentence(text: string): string {
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 }
 
-function endpointAlerts(
+function terminalChange(
   ident: string,
   side: Side,
   previous: Endpoint | null,
   next: Endpoint,
 ): Alert[] {
-  const alerts: Alert[] = [];
-  const verb = sideVerb[side];
-  const previousGate = previous?.gate ?? null;
-  if (next.gate !== null && previousGate !== null && next.gate !== previousGate) {
-    alerts.push({
-      kind: "gate_change",
-      key: `gate:${side}:${previousGate}>${next.gate}`,
-      title: `${ident} gate change`,
-      body: sentence(`now ${verb} gate ${next.gate} (was ${previousGate})`),
-    });
-  } else if (next.gate !== null && previous !== null && previousGate === null) {
-    alerts.push({
-      kind: "gate_change",
-      key: `gate:${side}:>${next.gate}`,
-      title: `${ident} gate assigned`,
-      body: sentence(`${verb} gate ${next.gate}`),
-    });
-  }
   const previousTerminal = previous?.terminal ?? null;
-  if (next.terminal !== null && previousTerminal !== null && terminalName(next.terminal) !== terminalName(previousTerminal)) {
-    alerts.push({
-      kind: "terminal_change",
-      key: `terminal:${side}:${previousTerminal}>${next.terminal}`,
-      title: `${ident} terminal change`,
-      body: sentence(`now ${verb} terminal ${next.terminal} (was ${previousTerminal})`),
-    });
-  }
-  return alerts;
+  if (next.terminal === null || previousTerminal === null) return [];
+  if (terminalName(next.terminal) === terminalName(previousTerminal)) return [];
+  return [{
+    kind: "terminal_change",
+    key: `terminal:${side}:${previousTerminal}>${next.terminal}`,
+    title: `${ident} terminal change`,
+    body: sentence(`now ${sideVerb[side]} terminal ${next.terminal} (was ${previousTerminal})`),
+  }];
 }
 
 function lateness(seconds: number): string {
@@ -183,12 +163,10 @@ export function statusAlerts({ previous, next, inbound, now, baselines }: Status
   }
 
   if (next.times.out.actual === null) {
-    alerts.push(...endpointAlerts(next.ident, "origin", previous?.origin ?? null, next.origin));
+    alerts.push(...terminalChange(next.ident, "origin", previous?.origin ?? null, next.origin));
   }
   if (next.times.in.actual === null) {
-    alerts.push(
-      ...endpointAlerts(next.ident, "destination", previous?.destination ?? null, next.destination),
-    );
+    alerts.push(...terminalChange(next.ident, "destination", previous?.destination ?? null, next.destination));
   }
 
   const departure = departureDelay(next, baselines.departure);

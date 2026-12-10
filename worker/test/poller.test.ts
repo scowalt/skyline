@@ -82,19 +82,20 @@ describe("alerts", () => {
     ]);
   });
 
-  test("a gate change two hours out alerts with the old and new gate", async () => {
+  test("a gate change alerts nobody; a terminal change alerts with the old and new terminal", async () => {
     const { harness } = await trackedFlight();
-    harness.setLeg(ua123({ gateOrigin: "F14" }));
+    harness.setLeg(ua123({ gateOrigin: "F14", terminalOrigin: "1" }));
     harness.advanceTo(TWO_HOURS_OUT);
     await harness.tick();
-    expect(alertPushes(harness).filter((push) => push.kind === "gate_change")).toEqual([
+    expect(alertPushes(harness).filter((push) => push.kind === "terminal_change")).toEqual([
       {
         token: "phone-alerts",
-        kind: "gate_change",
-        title: "UA123 gate change",
-        body: "Now departing from gate F14 (was F12).",
+        kind: "terminal_change",
+        title: "UA123 terminal change",
+        body: "Now departing from terminal 1 (was 3).",
       },
     ]);
+    expect(alertPushes(harness).some((push) => String(push.title).includes("gate"))).toBe(false);
   });
 
   test("a 25 minute departure delay alerts with the new time", async () => {
@@ -180,7 +181,7 @@ describe("alerts", () => {
 
   test("without APNs secrets alerts are recorded but nothing is pushed", async () => {
     const { harness, flightId } = await trackedFlight({ apns: false });
-    harness.setLeg(ua123({ gateOrigin: "F14" }));
+    harness.setLeg(ua123({ terminalOrigin: "1" }));
     harness.advanceTo(TWO_HOURS_OUT);
     await harness.tick();
     expect(harness.pushes()).toEqual([]);
@@ -188,7 +189,7 @@ describe("alerts", () => {
       .query<{ alert_key: string }, [string]>("SELECT alert_key FROM sent_alerts WHERE flight_id = ? ORDER BY alert_key")
       .all(flightId)
       .map((row) => row.alert_key);
-    expect(keys).toEqual(["check_in", "gate:origin:F12>F14", "la_start"]);
+    expect(keys).toEqual(["check_in", "la_start", "terminal:origin:3>1"]);
   });
 });
 

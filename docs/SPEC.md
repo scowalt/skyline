@@ -11,7 +11,7 @@ Skyline (`com.scowalt.skyline`) is a personal native iOS flight tracker inspired
   - Lock Screen and Dynamic Island Live Activity for active flights (boarding countdown, in-flight progress, gate/ETA) updated via APNs ActivityKit push tokens.
   - Home Screen (small, medium) and Lock Screen (inline, rectangular) Up Next flight widgets sharing an App Group snapshot store (`group.com.scowalt.skyline`).
 - **Push Notifications (APNs)**:
-  - Departure/arrival gate or terminal changes
+  - Departure/arrival terminal changes (gate changes show in the app and Live Activity without a push)
   - Estimated departure/arrival delay shifts (≥10 min) or inbound aircraft delays
   - 24-hour check-in open and boarding start reminders
   - Touchdown with arrival gate and baggage carousel

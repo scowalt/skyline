@@ -18,32 +18,21 @@ function run(overrides: Partial<StatusAlertInput> & { next: FlightStatus }) {
   });
 }
 
-describe("gate and terminal changes", () => {
-  test("alerts on a departure gate change", () => {
-    const { alerts } = run({ next: scheduledStatus({ origin: { gate: "F14" } }) });
-    expect(alerts).toEqual([
-      { kind: "gate_change", key: "gate:origin:F12>F14", title: "UA123 gate change", body: "Now departing from gate F14 (was F12)." },
-    ]);
-  });
-
-  test("alerts on arrival gate and terminal changes", () => {
+describe("terminal changes", () => {
+  test("alerts on an arrival terminal change", () => {
     const { alerts } = run({ next: scheduledStatus({ destination: { gate: "A3", terminal: "A" } }) });
-    expect(alerts.map((alert) => [alert.kind, alert.body])).toEqual([
-      ["gate_change", "Now arriving at gate A3 (was C71)."],
-      ["terminal_change", "Now arriving at terminal A (was C)."],
+    expect(alerts).toEqual([
+      { kind: "terminal_change", key: "terminal:destination:C>A", title: "UA123 terminal change", body: "Now arriving at terminal A (was C)." },
     ]);
   });
 
-  test("ignores a gate that disappears", () => {
-    expect(run({ next: scheduledStatus({ origin: { gate: null } }) }).alerts).toEqual([]);
+  test("ignores a gate change within the same terminal", () => {
+    expect(run({ next: scheduledStatus({ origin: { gate: "F14" } }) }).alerts).toEqual([]);
   });
 
-  test("announces a first gate as soon as the airline posts it", () => {
+  test("ignores a first gate the airline posts", () => {
     const previous = scheduledStatus({ origin: { gate: null } });
-    const next = scheduledStatus();
-    expect(run({ previous, next, now: at("2026-11-29T15:00:00Z") }).alerts).toEqual([
-      { kind: "gate_change", key: "gate:origin:>F12", title: "UA123 gate assigned", body: "Departing from gate F12." },
-    ]);
+    expect(run({ previous, next: scheduledStatus(), now: at("2026-11-29T15:00:00Z") }).alerts).toEqual([]);
   });
 
   test("ignores a terminal that only changes spelling", () => {
@@ -52,14 +41,9 @@ describe("gate and terminal changes", () => {
     expect(run({ previous, next }).alerts.filter((alert) => alert.kind === "terminal_change")).toEqual([]);
   });
 
-  test("does not announce a gate on a flight's first status", () => {
-    const alerts = run({ previous: null, next: scheduledStatus() }).alerts;
-    expect(alerts.filter((alert) => alert.kind === "gate_change")).toEqual([]);
-  });
-
-  test("stops watching the departure gate after pushback", () => {
-    const next = scheduledStatus({ origin: { gate: "F14" }, times: { out: { actual: "2026-12-01T18:02:00Z" } } });
-    expect(run({ next }).alerts.filter((alert) => alert.kind === "gate_change")).toEqual([]);
+  test("stops watching the departure terminal after pushback", () => {
+    const next = scheduledStatus({ origin: { terminal: "7" }, times: { out: { actual: "2026-12-01T18:02:00Z" } } });
+    expect(run({ next }).alerts.filter((alert) => alert.kind === "terminal_change")).toEqual([]);
   });
 });
 
@@ -225,7 +209,7 @@ describe("alertPayload", () => {
     const cancelled = alertPayload("flt_1", { kind: "cancelled", key: "cancelled", title: "t", body: "b" });
     expect(cancelled.aps).toMatchObject({ category: "FLIGHT_CANCELLED", "thread-id": "flt_1" });
     expect(cancelled).toMatchObject({ flight_id: "flt_1", kind: "cancelled" });
-    const gate = alertPayload("flt_1", { kind: "gate_change", key: "g", title: "t", body: "b" });
-    expect("category" in gate.aps).toBe(false);
+    const terminal = alertPayload("flt_1", { kind: "terminal_change", key: "t", title: "t", body: "b" });
+    expect("category" in terminal.aps).toBe(false);
   });
 });
