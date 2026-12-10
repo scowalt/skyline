@@ -1,4 +1,5 @@
 import type { Context, Env } from "../../src/context";
+import { runCronTick } from "../../src/heartbeat";
 import { runPollerTick } from "../../src/poller";
 import { handleRequest } from "../../src/router";
 import type { TrackedFlight } from "../../src/types";
@@ -43,7 +44,7 @@ export class Harness {
     });
   }
 
-  static async create(options: { now: string; apns?: boolean }): Promise<Harness> {
+  static async create(options: { now: string; apns?: boolean; env?: Partial<Env> }): Promise<Harness> {
     const db = new D1Shim();
     const env: Env = {
       DB: db.asD1(),
@@ -52,6 +53,7 @@ export class Harness {
       ...(options.apns === false
         ? {}
         : { APNS_KEY_ID: "KEY1234567", APNS_TEAM_ID: "TEAM123456", APNS_PRIVATE_KEY: (await generateSigningKey()).pem }),
+      ...options.env,
     };
     return new Harness(db, env, options.now);
   }
@@ -128,6 +130,10 @@ export class Harness {
 
   tick(): Promise<void> {
     return runPollerTick(this.context());
+  }
+
+  cron(): Promise<void> {
+    return runCronTick(this.context(), "*/5 * * * *");
   }
 
   pushes(): RecordedRequest[] {
