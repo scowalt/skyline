@@ -8,6 +8,10 @@ export interface Env {
   APNS_TEAM_ID?: string;
   APNS_PRIVATE_KEY?: string;
   APNS_BUNDLE_ID?: string;
+  ERROR_TRACKING_HOST?: string;
+  ERROR_TRACKING_KEY?: string;
+  ALERTS_URL?: string;
+  ALERTS_HEARTBEAT_TOKEN?: string;
 }
 
 export type FetchFn = (url: string, init: RequestInit) => Promise<Response>;

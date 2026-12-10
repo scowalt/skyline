@@ -49,7 +49,7 @@ function rowBody(row: FetchRow): unknown | null {
   }
 }
 
-async function relayIsAlive(db: D1Database, now: UnixSeconds): Promise<boolean> {
+export async function relayIsAlive(db: D1Database, now: UnixSeconds): Promise<boolean> {
   const row = await db.prepare("SELECT last_seen FROM relay_heartbeat WHERE id = 1").first<{ last_seen: number }>();
   return row !== null && now - row.last_seen <= RELAY_STALE_AFTER;
 }

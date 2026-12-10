@@ -15,6 +15,7 @@ import {
   upsertLiveActivityToken,
   type StoredFlight,
 } from "./db";
+import { reportError } from "./errorTracking";
 import { errorResponse, json, noContent } from "./http";
 import {
   parseAddFlight,
@@ -62,6 +63,16 @@ const routes: Route[] = [
 ];
 
 export async function handleRequest(request: Request, context: Context): Promise<Response> {
+  try {
+    return await routeRequest(request, context);
+  } catch (error) {
+    console.error("Request failed", error);
+    await reportError(context, { kind: "fetch", method: request.method, url: request.url }, error);
+    return errorResponse(500, "internal_error");
+  }
+}
+
+async function routeRequest(request: Request, context: Context): Promise<Response> {
   const url = new URL(request.url);
   if (request.method === "GET" && url.pathname === "/health") {
     return json({ ok: true, service: "skyline-worker" });
@@ -84,8 +95,7 @@ export async function handleRequest(request: Request, context: Context): Promise
     if (error instanceof UnsupportedAirlineError) {
       return errorResponse(422, "unsupported_airline", `${error.message} Supported: ${SUPPORTED_AIRLINE_NAMES.join(", ")}.`);
     }
-    console.error("Request failed", error);
-    return errorResponse(500, "internal_error");
+    throw error;
   }
 }
 

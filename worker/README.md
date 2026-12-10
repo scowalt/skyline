@@ -78,7 +78,8 @@ database that applies `migrations/*.sql`, with a fake relay, adsb.lol and APNs.
    | `APNS_PRIVATE_KEY` | The full contents of the `.p8` file, including the `BEGIN` and `END` lines. Pipe it in with `bunx wrangler secret put APNS_PRIVATE_KEY < AuthKey_XXXXXXXXXX.p8`. |
 
    Without all three APNs secrets the Worker still tracks flights and records
-   alerts, but sends no pushes. `APNS_BUNDLE_ID` is a plain variable in
+   alerts, but sends no pushes. The alerting secrets in
+   [Alerting](#alerting) are optional too. `APNS_BUNDLE_ID` is a plain variable in
    `wrangler.toml` and defaults to `com.scowalt.skyline`.
 
 3. Merge to `main`. `.github/workflows/deploy-worker.yml` applies the D1
@@ -104,6 +105,20 @@ database that applies `migrations/*.sql`, with a fake relay, adsb.lol and APNs.
 
    `SKYLINE_WORKER_URL` overrides the Worker it polls. The unit's `PATH` must
    include `~/.local/bin` (for `stealthfox`) and `uv`, which `stealthfox` runs.
+
+## Alerting
+
+The Worker reports to Scott's alerts router at `ALERTS_URL`
+(`https://alerts.scowalt.com`, set in `wrangler.toml`). Infisical project
+`skyline`, environment `prod`, holds these Worker secrets:
+
+| Secret | Use |
+| --- | --- |
+| `ERROR_TRACKING_HOST`, `ERROR_TRACKING_KEY` | PostHog error tracking. A request that fails with `500` or a cron tick that throws sends a `$exception` event with `$lib` `skyline-worker` to PostHog project 308110, which Skyline shares with Shipline and Steam Value. Its **Error issues to alerts router** destination raises each new issue as a P3 alert keyed `posthog:skyline:<issue id>`. |
+| `ALERTS_HEARTBEAT_TOKEN` | The router token of source `skyline`. After each cron tick that finishes, the Worker posts heartbeat `skyline/poller` (every 15 minutes). When the relay has polled in the last three minutes, it also posts `skyline/relay` (every 30 minutes). A silent job raises `heartbeat:skyline/<job>` at P2 after its interval plus 10 minutes. |
+
+Without a secret, that report is off and the Worker runs as before. Set them
+with the Cloudflare API or `bunx wrangler secret put <name>`.
 
 ## Add a flight from ScoBot
 

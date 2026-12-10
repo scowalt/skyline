@@ -1,5 +1,5 @@
 import type { Context, Env } from "./context";
-import { runPollerTick } from "./poller";
+import { runCronTick } from "./heartbeat";
 import { realSleep } from "./relay";
 import { handleRequest } from "./router";
 
@@ -14,6 +14,6 @@ export default {
     return handleRequest(request, contextFor(env, Date.now()));
   },
   scheduled(controller, env, executionContext) {
-    executionContext.waitUntil(runPollerTick(contextFor(env, controller.scheduledTime)));
+    executionContext.waitUntil(runCronTick(contextFor(env, controller.scheduledTime), controller.cron));
   },
 } satisfies ExportedHandler<Env>;
