@@ -120,6 +120,14 @@ The Worker reports to Scott's alerts router at `ALERTS_URL`
 Without a secret, that report is off and the Worker runs as before. Set them
 with the Cloudflare API or `bunx wrangler secret put <name>`.
 
+[d1-backups](https://github.com/scowalt/d1-backups) exports the database at
+07:00 UTC every day. D1 refuses every query while an export runs, with
+`D1_ERROR: Currently processing a long-running export.` The Worker repeats a
+refused query every 200 ms until the export ends
+([`src/d1Export.ts`](src/d1Export.ts)), so the request or cron tick finishes
+late instead of failing. After 5 seconds it gives up, and the failure is
+reported like any other.
+
 ## Add a flight from ScoBot
 
 ScoBot adds flights with the same endpoint the app uses. `source` records who

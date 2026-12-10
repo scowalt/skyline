@@ -1,7 +1,8 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import type { Env } from "../src/context";
+import { waitingOutExports } from "../src/d1Export";
 import worker from "../src/index";
-import { D1Shim } from "./support/d1";
+import { D1Shim, EXPORT_RUNNING } from "./support/d1";
 import { API_TOKEN } from "./support/harness";
 
 const ADSB_URL = "https://api.adsb.lol/v2/reg/N17438";
@@ -99,6 +100,17 @@ describe("while D1 exports the database for its daily backup", () => {
     expect(db.refused).toBe(2);
     expect(heartbeats()).toEqual(["/heartbeat/skyline/poller?every=15m"]);
     expect(errorReports()).toEqual([]);
+  });
+
+  test("an export that outlasts five seconds is reported as before", async () => {
+    const db = new D1Shim();
+    db.exportRefusals = Number.MAX_SAFE_INTEGER;
+    const waits: number[] = [];
+    const patient = waitingOutExports(db.asD1(), async (ms) => {
+      waits.push(ms);
+    });
+    await expect(patient.prepare("SELECT 1 AS up").first()).rejects.toThrow(EXPORT_RUNNING);
+    expect(waits.reduce((total, ms) => total + ms, 0)).toBe(5_000);
   });
 });
 
