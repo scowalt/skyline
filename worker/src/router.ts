@@ -271,7 +271,7 @@ async function moveFlight(context: Context, request: Request, _url: URL, id: str
   if (taken !== null && taken.id !== flight.id) return alreadyTracked(move);
 
   if (flight.status !== null) {
-    await createNotifier(context).endActivity(flight.id, endPayload(activityContent(flight.status, context.now), context.now));
+    await createNotifier(context).endActivity(flight.id, endPayload(activityContent(flight.status, flight.inbound, context.now), context.now));
   }
   const moved: StoredFlight = {
     ...flight,

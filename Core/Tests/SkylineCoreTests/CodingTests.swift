@@ -44,7 +44,20 @@ import Testing
         var content: FlightActivityContent
     }
     let fixture = try Fixtures.decode(Fixture.self, "live-activity-content.json")
-    #expect(FlightActivityContent(status: fixture.status, at: fixture.now) == fixture.content)
+    #expect(FlightActivityContent(status: fixture.status, inbound: nil, at: fixture.now) == fixture.content)
+}
+
+@Test func liveActivityContentCarriesTheInboundPlaneFromTheSharedFixture() throws {
+    struct Fixture: Decodable {
+        var now: Date
+        var status: FlightStatus
+        var inbound: FlightStatus
+        var content: FlightActivityContent
+    }
+    let fixture = try Fixtures.decode(Fixture.self, "live-activity-inbound.json")
+    let content = FlightActivityContent(status: fixture.status, inbound: fixture.inbound, at: fixture.now)
+    #expect(content == fixture.content)
+    #expect(content.inboundReadiness?.verdict == .onTrack(slackMinutes: 25))
 }
 
 @Test func liveActivityContentDecodesWithActivityKitDefaultDecoder() throws {

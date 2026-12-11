@@ -75,21 +75,21 @@ private let now = Date.iso("2026-12-01T18:00:00Z")
 @Test func inboundAssessmentFlagsTheLateInboundInDemoData() throws {
     let flight = SampleFlights.delayedInbound(now: now)
     let assessment = try #require(flight.inboundAssessment(at: now))
-    #expect(assessment.verdict == .likelyDelay(minutes: 30))
-    #expect(assessment.inboundPhase == .enRoute)
-    #expect(assessment.headline == "Your plane is running 30m behind")
+    #expect(assessment.readiness.verdict == .likelyDelay(minutes: 30))
+    #expect(assessment.readiness.phase == .enRoute)
+    #expect(assessment.readiness.headline == "Your plane is running 30m behind")
 }
 
 @Test func inboundAssessmentAtGateAndOnTrack() {
     let flight = SampleFlights.delayedInbound(now: now)
     var inbound = flight.inbound!
     inbound.times.gateArrival.actual = now
-    #expect(InboundAssessment(flight: flight.status!, inbound: inbound, at: now).verdict == .atGate)
+    #expect(InboundAssessment(flight: flight.status!, inbound: inbound, at: now).readiness.verdict == .atGate)
     inbound.times.gateArrival.actual = nil
     inbound.times.gateArrival.estimated = flight.status!.times.gateDeparture.projected.addingTimeInterval(-60 * 60)
-    #expect(InboundAssessment(flight: flight.status!, inbound: inbound, at: now).verdict == .onTrack(slackMinutes: 25))
+    #expect(InboundAssessment(flight: flight.status!, inbound: inbound, at: now).readiness.verdict == .onTrack(slackMinutes: 25))
     inbound.cancelled = true
-    #expect(InboundAssessment(flight: flight.status!, inbound: inbound, at: now).verdict == .cancelled)
+    #expect(InboundAssessment(flight: flight.status!, inbound: inbound, at: now).readiness.verdict == .cancelled)
 }
 
 @Test func inboundAssessmentHeadlineReflectsInboundPhase() {
@@ -105,27 +105,27 @@ private let now = Date.iso("2026-12-01T18:00:00Z")
     inbound.times.gateDeparture.scheduled = now.addingTimeInterval(48 * 3600)
     inbound.times.gateDeparture.estimated = nil
     let scheduled = InboundAssessment(flight: flight.status!, inbound: inbound, at: now)
-    #expect(scheduled.inboundPhase == .scheduled)
-    #expect(scheduled.headline == "Inbound plane scheduled")
+    #expect(scheduled.readiness.phase == .scheduled)
+    #expect(scheduled.readiness.headline == "Inbound plane scheduled")
 
     // Boarding
     inbound.times.gateDeparture.scheduled = now.addingTimeInterval(20 * 60)
     let boarding = InboundAssessment(flight: flight.status!, inbound: inbound, at: now)
-    #expect(boarding.inboundPhase == .boarding)
-    #expect(boarding.headline == "Your plane is boarding")
+    #expect(boarding.readiness.phase == .boarding)
+    #expect(boarding.readiness.headline == "Your plane is boarding")
 
     // En route
     inbound.times.gateDeparture.actual = now.addingTimeInterval(-30 * 60)
     inbound.times.takeoff.actual = now.addingTimeInterval(-20 * 60)
     let enRoute = InboundAssessment(flight: flight.status!, inbound: inbound, at: now)
-    #expect(enRoute.inboundPhase == .enRoute)
-    #expect(enRoute.headline == "Your plane is on its way")
+    #expect(enRoute.readiness.phase == .enRoute)
+    #expect(enRoute.readiness.headline == "Your plane is on its way")
 
     // Landed (not yet at gate)
     inbound.times.landing.actual = now.addingTimeInterval(-5 * 60)
     let landed = InboundAssessment(flight: flight.status!, inbound: inbound, at: now)
-    #expect(landed.inboundPhase == .landed)
-    #expect(landed.headline == "Your plane has landed")
+    #expect(landed.readiness.phase == .landed)
+    #expect(landed.readiness.headline == "Your plane has landed")
 }
 
 @Test func inboundAssessmentIsNilOnceFlightDepartsOrCancels() throws {
@@ -145,7 +145,7 @@ private let now = Date.iso("2026-12-01T18:00:00Z")
     // Pre-departure: scheduled and boarding keep the assessment.
     let scheduled = flight { _ in }
     #expect(scheduled.phase(at: now) == .scheduled)
-    #expect(scheduled.inboundAssessment(at: now)?.verdict == .atGate)
+    #expect(scheduled.inboundAssessment(at: now)?.readiness.verdict == .atGate)
 
     let boarding = flight { status in
         status.airlineBoardingTime = nil
@@ -153,7 +153,7 @@ private let now = Date.iso("2026-12-01T18:00:00Z")
         status.times.gateDeparture.estimated = nil
     }
     #expect(boarding.phase(at: now) == .boarding)
-    #expect(boarding.inboundAssessment(at: now)?.verdict == .atGate)
+    #expect(boarding.inboundAssessment(at: now)?.readiness.verdict == .atGate)
 
     // Once departed or cancelled, inbound plane status is no longer relevant.
     let taxiing = flight { $0.times.gateDeparture.actual = now.addingTimeInterval(-5 * 60) }

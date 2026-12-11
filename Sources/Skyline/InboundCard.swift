@@ -7,12 +7,13 @@ struct InboundCard: View {
 
     var body: some View {
         let inbound = assessment.inbound
+        let readiness = assessment.readiness
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Image(systemName: symbol)
+                Image(systemName: readiness.symbolName)
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(tint)
-                Text(assessment.headline)
+                Text(readiness.headline)
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(tint)
                 Spacer(minLength: 6)
@@ -33,10 +34,10 @@ struct InboundCard: View {
                 HStack(spacing: 4) {
                     Text("Ready")
                         .foregroundStyle(CockpitTheme.muted)
-                    Text(departure.time(assessment.readyAt))
+                    Text(departure.time(readiness.readyAt))
                         .fontWeight(.bold)
                         .foregroundStyle(CockpitTheme.ink)
-                    Text("(+\(Int(InboundAssessment.minimumTurn / 60))m)")
+                    Text("(+\(Int(InboundReadiness.minimumTurn / 60))m)")
                         .foregroundStyle(CockpitTheme.dim)
                 }
             }
@@ -50,23 +51,8 @@ struct InboundCard: View {
         )
     }
 
-    private var symbol: String {
-        switch assessment.verdict {
-        case .atGate: "checkmark.circle.fill"
-        case .onTrack:
-            switch assessment.inboundPhase {
-            case .scheduled: "clock"
-            case .boarding: "figure.walk"
-            case .diverted: "arrow.triangle.branch"
-            default: "airplane.arrival"
-            }
-        case .likelyDelay: "exclamationmark.triangle.fill"
-        case .cancelled: "xmark.octagon.fill"
-        }
-    }
-
     private var tint: Color {
-        switch assessment.verdict {
+        switch assessment.readiness.verdict {
         case .atGate, .onTrack: CockpitTheme.green
         case .likelyDelay: CockpitTheme.amber
         case .cancelled: CockpitTheme.red

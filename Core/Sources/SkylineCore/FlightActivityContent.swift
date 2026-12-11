@@ -1,6 +1,13 @@
 import Foundation
 
 public struct FlightActivityContent: Codable, Hashable, Sendable {
+    /// The plane flying in to operate this flight. Matches `FlightActivityInbound` in worker/src/liveActivity.ts.
+    public struct Inbound: Codable, Hashable, Sendable {
+        public var phase: FlightPhase
+        /// The inbound flight's gate arrival, in Unix seconds.
+        public var arrival: Int
+    }
+
     /// How long before departure a flight's Live Activity starts. Matches `LIVE_ACTIVITY_START_WINDOW` in worker/src/poller.ts.
     public static let startWindow: TimeInterval = 4 * 60 * 60
 
@@ -17,9 +24,11 @@ public struct FlightActivityContent: Codable, Hashable, Sendable {
     public var scheduledArrival: Int
     public var arrival: Int
     public var progress: Double
+    /// Set only before departure, when the inbound flight is known.
+    public var inbound: Inbound?
     public var updatedAt: Int
 
-    public init(status: FlightStatus, at now: Date) {
+    public init(status: FlightStatus, inbound: FlightStatus?, at now: Date) {
         phase = status.phase(at: now)
         departureGate = status.origin.gate
         departureTerminal = status.origin.terminal
@@ -32,6 +41,7 @@ public struct FlightActivityContent: Codable, Hashable, Sendable {
         scheduledArrival = Self.seconds(status.times.gateArrival.scheduled)
         arrival = Self.seconds(status.arrival)
         progress = min(max(Double(status.progressPercent ?? 0) / 100, 0), 1)
+        self.inbound = phase.isPreDeparture ? inbound.map { Inbound(phase: $0.phase(at: now), arrival: Self.seconds($0.arrival)) } : nil
         updatedAt = Self.seconds(now)
     }
 
@@ -41,6 +51,12 @@ public struct FlightActivityContent: Codable, Hashable, Sendable {
     public var boarding: Boarding {
         Boarding(airline: airlineBoarding.map { Date(timeIntervalSince1970: TimeInterval($0)) }, departure: departureDate)
     }
+    public var inboundReadiness: InboundReadiness? {
+        inbound.map {
+            InboundReadiness(phase: $0.phase, arrival: Date(timeIntervalSince1970: TimeInterval($0.arrival)), departure: departureDate)
+        }
+    }
+
     public var updatedDate: Date { Date(timeIntervalSince1970: TimeInterval(updatedAt)) }
 
     public var departureDelay: DelayStatus {

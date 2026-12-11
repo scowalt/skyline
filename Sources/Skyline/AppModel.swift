@@ -321,7 +321,7 @@ final class AppModel {
                 plans[activity.id] = .end
                 continue
             }
-            let content = FlightActivityContent(status: status, at: current)
+            let content = FlightActivityContent(status: status, inbound: flight.inbound, at: current)
             plans[activity.id] = content.phase.isFinished ? .finish(content, current.addingTimeInterval(30 * 60)) : .update(content, current.addingTimeInterval(60 * 60))
             observe(activity, flight: flight.id)
         }
@@ -329,7 +329,7 @@ final class AppModel {
         let running = Set(Activity<FlightActivityAttributes>.activities.map(\.attributes.flightID))
         for flight in flights where !running.contains(flight.id.rawValue) && !Outbox.isLocal(flight.id) {
             guard let status = flight.status, Self.wantsLiveActivity(status, at: current) else { continue }
-            let content = FlightActivityContent(status: status, at: current)
+            let content = FlightActivityContent(status: status, inbound: flight.inbound, at: current)
             do {
                 let activity = try Activity.request(
                     attributes: FlightActivityAttributes(flight: flight, status: status),

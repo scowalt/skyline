@@ -146,10 +146,10 @@ async function pollFlight(
 
   await sendAlerts(notifier, flight.id, alerts);
 
-  const content = activityContent(next, now);
+  const content = activityContent(next, inbound, now);
   if (archived) {
     await notifier.endActivity(flight.id, endPayload(content, now));
-  } else if (previous !== null && !sameActivityContent(activityContent(previous, flight.lastPolledAt ?? now), content)) {
+  } else if (previous !== null && !sameActivityContent(activityContent(previous, flight.inbound, flight.lastPolledAt ?? now), content)) {
     await notifier.updateActivity(flight.id, updatePayload(content, now));
   }
 }
@@ -183,7 +183,7 @@ async function sendTimedNotifications(context: Context, notifier: Notifier): Pro
     if ((await liveActivityTokens(db, flight.id)).length > 0) continue;
     if (!(await notifier.claim(flight.id, "la_start"))) continue;
     await notifier.startActivity(
-      startPayload(activityAttributes(flight.id, status), activityContent(status, now), activityStartAlert(status), now),
+      startPayload(activityAttributes(flight.id, status), activityContent(status, flight.inbound, now), activityStartAlert(status), now),
     );
   }
 }

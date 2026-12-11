@@ -1,6 +1,7 @@
 import Foundation
 
-public struct InboundAssessment: Hashable, Sendable {
+/// Whether the plane flying in to operate a flight will be ready in time for it.
+public struct InboundReadiness: Hashable, Sendable {
     public enum Verdict: Hashable, Sendable {
         case atGate
         case onTrack(slackMinutes: Int)
@@ -11,19 +12,18 @@ public struct InboundAssessment: Hashable, Sendable {
     public static let minimumTurn: TimeInterval = 35 * 60
     public static let alertThresholdMinutes = 10
 
-    public let inbound: FlightStatus
-    public let inboundPhase: FlightPhase
+    public let phase: FlightPhase
     public let readyAt: Date
     public let verdict: Verdict
 
-    public init(flight: FlightStatus, inbound: FlightStatus, at now: Date) {
-        self.inbound = inbound
-        inboundPhase = inbound.phase(at: now)
-        readyAt = inbound.arrival.addingTimeInterval(Self.minimumTurn)
-        let slack = Int((flight.times.gateDeparture.projected.timeIntervalSince(readyAt) / 60).rounded())
-        if inboundPhase == .cancelled {
+    /// `arrival` is the inbound flight's gate arrival; `departure` is the outbound flight's projected gate departure.
+    public init(phase: FlightPhase, arrival: Date, departure: Date) {
+        self.phase = phase
+        readyAt = arrival.addingTimeInterval(Self.minimumTurn)
+        let slack = Int((departure.timeIntervalSince(readyAt) / 60).rounded())
+        if phase == .cancelled {
             verdict = .cancelled
-        } else if inboundPhase == .arrived {
+        } else if phase == .arrived {
             verdict = .atGate
         } else if -slack >= Self.alertThresholdMinutes {
             verdict = .likelyDelay(minutes: -slack)
@@ -36,7 +36,7 @@ public struct InboundAssessment: Hashable, Sendable {
         switch verdict {
         case .atGate: "Your plane is at the gate"
         case .onTrack:
-            switch inboundPhase {
+            switch phase {
             case .scheduled: "Inbound plane scheduled"
             case .boarding: "Your plane is boarding"
             case .taxiing, .enRoute: "Your plane is on its way"
@@ -48,5 +48,34 @@ public struct InboundAssessment: Hashable, Sendable {
         case .likelyDelay(let minutes): "Your plane is running \(DurationText.compact(minutes: minutes)) behind"
         case .cancelled: "Inbound flight cancelled"
         }
+    }
+
+    public var symbolName: String {
+        switch verdict {
+        case .atGate: "checkmark.circle.fill"
+        case .onTrack:
+            switch phase {
+            case .scheduled: "clock"
+            case .boarding: "figure.walk"
+            case .diverted: "arrow.triangle.branch"
+            default: "airplane.arrival"
+            }
+        case .likelyDelay: "exclamationmark.triangle.fill"
+        case .cancelled: "xmark.octagon.fill"
+        }
+    }
+}
+
+public struct InboundAssessment: Hashable, Sendable {
+    public let inbound: FlightStatus
+    public let readiness: InboundReadiness
+
+    public init(flight: FlightStatus, inbound: FlightStatus, at now: Date) {
+        self.inbound = inbound
+        readiness = InboundReadiness(
+            phase: inbound.phase(at: now),
+            arrival: inbound.arrival,
+            departure: flight.times.gateDeparture.projected
+        )
     }
 }

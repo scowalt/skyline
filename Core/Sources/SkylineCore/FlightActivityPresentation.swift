@@ -29,12 +29,25 @@ public struct LockScreenPresentation: Equatable, Sendable {
         case none
     }
 
+    /// The icon in front of the banner's next step.
+    public enum BannerSymbol: Equatable, Sendable {
+        case walk
+        case waiting
+        case arrival
+        case baggage
+        case cancelled
+    }
+
     public var left: Metric
     public var right: Metric
+    /// What to do next, such as "Go to Gate 15".
     public var bannerLeading: String
+    public var bannerSymbol: BannerSymbol
     public var bannerStatus: String?
     public var bannerDirection: BannerDirection
     public var bannerTone: BannerTone
+    /// Whether the plane for this flight will be ready in time. Shown only before boarding.
+    public var inbound: InboundReadiness?
 
     public init(
         content: FlightActivityContent,
@@ -58,6 +71,8 @@ public struct LockScreenPresentation: Equatable, Sendable {
         }
 
         bannerTone = Self.tone(for: content.phase, delay: activeDelay)
+        bannerStatus = activeDelay.label.uppercased()
+        inbound = nil
 
         switch content.phase {
         case .scheduled:
@@ -66,137 +81,78 @@ public struct LockScreenPresentation: Equatable, Sendable {
                 label: "Boards \(boarding.isApproximate ? "~" : "")\(boardingTime)",
                 value: .countdown(target: boarding.start, prefix: "in ")
             )
-            right = Self.departureLocationMetric(terminal: depTerminal, gate: depGate)
-            bannerLeading = "\(departureTime) → \(arrivalTime)"
+            right = Self.departureMetric(terminal: depTerminal, departureTime: departureTime)
+            (bannerSymbol, bannerLeading) = depGate.map { (.walk, "Go to Gate \($0)") } ?? Self.gateNotPosted
             bannerDirection = .departure
-            bannerStatus = activeDelay.label.uppercased()
+            inbound = content.inboundReadiness
 
         case .boarding:
             left = Metric(
                 label: "Boarding · departs",
                 value: .countdown(target: content.departureDate, prefix: "in ")
             )
-            right = Self.departureLocationMetric(terminal: depTerminal, gate: depGate)
-            bannerLeading = "\(departureTime) → \(arrivalTime)"
+            right = Self.departureMetric(terminal: depTerminal, departureTime: departureTime)
+            (bannerSymbol, bannerLeading) = depGate.map { (.walk, "Board now · Gate \($0)") } ?? Self.gateNotPosted
             bannerDirection = .departure
-            bannerStatus = activeDelay.label.uppercased()
 
-        case .taxiing:
-            left = Metric(
-                label: "Taxiing · lands",
-                value: .countdown(target: content.arrivalDate, prefix: "in ")
-            )
-            right = Self.arrivalLocationMetric(terminal: arrTerminal, gate: arrGate, baggageClaim: bags, prefixArr: true)
-            bannerLeading = "\(departureTime) → \(arrivalTime)"
+        case .taxiing, .enRoute, .diverted:
+            let label = switch content.phase {
+            case .taxiing: "Taxiing · lands"
+            case .diverted: "Diverted · lands"
+            default: "In flight · lands"
+            }
+            left = Metric(label: label, value: .countdown(target: content.arrivalDate, prefix: "in "))
+            right = Metric(label: arrTerminal.map { "Arr Terminal \($0)" } ?? "Arrives", value: .text(arrivalTime))
+            bannerSymbol = .arrival
+            bannerLeading = switch (arrGate, bags) {
+            case (let gate?, let bags?): "Gate \(gate) · Bags \(bags)"
+            case (let gate?, nil): "Arrives Gate \(gate)"
+            case (nil, let bags?): "Bags at Claim \(bags)"
+            case (nil, nil): "Arrival gate not posted yet"
+            }
             bannerDirection = .arrival
-            bannerStatus = activeDelay.label.uppercased()
-
-        case .enRoute:
-            left = Metric(
-                label: "In flight · lands",
-                value: .countdown(target: content.arrivalDate, prefix: "in ")
-            )
-            right = Self.arrivalLocationMetric(terminal: arrTerminal, gate: arrGate, baggageClaim: bags, prefixArr: true)
-            bannerLeading = "\(departureTime) → \(arrivalTime)"
-            bannerDirection = .arrival
-            bannerStatus = activeDelay.label.uppercased()
-
-        case .diverted:
-            left = Metric(
-                label: "Diverted · lands",
-                value: .countdown(target: content.arrivalDate, prefix: "in ")
-            )
-            right = Self.arrivalLocationMetric(terminal: arrTerminal, gate: arrGate, baggageClaim: bags, prefixArr: true)
-            bannerLeading = "\(departureTime) → \(arrivalTime)"
-            bannerDirection = .arrival
-            bannerStatus = activeDelay.label.uppercased()
 
         case .landed:
             left = Metric(label: "Landed", value: .text("Taxiing"))
-            right = Self.arrivalLocationMetric(terminal: arrTerminal, gate: arrGate, baggageClaim: bags, prefixArr: false)
-            bannerLeading = "\(departureTime) → \(arrivalTime)"
+            right = Self.arrivalLocationMetric(terminal: arrTerminal, gate: arrGate, fallback: Metric(label: "Arrives", value: .text(arrivalTime)))
+            (bannerSymbol, bannerLeading) = Self.baggageStep(bags)
             bannerDirection = .arrival
-            bannerStatus = activeDelay.label.uppercased()
 
         case .arrived:
-            let gateMetric = Self.arrivedLocationMetric(terminal: arrTerminal, gate: arrGate)
-            if let bags {
-                left = gateMetric
-                right = Metric(label: "Baggage", value: .text("Claim \(bags)"))
-                bannerLeading = "Arrived \(arrivalTime)"
-            } else {
-                left = Metric(label: "Gate arrival", value: .text(arrivalTime))
-                right = gateMetric
-                bannerLeading = "Arrived"
-            }
+            left = Metric(label: "Arrived", value: .text(arrivalTime))
+            right = Self.arrivalLocationMetric(terminal: arrTerminal, gate: arrGate, fallback: Metric(label: "Arrival", value: .text("At gate")))
+            (bannerSymbol, bannerLeading) = Self.baggageStep(bags)
             bannerDirection = .arrival
-            bannerStatus = activeDelay.label.uppercased()
 
         case .cancelled:
             let airlineName = FlightIdent(ident).map { Airlines.name(for: $0.airline) } ?? "the airline"
             left = Metric(label: "Status", value: .text("Cancelled"))
             right = Metric(label: "Originally", value: .text(scheduledDepartureTime))
+            bannerSymbol = .cancelled
             bannerLeading = "Check with \(airlineName)"
             bannerDirection = .none
             bannerStatus = nil
         }
     }
 
-    private static func departureLocationMetric(terminal: String?, gate: String?) -> Metric {
-        Metric(
-            label: terminal.map { "Terminal \($0)" } ?? "Departure",
-            value: .text(gate.map { "Gate \($0)" } ?? "Gate TBA")
-        )
+    private static let gateNotPosted: (BannerSymbol, String) = (.waiting, "Gate not posted yet")
+
+    private static func baggageStep(_ bags: String?) -> (BannerSymbol, String) {
+        (.baggage, bags.map { "Bags at Claim \($0)" } ?? "Bag claim not posted yet")
     }
 
-    private static func arrivalLocationMetric(
-        terminal: String?,
-        gate: String?,
-        baggageClaim: String?,
-        prefixArr: Bool
-    ) -> Metric {
-        let termPrefix = prefixArr ? "Arr Terminal " : "Terminal "
-        let compactTermPrefix = prefixArr ? "Arr T" : "T"
-
-        if let gate {
-            let label: String = switch (terminal, baggageClaim) {
-            case (let terminal?, let bags?):
-                "\(compactTermPrefix)\(terminal) · Bags \(bags)"
-            case (let terminal?, nil):
-                "\(termPrefix)\(terminal)"
-            case (nil, let bags?):
-                "Bags \(bags)"
-            case (nil, nil):
-                "Arrival"
-            }
-            return Metric(label: label, value: .text("Gate \(gate)"))
-        }
-
-        if let bags = baggageClaim {
-            return Metric(
-                label: terminal.map { "\(termPrefix)\($0)" } ?? "Baggage",
-                value: .text("Claim \(bags)")
-            )
-        }
-
-        if let terminal {
-            return Metric(label: "Arrival", value: .text("Terminal \(terminal)"))
-        }
-
-        return Metric(label: "Arrival", value: .text("Gate TBA"))
+    private static func departureMetric(terminal: String?, departureTime: String) -> Metric {
+        Metric(label: terminal.map { "Terminal \($0) · departs" } ?? "Departs", value: .text(departureTime))
     }
 
-    private static func arrivedLocationMetric(terminal: String?, gate: String?) -> Metric {
+    private static func arrivalLocationMetric(terminal: String?, gate: String?, fallback: Metric) -> Metric {
         if let gate {
-            return Metric(
-                label: terminal.map { "Terminal \($0)" } ?? "Arrival",
-                value: .text("Gate \(gate)")
-            )
+            return Metric(label: terminal.map { "Terminal \($0)" } ?? "Arrival", value: .text("Gate \(gate)"))
         }
         if let terminal {
             return Metric(label: "Arrival", value: .text("Terminal \(terminal)"))
         }
-        return Metric(label: "Arrival", value: .text("At gate"))
+        return fallback
     }
 
     private static func tone(for phase: FlightPhase, delay: DelayStatus) -> BannerTone {
