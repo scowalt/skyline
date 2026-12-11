@@ -48,8 +48,11 @@ inbound aircraft and United's boarding time (with a simulated user location in
 SFO Terminal 3 to exercise live airport wayfinding), one tomorrow that shows the
 approximate 40-minute boarding time, and one that just landed. `-open <flight id>`
 opens a flight's detail screen. `-demo -offline` fails every request as if the
-phone had no network, to try the offline banner and adding a flight offline. `install` removes `aps-environment` before
+phone had no network, to try the offline banner and adding a flight offline.
+`install` removes `aps-environment` from the app and every extension before
 installing, because the simulator refuses to launch an ad hoc build that has it.
+xtool 1.24 signs each extension with the app's entitlements, so the widget has it
+too.
 
 ## Connecting the app
 
