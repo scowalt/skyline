@@ -75,7 +75,7 @@ private func makeContent(
         airlineBoardingTime: airlineBoardingTime
     )
 
-    let content = FlightActivityContent(status: status, at: now)
+    let content = FlightActivityContent(status: status, inbound: nil, at: now)
     precondition(content.phase == phase, "Fixture produced \(content.phase) instead of \(phase)")
     return content
 }
@@ -116,12 +116,13 @@ private func present(
     }
 }
 
-@Test func scheduledPhaseShowsPublishedAndApproximateBoarding() {
+@Test func scheduledPhaseSendsYouToTheGate() {
     let published = makeContent(phase: .scheduled, airlineBoardingTime: publishedBoarding)
     let p = present(published)
     #expect(p.left == .init(label: "Boards 5:10 PM", value: .countdown(target: published.boarding.start, prefix: "in ")))
-    #expect(p.right == .init(label: "Terminal 1", value: .text("Gate B10")))
-    #expect(p.bannerLeading == "5:45 PM → 8:30 PM")
+    #expect(p.right == .init(label: "Terminal 1 · departs", value: .text("5:45 PM")))
+    #expect(p.bannerSymbol == .walk)
+    #expect(p.bannerLeading == "Go to Gate B10")
     #expect(p.bannerDirection == .departure)
     #expect(p.bannerStatus == "ON TIME")
     #expect(p.bannerTone == .green)
@@ -130,75 +131,52 @@ private func present(
     let a = present(approximate, boardingTime: "5:05 PM")
     #expect(approximate.boarding.isApproximate)
     #expect(a.left == .init(label: "Boards ~5:05 PM", value: .countdown(target: approximate.boarding.start, prefix: "in ")))
-    #expect(a.right == .init(label: "Terminal 1", value: .text("Gate B10")))
+    #expect(a.bannerLeading == "Go to Gate B10")
 }
 
-@Test func boardingPhaseCountsDownToDepartureWithDepartureGate() {
+@Test func boardingPhaseTellsYouToBoard() {
     let content = makeContent(phase: .boarding)
     let p = present(content)
     #expect(p.left == .init(label: "Boarding · departs", value: .countdown(target: content.departureDate, prefix: "in ")))
-    #expect(p.right == .init(label: "Terminal 1", value: .text("Gate B10")))
-    #expect(p.bannerLeading == "5:45 PM → 8:30 PM")
+    #expect(p.right == .init(label: "Terminal 1 · departs", value: .text("5:45 PM")))
+    #expect(p.bannerSymbol == .walk)
+    #expect(p.bannerLeading == "Board now · Gate B10")
     #expect(p.bannerDirection == .departure)
     #expect(p.bannerStatus == "ON TIME")
     #expect(p.bannerTone == .green)
 }
 
-@Test func taxiingEnRouteAndDivertedCountDownToArrival() {
-    let taxiing = makeContent(phase: .taxiing)
-    let tp = present(taxiing)
-    #expect(tp.left == .init(label: "Taxiing · lands", value: .countdown(target: taxiing.arrivalDate, prefix: "in ")))
-    #expect(tp.right == .init(label: "Arr T4 · Bags 6", value: .text("Gate B32")))
-    #expect(tp.bannerLeading == "5:45 PM → 8:30 PM")
-    #expect(tp.bannerDirection == .arrival)
-    #expect(tp.bannerStatus == "ON TIME")
-    #expect(tp.bannerTone == .blue)
-
-    let enRoute = makeContent(phase: .enRoute)
-    let ep = present(enRoute)
-    #expect(ep.left == .init(label: "In flight · lands", value: .countdown(target: enRoute.arrivalDate, prefix: "in ")))
-    #expect(ep.right == .init(label: "Arr T4 · Bags 6", value: .text("Gate B32")))
-    #expect(ep.bannerLeading == "5:45 PM → 8:30 PM")
-    #expect(ep.bannerDirection == .arrival)
-    #expect(ep.bannerStatus == "ON TIME")
-    #expect(ep.bannerTone == .blue)
-
-    let diverted = makeContent(phase: .diverted)
-    let dp = present(diverted)
-    #expect(dp.left == .init(label: "Diverted · lands", value: .countdown(target: diverted.arrivalDate, prefix: "in ")))
-    #expect(dp.right == .init(label: "Arr T4 · Bags 6", value: .text("Gate B32")))
-    #expect(dp.bannerLeading == "5:45 PM → 8:30 PM")
-    #expect(dp.bannerDirection == .arrival)
-    #expect(dp.bannerStatus == "ON TIME")
-    #expect(dp.bannerTone == .red)
+@Test func taxiingEnRouteAndDivertedPointAtTheArrivalGate() {
+    for (phase, label, tone) in [(FlightPhase.taxiing, "Taxiing · lands", LockScreenPresentation.BannerTone.blue), (.enRoute, "In flight · lands", .blue), (.diverted, "Diverted · lands", .red)] {
+        let content = makeContent(phase: phase)
+        let p = present(content)
+        #expect(p.left == .init(label: label, value: .countdown(target: content.arrivalDate, prefix: "in ")))
+        #expect(p.right == .init(label: "Arr Terminal 4", value: .text("8:30 PM")))
+        #expect(p.bannerSymbol == .arrival)
+        #expect(p.bannerLeading == "Gate B32 · Bags 6")
+        #expect(p.bannerDirection == .arrival)
+        #expect(p.bannerStatus == "ON TIME")
+        #expect(p.bannerTone == tone)
+    }
 }
 
-@Test func landedPhaseOmitsArrPrefixAndShowsTaxiing() {
-    let p = present(makeContent(phase: .landed))
-    #expect(p.left == .init(label: "Landed", value: .text("Taxiing")))
-    #expect(p.right == .init(label: "T4 · Bags 6", value: .text("Gate B32")))
-    #expect(p.bannerLeading == "5:45 PM → 8:30 PM")
-    #expect(p.bannerDirection == .arrival)
-    #expect(p.bannerStatus == "ON TIME")
-    #expect(p.bannerTone == .green)
-}
+@Test func landedAndArrivedSendYouToBaggageClaim() {
+    let landed = present(makeContent(phase: .landed))
+    #expect(landed.left == .init(label: "Landed", value: .text("Taxiing")))
+    #expect(landed.right == .init(label: "Terminal 4", value: .text("Gate B32")))
+    #expect(landed.bannerSymbol == .baggage)
+    #expect(landed.bannerLeading == "Bags at Claim 6")
+    #expect(landed.bannerDirection == .arrival)
+    #expect(landed.bannerTone == .green)
 
-@Test func arrivedPhaseAdaptsLayoutToBaggagePresence() {
-    let withBags = present(makeContent(phase: .arrived, arrivalTerminal: "Terminal 4", arrivalGate: "B32", baggageClaim: "6"))
-    #expect(withBags.left == .init(label: "Terminal 4", value: .text("Gate B32")))
-    #expect(withBags.right == .init(label: "Baggage", value: .text("Claim 6")))
-    #expect(withBags.bannerLeading == "Arrived 8:30 PM")
-    #expect(withBags.bannerDirection == .arrival)
-    #expect(withBags.bannerStatus == "ON TIME")
-    #expect(withBags.bannerTone == .green)
+    let arrived = present(makeContent(phase: .arrived))
+    #expect(arrived.left == .init(label: "Arrived", value: .text("8:30 PM")))
+    #expect(arrived.right == .init(label: "Terminal 4", value: .text("Gate B32")))
+    #expect(arrived.bannerSymbol == .baggage)
+    #expect(arrived.bannerLeading == "Bags at Claim 6")
 
-    let withoutBags = present(makeContent(phase: .arrived, arrivalTerminal: "Terminal 4", arrivalGate: "B32", baggageClaim: nil))
-    #expect(withoutBags.left == .init(label: "Gate arrival", value: .text("8:30 PM")))
-    #expect(withoutBags.right == .init(label: "Terminal 4", value: .text("Gate B32")))
-    #expect(withoutBags.bannerLeading == "Arrived")
-    #expect(withoutBags.bannerDirection == .arrival)
-    #expect(withoutBags.bannerStatus == "ON TIME")
-    #expect(withoutBags.bannerTone == .green)
+    let noBags = present(makeContent(phase: .arrived, baggageClaim: "  "))
+    #expect(noBags.bannerLeading == "Bag claim not posted yet")
 }
 
 @Test func cancelledPhaseResolvesAirlineNameAndOmitsBannerStatus() {
@@ -214,6 +192,7 @@ private func present(
     )
     #expect(united.left == .init(label: "Status", value: .text("Cancelled")))
     #expect(united.right == .init(label: "Originally", value: .text("5:45 PM")))
+    #expect(united.bannerSymbol == .cancelled)
     #expect(united.bannerLeading == "Check with United")
     #expect(united.bannerDirection == .none)
     #expect(united.bannerStatus == nil)
@@ -229,120 +208,119 @@ private func present(
     #expect(unparseable.bannerLeading == "Check with the airline")
 }
 
-@Test func departureLocationHandlesMissingAndWhitespaceFields() {
-    for phase in [FlightPhase.scheduled, .boarding] {
-        let both = present(makeContent(phase: phase, departureTerminal: " Terminal 3 ", departureGate: " F14 "))
-        #expect(both.right == .init(label: "Terminal 3", value: .text("Gate F14")))
+@Test func departureStepsHandleMissingAndWhitespaceFields() {
+    let cases: [(terminal: String?, gate: String?, right: String, symbol: LockScreenPresentation.BannerSymbol, scheduled: String, boarding: String)] = [
+        (" Terminal 3 ", " F14 ", "Terminal 3 · departs", .walk, "Go to Gate F14", "Board now · Gate F14"),
+        ("   ", "F14", "Departs", .walk, "Go to Gate F14", "Board now · Gate F14"),
+        ("Terminal 3", "  ", "Terminal 3 · departs", .waiting, "Gate not posted yet", "Gate not posted yet"),
+        (nil, nil, "Departs", .waiting, "Gate not posted yet", "Gate not posted yet"),
+    ]
+    for entry in cases {
+        let scheduled = present(makeContent(phase: .scheduled, departureTerminal: entry.terminal, departureGate: entry.gate))
+        #expect(scheduled.right == .init(label: entry.right, value: .text("5:45 PM")))
+        #expect(scheduled.bannerSymbol == entry.symbol)
+        #expect(scheduled.bannerLeading == entry.scheduled)
 
-        let gateOnly = present(makeContent(phase: phase, departureTerminal: "   ", departureGate: "F14"))
-        #expect(gateOnly.right == .init(label: "Departure", value: .text("Gate F14")))
-
-        let terminalOnly = present(makeContent(phase: phase, departureTerminal: "Terminal 3", departureGate: "  "))
-        #expect(terminalOnly.right == .init(label: "Terminal 3", value: .text("Gate TBA")))
-
-        let neither = present(makeContent(phase: phase, departureTerminal: nil, departureGate: nil))
-        #expect(neither.right == .init(label: "Departure", value: .text("Gate TBA")))
+        let boarding = present(makeContent(phase: .boarding, departureTerminal: entry.terminal, departureGate: entry.gate))
+        #expect(boarding.bannerLeading == entry.boarding)
     }
 }
 
-@Test func arrivalLocationCoversAllEightFieldCombinations() {
-    let cases: [(terminal: String?, gate: String?, bags: String?, prefixed: LockScreenPresentation.Metric, plain: LockScreenPresentation.Metric)] = [
-        ("Terminal 4", "B32", "6", .init(label: "Arr T4 · Bags 6", value: .text("Gate B32")), .init(label: "T4 · Bags 6", value: .text("Gate B32"))),
-        ("Terminal 4", "B32", nil, .init(label: "Arr Terminal 4", value: .text("Gate B32")), .init(label: "Terminal 4", value: .text("Gate B32"))),
-        (nil, "B32", "6", .init(label: "Bags 6", value: .text("Gate B32")), .init(label: "Bags 6", value: .text("Gate B32"))),
-        (nil, "B32", nil, .init(label: "Arrival", value: .text("Gate B32")), .init(label: "Arrival", value: .text("Gate B32"))),
-        ("Terminal 4", nil, "6", .init(label: "Arr Terminal 4", value: .text("Claim 6")), .init(label: "Terminal 4", value: .text("Claim 6"))),
-        (nil, nil, "6", .init(label: "Baggage", value: .text("Claim 6")), .init(label: "Baggage", value: .text("Claim 6"))),
-        ("Terminal 4", nil, nil, .init(label: "Arrival", value: .text("Terminal 4")), .init(label: "Arrival", value: .text("Terminal 4"))),
-        (nil, nil, nil, .init(label: "Arrival", value: .text("Gate TBA")), .init(label: "Arrival", value: .text("Gate TBA"))),
+@Test func inFlightBannerCoversEveryGateAndBaggageCombination() {
+    let cases: [(terminal: String?, gate: String?, bags: String?, right: String, banner: String)] = [
+        ("Terminal 4", "B32", "6", "Arr Terminal 4", "Gate B32 · Bags 6"),
+        ("Terminal 4", "B32", nil, "Arr Terminal 4", "Arrives Gate B32"),
+        (nil, nil, "6", "Arrives", "Bags at Claim 6"),
+        (nil, nil, nil, "Arrives", "Arrival gate not posted yet"),
+        (" Terminal 2, North ", " ", " 12 ", "Arr Terminal 2", "Bags at Claim 12"),
     ]
-
     for entry in cases {
-        for phase in [FlightPhase.taxiing, .enRoute, .diverted] {
-            let p = present(makeContent(phase: phase, arrivalTerminal: entry.terminal, arrivalGate: entry.gate, baggageClaim: entry.bags))
-            #expect(p.right == entry.prefixed)
-        }
-        let landed = present(makeContent(phase: .landed, arrivalTerminal: entry.terminal, arrivalGate: entry.gate, baggageClaim: entry.bags))
-        #expect(landed.right == entry.plain)
+        let p = present(makeContent(phase: .enRoute, arrivalTerminal: entry.terminal, arrivalGate: entry.gate, baggageClaim: entry.bags))
+        #expect(p.right == .init(label: entry.right, value: .text("8:30 PM")))
+        #expect(p.bannerLeading == entry.banner)
     }
-
-    let trimmed = present(makeContent(phase: .enRoute, arrivalTerminal: " Terminal 2, North ", arrivalGate: " ", baggageClaim: " 12 "))
-    #expect(trimmed.right == .init(label: "Arr Terminal 2", value: .text("Claim 12")))
 }
 
 @Test func normalizesUnitedBaggageClaimStrings() {
-    let enRouteWithGate = present(makeContent(
-        phase: .enRoute,
-        arrivalTerminal: "Terminal 2",
-        arrivalGate: "E4",
-        baggageClaim: "Carousel 31"
-    ))
-    #expect(enRouteWithGate.right == .init(label: "Arr T2 · Bags 31", value: .text("Gate E4")))
+    let enRoute = present(makeContent(phase: .enRoute, arrivalTerminal: "Terminal 2", arrivalGate: "E4", baggageClaim: "Carousel 31"))
+    #expect(enRoute.bannerLeading == "Gate E4 · Bags 31")
 
-    let enRouteNoGate = present(makeContent(
-        phase: .enRoute,
-        arrivalTerminal: "Terminal 2",
-        arrivalGate: nil,
-        baggageClaim: "Carousel 31"
-    ))
-    #expect(enRouteNoGate.right == .init(label: "Arr Terminal 2", value: .text("Claim 31")))
+    let arrivedAlphanumeric = present(makeContent(phase: .arrived, arrivalTerminal: "Terminal 2", arrivalGate: "E4", baggageClaim: "Carousel D4"))
+    #expect(arrivedAlphanumeric.bannerLeading == "Bags at Claim D4")
 
-    let arrivedNumeric = present(makeContent(
-        phase: .arrived,
-        arrivalTerminal: "Terminal 2",
-        arrivalGate: "E4",
-        baggageClaim: "Carousel 31"
-    ))
-    #expect(arrivedNumeric.left == .init(label: "Terminal 2", value: .text("Gate E4")))
-    #expect(arrivedNumeric.right == .init(label: "Baggage", value: .text("Claim 31")))
-    #expect(arrivedNumeric.bannerLeading == "Arrived 8:30 PM")
-
-    let arrivedAlphanumeric = present(makeContent(
-        phase: .arrived,
-        arrivalTerminal: "Terminal 2",
-        arrivalGate: "E4",
-        baggageClaim: "Carousel D4"
-    ))
-    #expect(arrivedAlphanumeric.right == .init(label: "Baggage", value: .text("Claim D4")))
-
-    let arrivedBareCarousel = present(makeContent(
-        phase: .arrived,
-        arrivalTerminal: "Terminal 2",
-        arrivalGate: "E4",
-        baggageClaim: "Carousel"
-    ))
-    #expect(arrivedBareCarousel.left == .init(label: "Gate arrival", value: .text("8:30 PM")))
-    #expect(arrivedBareCarousel.right == .init(label: "Terminal 2", value: .text("Gate E4")))
-    #expect(arrivedBareCarousel.bannerLeading == "Arrived")
-
-    let enRouteBareCarousel = present(makeContent(
-        phase: .enRoute,
-        arrivalTerminal: "Terminal 2",
-        arrivalGate: "E4",
-        baggageClaim: "Carousel"
-    ))
-    #expect(enRouteBareCarousel.right == .init(label: "Arr Terminal 2", value: .text("Gate E4")))
+    let arrivedBareCarousel = present(makeContent(phase: .arrived, arrivalTerminal: "Terminal 2", arrivalGate: "E4", baggageClaim: "Carousel"))
+    #expect(arrivedBareCarousel.bannerLeading == "Bag claim not posted yet")
 }
 
-@Test func arrivedPhaseHandlesMissingGateAndTerminalWithAndWithoutBaggage() {
-    let cases: [(terminal: String?, gate: String?, expected: LockScreenPresentation.Metric)] = [
-        ("Terminal 4", "B32", .init(label: "Terminal 4", value: .text("Gate B32"))),
-        (nil, "B32", .init(label: "Arrival", value: .text("Gate B32"))),
-        ("Terminal 4", nil, .init(label: "Arrival", value: .text("Terminal 4"))),
-        (nil, nil, .init(label: "Arrival", value: .text("At gate"))),
+@Test func arrivalLocationFallsBackWhenGateOrTerminalIsMissing() {
+    let cases: [(terminal: String?, gate: String?, landed: LockScreenPresentation.Metric, arrived: LockScreenPresentation.Metric)] = [
+        ("Terminal 4", "B32", .init(label: "Terminal 4", value: .text("Gate B32")), .init(label: "Terminal 4", value: .text("Gate B32"))),
+        (nil, "B32", .init(label: "Arrival", value: .text("Gate B32")), .init(label: "Arrival", value: .text("Gate B32"))),
+        ("Terminal 4", nil, .init(label: "Arrival", value: .text("Terminal 4")), .init(label: "Arrival", value: .text("Terminal 4"))),
+        (nil, nil, .init(label: "Arrives", value: .text("8:30 PM")), .init(label: "Arrival", value: .text("At gate"))),
     ]
-
     for entry in cases {
-        let withBags = present(makeContent(phase: .arrived, arrivalTerminal: entry.terminal, arrivalGate: entry.gate, baggageClaim: " 9 "))
-        #expect(withBags.left == entry.expected)
-        #expect(withBags.right == .init(label: "Baggage", value: .text("Claim 9")))
-        #expect(withBags.bannerLeading == "Arrived 8:30 PM")
-
-        let noBags = present(makeContent(phase: .arrived, arrivalTerminal: entry.terminal, arrivalGate: entry.gate, baggageClaim: "  "))
-        #expect(noBags.left == .init(label: "Gate arrival", value: .text("8:30 PM")))
-        #expect(noBags.right == entry.expected)
-        #expect(noBags.bannerLeading == "Arrived")
+        let landed = present(makeContent(phase: .landed, arrivalTerminal: entry.terminal, arrivalGate: entry.gate))
+        #expect(landed.right == entry.landed)
+        let arrived = present(makeContent(phase: .arrived, arrivalTerminal: entry.terminal, arrivalGate: entry.gate))
+        #expect(arrived.right == entry.arrived)
     }
+}
+
+@Test func inboundPlaneShowsOnlyBeforeBoarding() {
+    func inbound(phase: FlightPhase, arrivalMinutesBeforeDeparture: Int) -> FlightActivityContent.Inbound {
+        let arrival = scheduledDeparture.addingTimeInterval(TimeInterval(-arrivalMinutesBeforeDeparture * 60))
+        return .init(phase: phase, arrival: Int(arrival.timeIntervalSince1970))
+    }
+
+    var content = makeContent(phase: .scheduled)
+    #expect(present(content).inbound == nil)
+
+    content.inbound = inbound(phase: .arrived, arrivalMinutesBeforeDeparture: 60)
+    #expect(present(content).inbound?.headline == "Your plane is at the gate")
+
+    content.inbound = inbound(phase: .enRoute, arrivalMinutesBeforeDeparture: 5)
+    #expect(present(content).inbound?.verdict == .likelyDelay(minutes: 30))
+    #expect(present(content).inbound?.headline == "Your plane is running 30m behind")
+
+    var boarding = makeContent(phase: .boarding)
+    boarding.inbound = inbound(phase: .arrived, arrivalMinutesBeforeDeparture: 60)
+    #expect(present(boarding).inbound == nil)
+}
+
+@Test func contentCarriesTheInboundPlaneOnlyBeforeDeparture() {
+    let inboundTimes = FlightTimes(
+        gateDeparture: EventTimes(scheduled: scheduledDeparture.addingTimeInterval(-4 * 60 * 60), actual: scheduledDeparture.addingTimeInterval(-4 * 60 * 60)),
+        takeoff: EventTimes(scheduled: scheduledDeparture.addingTimeInterval(-3.75 * 60 * 60), actual: scheduledDeparture.addingTimeInterval(-3.75 * 60 * 60)),
+        landing: EventTimes(scheduled: scheduledDeparture.addingTimeInterval(-1.25 * 60 * 60)),
+        gateArrival: EventTimes(scheduled: scheduledDeparture.addingTimeInterval(-60 * 60))
+    )
+    let inbound = FlightStatus(
+        ident: "UA77",
+        origin: Endpoint(code: "DEN"),
+        destination: Endpoint(code: "ORD"),
+        times: inboundTimes
+    )
+    let flight = FlightStatus(
+        ident: "UA123",
+        origin: Endpoint(code: "ORD"),
+        destination: Endpoint(code: "JFK"),
+        times: FlightTimes(
+            gateDeparture: EventTimes(scheduled: scheduledDeparture),
+            takeoff: EventTimes(scheduled: scheduledDeparture.addingTimeInterval(15 * 60)),
+            landing: EventTimes(scheduled: scheduledArrival.addingTimeInterval(-10 * 60)),
+            gateArrival: EventTimes(scheduled: scheduledArrival)
+        )
+    )
+
+    let before = FlightActivityContent(status: flight, inbound: inbound, at: scheduledDeparture.addingTimeInterval(-2 * 60 * 60))
+    #expect(before.inbound == .init(phase: .enRoute, arrival: Int(scheduledDeparture.addingTimeInterval(-60 * 60).timeIntervalSince1970)))
+    #expect(before.inboundReadiness?.verdict == .onTrack(slackMinutes: 25))
+
+    var departed = flight
+    departed.times.gateDeparture.actual = scheduledDeparture
+    let after = FlightActivityContent(status: departed, inbound: inbound, at: scheduledDeparture.addingTimeInterval(5 * 60))
+    #expect(after.inbound == nil)
 }
 
 @Test func delayTonesFollowActiveDelayThresholds() {
@@ -404,6 +382,7 @@ private func present(
 
     func allStrings(in presentation: LockScreenPresentation) -> [String] {
         var result = [presentation.left.label, presentation.right.label, presentation.bannerLeading]
+        if let inbound = presentation.inbound { result.append(inbound.headline) }
         if case .text(let value) = presentation.left.value { result.append(value) }
         if case .text(let value) = presentation.right.value { result.append(value) }
         if let status = presentation.bannerStatus { result.append(status) }

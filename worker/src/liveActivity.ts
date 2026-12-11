@@ -3,6 +3,13 @@ import { arrivalAt, departureAt } from "./status";
 import { HOUR, toSeconds } from "./time";
 import type { FlightStatus, UnixSeconds } from "./types";
 
+/** The plane flying in to operate the flight. Matches `FlightActivityContent.Inbound` in Core. */
+export interface FlightActivityInbound {
+  phase: FlightPhase;
+  /** The inbound flight's gate arrival. */
+  arrival: UnixSeconds;
+}
+
 export interface FlightActivityContent {
   phase: FlightPhase;
   departureGate: string | null;
@@ -17,6 +24,8 @@ export interface FlightActivityContent {
   scheduledArrival: UnixSeconds;
   arrival: UnixSeconds;
   progress: number;
+  /** Set only before departure, when the inbound flight is known. */
+  inbound: FlightActivityInbound | null;
   updatedAt: UnixSeconds;
 }
 
@@ -31,9 +40,16 @@ export interface FlightActivityAttributes {
 
 const STALE_AFTER = HOUR;
 
-export function activityContent(status: FlightStatus, now: UnixSeconds): FlightActivityContent {
+const PRE_DEPARTURE: ReadonlySet<FlightPhase> = new Set(["scheduled", "boarding"]);
+
+export function activityContent(
+  status: FlightStatus,
+  inbound: FlightStatus | null,
+  now: UnixSeconds,
+): FlightActivityContent {
+  const phase = flightPhase(status, now);
   return {
-    phase: flightPhase(status, now),
+    phase,
     departureGate: status.origin.gate,
     departureTerminal: status.origin.terminal,
     arrivalGate: status.destination.gate,
@@ -45,6 +61,10 @@ export function activityContent(status: FlightStatus, now: UnixSeconds): FlightA
     scheduledArrival: toSeconds(status.times.in.scheduled),
     arrival: arrivalAt(status),
     progress: Math.min(1, Math.max(0, (status.progress_percent ?? 0) / 100)),
+    inbound:
+      inbound === null || !PRE_DEPARTURE.has(phase)
+        ? null
+        : { phase: flightPhase(inbound, now), arrival: arrivalAt(inbound) },
     updatedAt: now,
   };
 }

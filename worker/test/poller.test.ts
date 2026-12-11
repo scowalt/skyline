@@ -240,6 +240,7 @@ describe("live activities", () => {
           scheduledArrival: at("2026-12-01T21:00:00Z"),
           arrival: at("2026-12-01T21:00:00Z"),
           progress: 0,
+          inbound: { phase: "boarding", arrival: at("2026-12-01T17:00:00Z") },
           updatedAt: now,
         },
       },

@@ -232,7 +232,7 @@ struct FlightRowCard: View {
             if let gate = status.destination.gate { parts.append("Gate \(gate)") }
         } else {
             if let gate = status.origin.gate { parts.append("Gate \(gate)") }
-            if let inbound = flight.inboundAssessment(at: now), case .likelyDelay(let minutes) = inbound.verdict {
+            if let inbound = flight.inboundAssessment(at: now), case .likelyDelay(let minutes) = inbound.readiness.verdict {
                 parts.append("Inbound +\(minutes)m")
             }
             if let seat = flight.seat { parts.append("Seat \(seat)") }

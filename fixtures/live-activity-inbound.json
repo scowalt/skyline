@@ -1,0 +1,148 @@
+{
+  "now": "2026-12-01T16:30:00Z",
+  "status": {
+    "fa_flight_id": "UAL123-1796000000-airline-0123",
+    "ident": "UA123",
+    "ident_icao": "UAL123",
+    "airline_iata": "UA",
+    "flight_number": "123",
+    "aircraft_type": "B39M",
+    "registration": "N37522",
+    "status_text": "Scheduled / On Time",
+    "cancelled": false,
+    "diverted": false,
+    "progress_percent": 0,
+    "inbound_fa_flight_id": "UAL456-1795990000-airline-0456",
+    "schedule_only": false,
+    "origin": {
+      "code": "SFO",
+      "icao": "KSFO",
+      "name": "San Francisco Int'l",
+      "city": "San Francisco",
+      "timezone": "America/Los_Angeles",
+      "latitude": 37.6189,
+      "longitude": -122.375,
+      "terminal": "3",
+      "gate": "F12",
+      "baggage_claim": null
+    },
+    "destination": {
+      "code": "EWR",
+      "icao": "KEWR",
+      "name": "Newark Liberty Intl",
+      "city": "Newark",
+      "timezone": "America/New_York",
+      "latitude": 40.6925,
+      "longitude": -74.1687,
+      "terminal": "C",
+      "gate": "C71",
+      "baggage_claim": "4"
+    },
+    "times": {
+      "out": {
+        "scheduled": "2026-12-01T18:00:00Z",
+        "estimated": "2026-12-01T18:05:00Z",
+        "actual": null
+      },
+      "off": {
+        "scheduled": "2026-12-01T18:15:00Z",
+        "estimated": "2026-12-01T18:20:00Z",
+        "actual": null
+      },
+      "on": {
+        "scheduled": "2026-12-01T20:45:00Z",
+        "estimated": "2026-12-01T20:50:00Z",
+        "actual": null
+      },
+      "in": {
+        "scheduled": "2026-12-01T21:00:00Z",
+        "estimated": "2026-12-01T21:05:00Z",
+        "actual": null
+      }
+    },
+    "boarding_time": "2026-12-01T17:20:00Z",
+    "position": null
+  },
+  "inbound": {
+    "fa_flight_id": "UAL456-1795990000-airline-0456",
+    "ident": "UA456",
+    "ident_icao": "UAL456",
+    "airline_iata": "UA",
+    "flight_number": "456",
+    "aircraft_type": "B39M",
+    "registration": "N37522",
+    "status_text": "En Route / Late",
+    "cancelled": false,
+    "diverted": false,
+    "progress_percent": 80,
+    "inbound_fa_flight_id": null,
+    "schedule_only": false,
+    "origin": {
+      "code": "DEN",
+      "icao": "KDEN",
+      "name": "Denver Intl",
+      "city": "Denver",
+      "timezone": "America/Denver",
+      "latitude": 39.8617,
+      "longitude": -104.6731,
+      "terminal": "B",
+      "gate": "B44",
+      "baggage_claim": null
+    },
+    "destination": {
+      "code": "SFO",
+      "icao": "KSFO",
+      "name": "San Francisco Int'l",
+      "city": "San Francisco",
+      "timezone": "America/Los_Angeles",
+      "latitude": 37.6189,
+      "longitude": -122.375,
+      "terminal": "3",
+      "gate": "F12",
+      "baggage_claim": "2"
+    },
+    "times": {
+      "out": {
+        "scheduled": "2026-12-01T14:10:00Z",
+        "estimated": "2026-12-01T14:20:00Z",
+        "actual": "2026-12-01T14:20:00Z"
+      },
+      "off": {
+        "scheduled": "2026-12-01T14:25:00Z",
+        "estimated": null,
+        "actual": "2026-12-01T14:35:00Z"
+      },
+      "on": {
+        "scheduled": "2026-12-01T16:45:00Z",
+        "estimated": "2026-12-01T16:55:00Z",
+        "actual": null
+      },
+      "in": {
+        "scheduled": "2026-12-01T16:55:00Z",
+        "estimated": "2026-12-01T17:05:00Z",
+        "actual": null
+      }
+    },
+    "boarding_time": null,
+    "position": null
+  },
+  "content": {
+    "phase": "scheduled",
+    "departureGate": "F12",
+    "departureTerminal": "3",
+    "arrivalGate": "C71",
+    "arrivalTerminal": "C",
+    "baggageClaim": "4",
+    "scheduledDeparture": 1796148000,
+    "departure": 1796148300,
+    "airlineBoarding": 1796145600,
+    "scheduledArrival": 1796158800,
+    "arrival": 1796159100,
+    "progress": 0,
+    "inbound": {
+      "phase": "enRoute",
+      "arrival": 1796144700
+    },
+    "updatedAt": 1796142600
+  }
+}

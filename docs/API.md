@@ -242,3 +242,10 @@ The `FlightActivityContent` test vector is in `fixtures/live-activity-content.js
 `progress_percent / 100`, clamped to the range 0 to 1. `airlineBoarding` is
 `boarding_time` in Unix seconds, or `null`; content without the key reads as
 `null`.
+
+`inbound` is `{"phase": FlightPhase, "arrival": UnixSeconds}` for the plane
+flying in to operate the flight: its phase and its gate arrival
+(`in.actual ?? in.estimated ?? in.scheduled`). It is set only while the flight
+is `scheduled` or `boarding` and the inbound flight is known, and is `null`
+otherwise; content without the key reads as `null`. The vector with an inbound
+plane is in `fixtures/live-activity-inbound.json`.

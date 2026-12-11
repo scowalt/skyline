@@ -176,6 +176,11 @@ struct LockScreenActivityView: View {
                     Text("Updated \(state.updatedDate, style: .relative) ago")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
+                } else if let inbound = presentation.inbound {
+                    Label(inbound.headline, systemImage: inbound.symbolName)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(inboundTint(inbound.verdict))
+                        .lineLimit(1)
                 }
             }
             .padding(.horizontal, 16)
@@ -184,7 +189,7 @@ struct LockScreenActivityView: View {
 
             HStack(spacing: 8) {
                 HStack(spacing: 6) {
-                    Image(systemName: state.phase.symbolName)
+                    Image(systemName: bannerSymbolName(presentation.bannerSymbol))
                         .font(.subheadline.weight(.semibold))
                     Text(presentation.bannerLeading)
                         .font(.subheadline.weight(.semibold))
@@ -239,6 +244,24 @@ struct LockScreenActivityView: View {
             } else {
                 Text(timerInterval: range, countsDown: true)
             }
+        }
+    }
+
+    private func bannerSymbolName(_ symbol: LockScreenPresentation.BannerSymbol) -> String {
+        switch symbol {
+        case .walk: "figure.walk"
+        case .waiting: "clock"
+        case .arrival: "airplane.arrival"
+        case .baggage: "suitcase.rolling"
+        case .cancelled: "xmark.octagon"
+        }
+    }
+
+    private func inboundTint(_ verdict: InboundReadiness.Verdict) -> Color {
+        switch verdict {
+        case .atGate, .onTrack: Color(red: 0.49, green: 0.89, blue: 0.63)
+        case .likelyDelay: Color(red: 1, green: 0.72, blue: 0.3)
+        case .cancelled: Color(red: 1, green: 0.42, blue: 0.42)
         }
     }
 
