@@ -87,4 +87,31 @@ describe("inbound polling", () => {
     const decision = resolvedPollDecision(scheduledStatus({ inbound_fa_flight_id: null }), null, at("2026-12-01T15:00:00Z"));
     expect(decision).toEqual({ kind: "poll", afterSeconds: 300, includeInbound: false });
   });
+
+  test("stops polling an American inbound matched by an origin-omitted key once it arrives", () => {
+    const status = scheduledStatus({
+      fa_flight_id: "AA1093:2026-12-11:LGA:DFW",
+      ident: "AA1093",
+      inbound_fa_flight_id: "AA1974:2026-12-11::LGA",
+      times: {
+        out: { scheduled: "2026-12-11T16:00:00Z" },
+        in: { scheduled: "2026-12-11T20:00:00Z" },
+      },
+    });
+    const arrivedInbound = (faFlightId: string) =>
+      scheduledStatus({
+        fa_flight_id: faFlightId,
+        ident: "AA1974",
+        inbound_fa_flight_id: null,
+        times: { in: { scheduled: "2026-12-11T15:00:00Z", actual: "2026-12-11T14:55:00Z" } },
+      });
+
+    expect(
+      resolvedPollDecision(status, arrivedInbound("AA1974:2026-12-11:BNA:LGA"), at("2026-12-11T15:00:00Z")),
+    ).toEqual({ kind: "poll", afterSeconds: 300, includeInbound: false });
+
+    expect(
+      resolvedPollDecision(status, arrivedInbound("AA1974:2026-12-11:DFW:BNA"), at("2026-12-11T15:00:00Z")),
+    ).toEqual({ kind: "poll", afterSeconds: 300, includeInbound: true });
+  });
 });
