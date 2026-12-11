@@ -85,13 +85,18 @@ extension FlightStatus {
 
 extension Endpoint {
     /// "Terminal 1, Concourse B" → "1"; the gate already names the concourse.
-    public var terminalKey: String? {
+    public static func normalizeTerminal(_ terminal: String?) -> String? {
         guard let terminal else { return nil }
-        let first = terminal.split(separator: ",").first.map(String.init) ?? terminal
+        let first = (terminal.split(separator: ",").first.map(String.init) ?? terminal)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         let key = first
-            .replacingOccurrences(of: #"^terminal\s+"#, with: "", options: [.regularExpression, .caseInsensitive])
-            .trimmingCharacters(in: .whitespaces)
+            .replacingOccurrences(of: #"^terminal(?:\s+|$)"#, with: "", options: [.regularExpression, .caseInsensitive])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
             .uppercased()
         return key.isEmpty ? nil : key
+    }
+
+    public var terminalKey: String? {
+        Self.normalizeTerminal(terminal)
     }
 }

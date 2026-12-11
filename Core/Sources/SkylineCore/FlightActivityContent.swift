@@ -35,6 +35,7 @@ public struct FlightActivityContent: Codable, Hashable, Sendable {
         updatedAt = Self.seconds(now)
     }
 
+    public var scheduledDepartureDate: Date { Date(timeIntervalSince1970: TimeInterval(scheduledDeparture)) }
     public var departureDate: Date { Date(timeIntervalSince1970: TimeInterval(departure)) }
     public var arrivalDate: Date { Date(timeIntervalSince1970: TimeInterval(arrival)) }
     public var boarding: Boarding {
@@ -43,7 +44,7 @@ public struct FlightActivityContent: Codable, Hashable, Sendable {
     public var updatedDate: Date { Date(timeIntervalSince1970: TimeInterval(updatedAt)) }
 
     public var departureDelay: DelayStatus {
-        DelayStatus(scheduled: Date(timeIntervalSince1970: TimeInterval(scheduledDeparture)), estimatedOrActual: departureDate)
+        DelayStatus(scheduled: scheduledDepartureDate, estimatedOrActual: departureDate)
     }
 
     public var arrivalDelay: DelayStatus {
