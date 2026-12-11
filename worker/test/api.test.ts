@@ -196,6 +196,62 @@ describe("GET /v1/flights", () => {
     expect(flights.map((flight) => flight.id)).toEqual([recent.id, upcoming.id]);
     expect(flights[0]?.archived).toBe(true);
   });
+
+  test("normalizes stored fractional position fields to integers on read", async () => {
+    const harness = await harnessWithFlight();
+    const tracked = await harness.addFlight();
+    const row = harness.row<{ status_json: string }>("SELECT status_json FROM flights WHERE id = ?", tracked.id);
+    if (row === null) throw new Error("expected stored flight");
+    const status = JSON.parse(row.status_json) as Record<string, unknown>;
+    const statusWithFloats = {
+      ...status,
+      position: {
+        latitude: 35.893616,
+        longitude: -125.466156,
+        altitude_ft: 32000.6,
+        groundspeed_kts: 423.6,
+        heading: 44.52,
+        timestamp: "2026-12-01T19:10:00Z",
+      },
+    };
+    const inboundWithFloats = {
+      ...status,
+      fa_flight_id: "UA456:2026-12-01:DEN:SFO",
+      ident: "UA456",
+      position: {
+        latitude: 39.8561,
+        longitude: -104.6737,
+        altitude_ft: -0.1,
+        groundspeed_kts: 309.8,
+        heading: 110.6,
+        timestamp: "2026-12-01T16:10:00Z",
+      },
+    };
+    harness.db.sqlite.run("UPDATE flights SET status_json = ?, inbound_json = ? WHERE id = ?", [
+      JSON.stringify(statusWithFloats),
+      JSON.stringify(inboundWithFloats),
+      tracked.id,
+    ]);
+
+    const [listed] = await harness.listFlights();
+    expect(listed?.status?.position).toEqual({
+      latitude: 35.893616,
+      longitude: -125.466156,
+      altitude_ft: 32001,
+      groundspeed_kts: 424,
+      heading: 45,
+      timestamp: "2026-12-01T19:10:00Z",
+    });
+    expect(listed?.inbound?.position).toEqual({
+      latitude: 39.8561,
+      longitude: -104.6737,
+      altitude_ft: 0,
+      groundspeed_kts: 310,
+      heading: 111,
+      timestamp: "2026-12-01T16:10:00Z",
+    });
+    expect(Object.is(listed?.inbound?.position?.altitude_ft, 0)).toBe(true);
+  });
 });
 
 describe("DELETE /v1/flights/:id", () => {

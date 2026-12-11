@@ -1,3 +1,4 @@
+import { matchesFlightKeyId } from "./airlines";
 import { DAY, HOUR, MINUTE, startOfDate, toSeconds } from "./time";
 import { arrivedAt, departureAt } from "./status";
 import type { FlightStatus, UnixSeconds } from "./types";
@@ -17,7 +18,7 @@ function poll(afterSeconds: number, includeInbound = false): PollDecision {
 
 export function inboundStillFlying(status: FlightStatus, inbound: FlightStatus | null): boolean {
   if (status.inbound_fa_flight_id === null) return false;
-  if (inbound === null || inbound.fa_flight_id !== status.inbound_fa_flight_id) return true;
+  if (inbound === null || !matchesFlightKeyId(status.inbound_fa_flight_id, inbound.fa_flight_id)) return true;
   return inbound.times.in.actual === null;
 }
 

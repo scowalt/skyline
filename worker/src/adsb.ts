@@ -98,20 +98,33 @@ export function parseRoute(body: unknown): Route | null {
   };
 }
 
+function roundInteger(value: number | null): number | null {
+  return value == null ? null : Math.round(value) || 0;
+}
+
+export function normalizePosition(position: AircraftPosition): AircraftPosition {
+  return {
+    ...position,
+    altitude_ft: roundInteger(position.altitude_ft),
+    groundspeed_kts: roundInteger(position.groundspeed_kts),
+    heading: roundInteger(position.heading),
+  };
+}
+
 function livePosition(raw: JsonObject, now: UnixSeconds): AircraftPosition | null {
   const latitude = numberField(raw, "lat");
   const longitude = numberField(raw, "lon");
   if (latitude === null || longitude === null) return null;
   const altitude = numberField(raw, "alt_baro");
   const seen = numberField(raw, "seen_pos") ?? 0;
-  return {
+  return normalizePosition({
     latitude,
     longitude,
     altitude_ft: altitude,
     groundspeed_kts: numberField(raw, "gs"),
     heading: numberField(raw, "track"),
     timestamp: new Date(Math.round((now - seen) * 1000)).toISOString().replace(/\.\d{3}Z$/, "Z"),
-  };
+  });
 }
 
 export function parseAircraft(body: unknown, now: UnixSeconds): LiveAircraft[] {

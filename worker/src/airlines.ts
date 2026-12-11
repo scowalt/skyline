@@ -46,6 +46,21 @@ export function parseFlightKeyId(id: string): FlightKey | null {
   return { airline, number: match[2] ?? "", date: match[3] ?? "", origin: match[4] ?? null, destination: match[5] ?? null };
 }
 
+export function matchesFlightKeyId(referenceId: string, flightId: string | null): boolean {
+  if (flightId === null) return false;
+  if (flightId === referenceId) return true;
+  const ref = parseFlightKeyId(referenceId);
+  const actual = parseFlightKeyId(flightId);
+  if (ref === null || actual === null) return false;
+  return (
+    ref.airline === actual.airline &&
+    ref.number === actual.number &&
+    ref.date === actual.date &&
+    (ref.origin === null || ref.origin === actual.origin) &&
+    (ref.destination === null || ref.destination === actual.destination)
+  );
+}
+
 export interface RouteQuery extends AirlineQuery {
   route: { origin: string; destination: string };
 }

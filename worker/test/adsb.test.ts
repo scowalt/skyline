@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createAdsbSources, UpstreamError } from "../src/adsb";
+import { createAdsbSources, parseAircraft, UpstreamError } from "../src/adsb";
 import { FakeNetwork, jsonResponse } from "./support/network";
 import route from "./fixtures/adsbdb-callsign-ua2380.json";
 import byReg from "./fixtures/adsblol-reg-n17438.json";
@@ -47,7 +47,65 @@ describe("adsb.lol aircraft lookup", () => {
     expect(aircraft?.aircraftType).toBe("B39M");
     expect(aircraft?.callsign).toBe("UAL2380");
     expect(aircraft?.position?.altitude_ft).toBe(32000);
+    expect(aircraft?.position?.groundspeed_kts).toBe(412);
+    expect(aircraft?.position?.heading).toBe(232);
     expect(aircraft?.position?.timestamp).toBe("2026-11-28T11:59:51Z");
+  });
+
+  test("parseAircraft rounds fractional altitude, groundspeed and heading to integers without -0", () => {
+    const [fromFixture] = parseAircraft(byReg, now);
+    expect(fromFixture?.position).toMatchObject({
+      altitude_ft: 32000,
+      groundspeed_kts: 412,
+      heading: 232,
+    });
+
+    const [fractional] = parseAircraft(
+      {
+        ac: [
+          {
+            hex: "abc123",
+            lat: 39.1,
+            lon: -104.2,
+            alt_baro: 35999.6,
+            gs: -0.1,
+            track: 44.52,
+            seen_pos: 0,
+          },
+        ],
+      },
+      now,
+    );
+    expect(fractional?.position).toMatchObject({
+      altitude_ft: 36000,
+      groundspeed_kts: 0,
+      heading: 45,
+    });
+    expect(Object.is(fractional?.position?.groundspeed_kts, 0)).toBe(true);
+
+    const [negZeroAlt] = parseAircraft(
+      {
+        ac: [
+          {
+            hex: "def456",
+            lat: 39.1,
+            lon: -104.2,
+            alt_baro: -0.1,
+            gs: 423.6,
+            track: -0.1,
+            seen_pos: 0,
+          },
+        ],
+      },
+      now,
+    );
+    expect(negZeroAlt?.position).toMatchObject({
+      altitude_ft: 0,
+      groundspeed_kts: 424,
+      heading: 0,
+    });
+    expect(Object.is(negZeroAlt?.position?.altitude_ft, 0)).toBe(true);
+    expect(Object.is(negZeroAlt?.position?.heading, 0)).toBe(true);
   });
 
   test("no aircraft in the air is an empty list", async () => {

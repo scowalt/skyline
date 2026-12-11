@@ -1,4 +1,5 @@
 import { UpstreamError } from "./adsb";
+import { matchesFlightKeyId } from "./airlines";
 import { statusAlerts, type Alert } from "./alerts";
 import type { Context } from "./context";
 import {
@@ -74,7 +75,7 @@ async function refreshedInbound(
 ): Promise<FlightStatus | null> {
   const inboundId = next.inbound_fa_flight_id;
   if (inboundId === null) return null;
-  const current = stored?.fa_flight_id === inboundId ? stored : null;
+  const current = stored !== null && matchesFlightKeyId(inboundId, stored.fa_flight_id) ? stored : null;
   const decision = resolvedPollDecision(next, current, now);
   const needsFetch =
     (decision.kind === "poll" && decision.includeInbound) || inboundId !== previous?.inbound_fa_flight_id;

@@ -396,4 +396,103 @@ describe("polling", () => {
     );
     expect(polled?.count).toBe(POLL_BATCH_SIZE);
   });
+
+  test("an American flight with an origin-omitted inbound key fires inbound_delay and keeps stored inbound on transient refresh failure", async () => {
+    const americanBody = (flights: Record<string, unknown>[]) => ({ flights });
+    const aa1093 = americanBody([
+      {
+        flightStatus: "On time",
+        flightStatusInfo: { canceled: false, diverted: false },
+        departureInfo: {
+          airportCode: "LGA",
+          cityName: "New York",
+          terminal: "B",
+          gate: "14",
+          scheduledDepartureTime: "2026-12-11T11:00:00.000-05:00",
+          estimatedDepartureTime: "2026-12-11T11:00:00.000-05:00",
+        },
+        arrivalInfo: {
+          airportCode: "DFW",
+          cityName: "Dallas",
+          terminal: "A",
+          gate: "A20",
+          scheduledArrivalTime: "2026-12-11T14:00:00.000-06:00",
+          estimatedArrivalTime: "2026-12-11T14:00:00.000-06:00",
+        },
+        previousFlightInfo: {
+          priorLegFlightNumber: "1974",
+          priorLegOriginDate: "2026-12-11",
+        },
+        equipment: { displayName: "Boeing 737-800" },
+      },
+    ]);
+    const aa1974 = (options: { estimatedIn?: string; actualIn?: string | null } = {}) =>
+      americanBody([
+        {
+          flightStatus: "Delayed",
+          flightStatusInfo: { canceled: false, diverted: false },
+          departureInfo: {
+            airportCode: "BNA",
+            cityName: "Nashville",
+            terminal: "1",
+            gate: "C8",
+            scheduledDepartureTime: "2026-12-11T08:00:00.000-06:00",
+            actualOutTime: "2026-12-11T08:30:00.000-06:00",
+            actualOffTime: "2026-12-11T08:45:00.000-06:00",
+          },
+          arrivalInfo: {
+            airportCode: "LGA",
+            cityName: "New York",
+            terminal: "B",
+            gate: "14",
+            scheduledArrivalTime: "2026-12-11T10:00:00.000-05:00",
+            estimatedArrivalTime: options.estimatedIn ?? "2026-12-11T10:40:00.000-05:00",
+            actualInTime: options.actualIn ?? null,
+          },
+          equipment: { displayName: "Boeing 737-800" },
+        },
+      ]);
+
+    const harness = await Harness.create({ now: "2026-12-10T12:00:00Z" });
+    harness.schedules.set("AA1093:2026-12-11", aa1093);
+    harness.schedules.set("AA1974:2026-12-11", aa1974());
+    const flight = await harness.addFlight({ ident: "AA1093", date: "2026-12-11" });
+    await harness.request("POST", "/v1/devices", {
+      device_id: "phone",
+      apns_token: "phone-alerts",
+      environment: "sandbox",
+    });
+    harness.network.clear();
+    harness.relayFetches.length = 0;
+
+    harness.advanceTo("2026-12-11T14:00:00Z");
+    await harness.tick();
+    expect(alertPushes(harness).filter((push) => push.kind === "inbound_delay")).toEqual([
+      {
+        token: "phone-alerts",
+        kind: "inbound_delay",
+        title: "AA1093 inbound plane late",
+        body: "Your plane from Nashville gets in at 10:40 AM. Expect to leave around 11:15 AM.",
+      },
+    ]);
+    const [afterFirstPoll] = await harness.listFlights();
+    expect(afterFirstPoll?.id).toBe(flight.id);
+    expect(afterFirstPoll?.status?.inbound_fa_flight_id).toBe("AA1974:2026-12-11::LGA");
+    expect(afterFirstPoll?.inbound?.fa_flight_id).toBe("AA1974:2026-12-11:BNA:LGA");
+
+    harness.relayFailures.set("AA1974:2026-12-11", 503);
+    harness.advanceTo("2026-12-11T14:05:00Z");
+    await harness.tick();
+    const [afterTransientFailure] = await harness.listFlights();
+    expect(afterTransientFailure?.inbound?.fa_flight_id).toBe("AA1974:2026-12-11:BNA:LGA");
+
+    harness.relayFailures.delete("AA1974:2026-12-11");
+    harness.schedules.set("AA1974:2026-12-11", aa1974({ actualIn: "2026-12-11T10:35:00.000-05:00" }));
+    harness.advanceTo("2026-12-11T15:36:00Z");
+    await harness.tick();
+    harness.relayFetches.length = 0;
+    harness.advanceTo("2026-12-11T15:41:00Z");
+    await harness.tick();
+    expect(harness.relayFetches).toEqual(["AA1093:2026-12-11"]);
+  });
 });

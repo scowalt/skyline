@@ -125,6 +125,75 @@ describe("inbound delay", () => {
     const other = { ...inboundLanding("2026-12-01T19:00:00Z"), fa_flight_id: "UAL789-1-airline-0789" };
     expect(run({ next, inbound: other }).alerts).toEqual([]);
   });
+
+  test("matches an American origin-omitted inbound key against the resolved inbound leg", () => {
+    const aaNext = scheduledStatus({
+      fa_flight_id: "AA1093:2026-12-11:LGA:DFW",
+      ident: "AA1093",
+      airline_iata: "AA",
+      flight_number: "1093",
+      origin: { code: "LGA", city: "New York", timezone: "America/New_York" },
+      destination: { code: "DFW", city: "Dallas", timezone: "America/Chicago" },
+      inbound_fa_flight_id: "AA1974:2026-12-11::LGA",
+      times: {
+        out: { scheduled: "2026-12-11T16:00:00Z" },
+        in: { scheduled: "2026-12-11T20:00:00Z" },
+      },
+    });
+    const aaInbound = (faFlightId: string) =>
+      scheduledStatus({
+        fa_flight_id: faFlightId,
+        ident: "AA1974",
+        airline_iata: "AA",
+        flight_number: "1974",
+        origin: { code: "BNA", city: "Nashville", timezone: "America/Chicago" },
+        destination: { code: "LGA", city: "New York", timezone: "America/New_York" },
+        inbound_fa_flight_id: null,
+        times: { in: { scheduled: "2026-12-11T15:00:00Z", estimated: "2026-12-11T15:40:00Z" } },
+      });
+
+    const { alerts } = run({
+      previous: aaNext,
+      next: aaNext,
+      inbound: aaInbound("AA1974:2026-12-11:BNA:LGA"),
+      now: at("2026-12-11T14:00:00Z"),
+    });
+    expect(alerts).toEqual([
+      {
+        kind: "inbound_delay",
+        key: `inbound_delay:${at("2026-12-11T16:15:00Z")}`,
+        title: "AA1093 inbound plane late",
+        body: "Your plane from Nashville gets in at 10:40 AM. Expect to leave around 11:15 AM.",
+      },
+    ]);
+
+    expect(
+      run({
+        previous: aaNext,
+        next: aaNext,
+        inbound: aaInbound("AA1975:2026-12-11:BNA:LGA"),
+        now: at("2026-12-11T14:00:00Z"),
+      }).alerts,
+    ).toEqual([]);
+
+    expect(
+      run({
+        previous: aaNext,
+        next: aaNext,
+        inbound: aaInbound("AA1974:2026-12-11:DFW:BNA"),
+        now: at("2026-12-11T14:00:00Z"),
+      }).alerts,
+    ).toEqual([]);
+
+    expect(
+      run({
+        previous: aaNext,
+        next: { ...aaNext, inbound_fa_flight_id: null },
+        inbound: aaInbound("AA1974:2026-12-11:BNA:LGA"),
+        now: at("2026-12-11T14:00:00Z"),
+      }).alerts,
+    ).toEqual([]);
+  });
 });
 
 describe("terminal events", () => {

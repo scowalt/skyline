@@ -1,3 +1,4 @@
+import { normalizePosition } from "./adsb";
 import { terminalName } from "./airlines";
 import type { DelayBaselines, FlightStatus, PreviousFlight, UnixSeconds } from "./types";
 
@@ -50,6 +51,7 @@ function parseStatus(json: string | null): FlightStatus | null {
   for (const end of [status.origin, status.destination]) {
     if (end.terminal) end.terminal = terminalName(end.terminal);
   }
+  if (status.position != null) status.position = normalizePosition(status.position);
   return status;
 }
 

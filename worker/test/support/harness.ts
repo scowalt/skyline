@@ -26,6 +26,7 @@ export class Harness {
   readonly schedules = new Map<string, unknown>();
   readonly apnsReplies = new Map<string, ApnsReply>();
   readonly relayFetches: string[] = [];
+  readonly relayFailures = new Map<string, number>();
   relayFailure: number | null = null;
   relayDown = false;
   now: number;
@@ -97,7 +98,7 @@ export class Harness {
       this.relayFetches.push(key);
       const legs = this.legs.get(key);
       const schedule = this.schedules.get(key);
-      const status = this.relayFailure ?? (legs === undefined && schedule === undefined ? 404 : 200);
+      const status = this.relayFailures.get(key) ?? this.relayFailure ?? (legs === undefined && schedule === undefined ? 404 : 200);
       const body = status !== 200 ? null : JSON.stringify(schedule ?? unitedBody(legs ?? []));
       this.db.sqlite.run(
         "UPDATE airline_fetches SET fetched_at = ?, http_status = ?, body = CASE ? WHEN 200 THEN ? WHEN 404 THEN NULL ELSE body END WHERE query_key = ?",

@@ -205,7 +205,13 @@ describe("progress of an airborne flight", () => {
   test("follows the reported position along the route", async () => {
     const network = new FakeNetwork().onJson("GET", /api\.adsb\.lol\/v2\/reg\/N34535$/, workerFixture("adsblol-reg-n34535.json"));
     const leg = await createFlightLookup(feed, createAdsbSources(network.fetch, NOW_UA1733), NOW_UA1733).refresh("UA1733:2026-12-04:ORD:EWR");
-    expect(leg?.position).toMatchObject({ latitude: 40.906128, longitude: -75.197937 });
+    expect(leg?.position).toMatchObject({
+      latitude: 40.906128,
+      longitude: -75.197937,
+      altitude_ft: 10000,
+      groundspeed_kts: 310,
+      heading: 111,
+    });
     expect(leg?.progress_percent).toBe(92);
   });
 
