@@ -67,6 +67,27 @@ private let sampleLayout = AirportLayout(
     #expect(previewArr?.endpoint.code == "JFK")
 }
 
+@Test func contextNeverSendsUserToOriginAfterFlightLeavesGate() {
+    let now = Date()
+    let nearSFO = GeoPoint(latitude: 37.6165, longitude: -122.3880)
+    let departing = SampleFlights.delayedInbound(now: now).status! // SFO -> ORD
+    var diverted = departing
+    diverted.diverted = true
+    let leftGate = [\FlightTimes.gateDeparture, \.takeoff, \.landing, \.gateArrival].map { event in
+        var status = departing
+        status.times[keyPath: event].actual = now.addingTimeInterval(-60)
+        return status
+    } + [diverted]
+
+    #expect(Set(leftGate.map { $0.phase(at: now) }) == [.taxiing, .enRoute, .landed, .arrived, .diverted])
+    for status in leftGate {
+        let context = AirportContext.resolve(for: status, userLocation: nearSFO, at: now)
+        #expect(context?.role == .arrival, "\(status.phase(at: now))")
+        #expect(context?.endpoint.code == "ORD", "\(status.phase(at: now))")
+        #expect(context?.isAtAirport == false, "\(status.phase(at: now))")
+    }
+}
+
 @Test func corridorRouterFollowsCorridorAndFallsBackWhenNoGraph() {
     let start = GeoPoint(latitude: 37.6165, longitude: -122.3880)
     let end = GeoPoint(latitude: 37.6195, longitude: -122.3812)

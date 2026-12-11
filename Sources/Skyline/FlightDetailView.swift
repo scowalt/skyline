@@ -179,7 +179,7 @@ struct FlightDetailView: View {
             model.movingRequest = nil
             if !model.isPending(id), !Outbox.isLocal(id) { isMoving = true }
         }
-        .task(id: "\(flight.status?.origin.code ?? "")-\(flight.status?.origin.gate ?? "")-\(flight.status?.destination.code ?? "")-\(flight.status?.destination.baggageClaim ?? "")") {
+        .task(id: wayfinding.map { "\($0.context.endpoint.code)-\($0.context.role)-\($0.context.endpoint.gate ?? "")-\($0.context.endpoint.baggageClaim ?? "")" }) {
             model.location.startUpdating()
             if let wayfinding, wayfinding.context.isAtAirport, !hasAutoSelectedMap {
                 mapMode = .airport
@@ -187,6 +187,8 @@ struct FlightDetailView: View {
             }
             if let status = flight.status, let wayfinding, !wayfinding.missingKinds.isEmpty {
                 fallbackPOIs = await AirportPOISearch.shared.missingPOIs(for: wayfinding, status: status)
+            } else {
+                fallbackPOIs = []
             }
         }
         .onChange(of: model.location.currentLocation) { _, _ in

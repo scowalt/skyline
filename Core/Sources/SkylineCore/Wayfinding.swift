@@ -169,8 +169,10 @@ public enum AirportContext: Hashable, Sendable {
     }
 
     public static func resolve(for status: FlightStatus, userLocation: GeoPoint?, at now: Date) -> AirportContext? {
+        let phase = status.phase(at: now)
+        let hasLeftGate = !phase.isPreDeparture && phase != .cancelled
         if let userLocation {
-            if let origin = status.origin.coordinate,
+            if !hasLeftGate, let origin = status.origin.coordinate,
                Geo.distanceMeters(userLocation, origin) <= atAirportRadiusMeters {
                 return .atAirport(endpoint: status.origin, role: .departure, userLocation: userLocation)
             }
@@ -179,11 +181,9 @@ public enum AirportContext: Hashable, Sendable {
                 return .atAirport(endpoint: status.destination, role: .arrival, userLocation: userLocation)
             }
         }
-        let phase = status.phase(at: now)
-        let isArrivalPhase = [.enRoute, .taxiing, .landed, .diverted].contains(phase)
-        let endpoint = isArrivalPhase ? status.destination : status.origin
+        let endpoint = hasLeftGate ? status.destination : status.origin
         guard endpoint.coordinate != nil else { return nil }
-        return .preview(endpoint: endpoint, role: isArrivalPhase ? .arrival : .departure)
+        return .preview(endpoint: endpoint, role: hasLeftGate ? .arrival : .departure)
     }
 }
 
