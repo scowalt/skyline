@@ -139,47 +139,37 @@ struct LockScreenActivityView: View {
 
     var body: some View {
         let ident = FlightIdent(attributes.ident)?.display ?? attributes.ident
+        let presentation = LockScreenPresentation(
+            content: state,
+            ident: attributes.ident,
+            scheduledDepartureTime: attributes.originTime(state.scheduledDepartureDate),
+            departureTime: attributes.originTime(state.departureDate),
+            arrivalTime: attributes.destinationTime(state.arrivalDate),
+            boardingTime: attributes.originTime(state.boarding.start)
+        )
+
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Label(ident, systemImage: "airplane")
                         .font(.subheadline.weight(.semibold))
-                    Spacer()
-                    Text(headerTrailing)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                }
-
-                HStack(alignment: .bottom, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(eyebrow)
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                        primaryHeadline
-                            .font(.headline.weight(.bold))
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                    }
-                    Spacer(minLength: 4)
-                    VStack(spacing: 4) {
-                        HStack(spacing: 6) {
-                            Text(attributes.originCode)
-                                .font(.caption.weight(.bold).monospaced())
-                            ActivityProgress(state: state)
-                            Text(attributes.destinationCode)
-                                .font(.caption.weight(.bold).monospaced())
-                        }
-                        HStack {
-                            Text(attributes.originTime(state.departureDate))
-                            Spacer()
-                            Text(attributes.destinationTime(state.arrivalDate))
-                        }
-                        .font(.caption.weight(.medium).monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    HStack(spacing: 6) {
+                        Text(attributes.originCode)
+                            .font(.caption.weight(.bold).monospaced())
+                        ActivityProgress(state: state)
+                        Text(attributes.destinationCode)
+                            .font(.caption.weight(.bold).monospaced())
                     }
                     .frame(width: 132)
+                }
+
+                HStack(alignment: .bottom, spacing: 0) {
+                    metricColumn(presentation.left, alignment: .leading)
+                    Spacer(minLength: 12)
+                    metricColumn(presentation.right, alignment: .trailing)
+                        .layoutPriority(1)
                 }
 
                 if isStale {
@@ -189,156 +179,83 @@ struct LockScreenActivityView: View {
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.top, 14)
+            .padding(.top, 13)
             .padding(.bottom, 12)
 
             HStack(spacing: 8) {
                 HStack(spacing: 6) {
                     Image(systemName: state.phase.symbolName)
                         .font(.subheadline.weight(.semibold))
-                    bannerLeadingText
+                    Text(presentation.bannerLeading)
                         .font(.subheadline.weight(.semibold))
+                        .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                 }
                 Spacer(minLength: 6)
-                HStack(spacing: 6) {
-                    Text(bannerContext)
-                    Image(systemName: bannerDirectionSymbol)
-                    Text(bannerStatusText)
+                if let status = presentation.bannerStatus {
+                    HStack(spacing: 6) {
+                        if let symbol = bannerDirectionSymbol(presentation.bannerDirection) {
+                            Image(systemName: symbol)
+                        }
+                        Text(status)
+                    }
+                    .font(.caption.weight(.bold))
+                    .lineLimit(1)
                 }
-                .font(.caption.weight(.bold))
-                .lineLimit(1)
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .background(bannerColor)
+            .background(bannerColor(presentation.bannerTone))
         }
     }
 
-    private var activeDelay: DelayStatus {
-        switch state.phase {
-        case .scheduled, .boarding, .cancelled: state.departureDelay
-        case .taxiing, .enRoute, .diverted, .landed, .arrived: state.arrivalDelay
-        }
-    }
-
-    private var headerTrailing: String {
-        switch state.phase {
-        case .scheduled, .boarding, .cancelled:
-            gateText(terminal: state.departureTerminal, gate: state.departureGate)
-        case .taxiing, .enRoute, .diverted, .landed, .arrived:
-            state.baggageClaim.map { "Bags \($0)" } ?? gateText(terminal: state.arrivalTerminal, gate: state.arrivalGate)
-        }
-    }
-
-    private var eyebrow: String {
-        switch state.phase {
-        case .scheduled:
-            state.departureTerminal.map { "Scheduled · Terminal \($0)" } ?? "Scheduled"
-        case .boarding:
-            state.departureTerminal.map { "Boarding · Terminal \($0)" } ?? "Boarding"
-        case .taxiing:
-            state.arrivalGate.map { "Departed gate · Arr Gate \($0)" } ?? "Departed gate"
-        case .enRoute:
-            state.arrivalGate.map { "In flight · Arr Gate \($0)" } ?? "In flight"
-        case .diverted:
-            "Diverted"
-        case .landed:
-            state.arrivalGate.map { "Landed · Gate \($0)" } ?? "Landed"
-        case .arrived:
-            state.arrivalGate.map { "Arrived · Gate \($0)" } ?? "Arrived"
-        case .cancelled:
-            "Cancelled"
+    private func metricColumn(_ metric: LockScreenPresentation.Metric, alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 2) {
+            Text(metric.label)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+            metricValue(metric.value)
+                .font(.title3.weight(.bold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
         }
     }
 
     @ViewBuilder
-    private var primaryHeadline: some View {
-        switch state.phase {
-        case .scheduled:
-            Text("Boards in \(state.boarding.isApproximate ? "~" : "")\(Text(timerInterval: Date.now...max(state.boarding.start, .now), countsDown: true))")
-        case .boarding:
-            Text("Departs in \(Text(timerInterval: Date.now...max(state.departureDate, .now), countsDown: true))")
-        case .taxiing, .enRoute, .diverted:
-            Text("Lands in \(Text(timerInterval: Date.now...max(state.arrivalDate, .now), countsDown: true))")
-        case .landed:
-            Text(state.arrivalGate.map { "Taxiing to Gate \($0)" } ?? "Taxiing to gate")
-        case .arrived:
-            Text(state.baggageClaim.map { "Bags at \($0)" } ?? "At arrival gate")
-        case .cancelled:
-            Text("Flight cancelled")
-        }
-    }
-
-    @ViewBuilder
-    private var bannerLeadingText: some View {
-        switch state.phase {
-        case .scheduled:
-            Text("Boards \(state.boarding.isApproximate ? "~" : "")\(attributes.originTime(state.boarding.start))")
-        case .boarding:
-            Text("Boarding now")
-        case .taxiing:
-            Text("Taxiing to runway")
-        case .enRoute:
-            Text("In flight")
-        case .diverted:
-            Text("Flight diverted")
-        case .landed:
-            Text("Landed")
-        case .arrived:
-            Text("Arrived")
-        case .cancelled:
-            Text("Flight cancelled")
-        }
-    }
-
-    private var bannerContext: String {
-        switch state.phase {
-        case .scheduled, .boarding, .cancelled:
-            state.departureGate.map { "Gate \($0)" } ?? "Gate TBA"
-        case .taxiing, .enRoute, .diverted:
-            state.arrivalGate.map { "Gate \($0)" } ?? attributes.destinationCode
-        case .landed, .arrived:
-            state.baggageClaim.map { "Bags \($0)" } ?? state.arrivalGate.map { "Gate \($0)" } ?? attributes.destinationCode
-        }
-    }
-
-    private var bannerDirectionSymbol: String {
-        switch state.phase {
-        case .scheduled, .boarding: "airplane.departure"
-        case .taxiing, .enRoute, .diverted, .landed, .arrived: "airplane.arrival"
-        case .cancelled: "xmark.octagon.fill"
-        }
-    }
-
-    private var bannerStatusText: String {
-        if state.phase == .cancelled { return "CANCELLED" }
-        return activeDelay.label.uppercased()
-    }
-
-    private var bannerColor: Color {
-        if state.phase == .cancelled || state.phase == .diverted {
-            return Color(red: 0.72, green: 0.18, blue: 0.18)
-        }
-        switch activeDelay {
-        case .delayed(let minutes) where minutes >= 15:
-            return Color(red: 0.72, green: 0.18, blue: 0.18)
-        case .delayed:
-            return Color(red: 0.72, green: 0.45, blue: 0.08)
-        case .onTime, .early:
-            switch state.phase {
-            case .taxiing, .enRoute:
-                return Color(red: 0.12, green: 0.35, blue: 0.66)
-            case .scheduled, .boarding, .landed, .arrived, .cancelled, .diverted:
-                return Color(red: 0.22, green: 0.46, blue: 0.26)
+    private func metricValue(_ value: LockScreenPresentation.Metric.Value) -> some View {
+        switch value {
+        case .text(let text):
+            Text(text)
+        case .countdown(let target, let prefix):
+            let now = Date.now
+            let range = now...max(target, now)
+            if let prefix {
+                Text("\(Text(prefix).font(.callout.weight(.semibold)).foregroundStyle(.secondary))\(Text(timerInterval: range, countsDown: true))")
+            } else {
+                Text(timerInterval: range, countsDown: true)
             }
         }
     }
 
-    private func gateText(terminal: String?, gate: String?) -> String {
-        let parts = [terminal.map { "T\($0)" }, gate.map { "Gate \($0)" }].compactMap { $0 }
-        return parts.isEmpty ? "Gate TBA" : parts.joined(separator: " · ")
+    private func bannerDirectionSymbol(_ direction: LockScreenPresentation.BannerDirection) -> String? {
+        switch direction {
+        case .departure: "airplane.departure"
+        case .arrival: "airplane.arrival"
+        case .none: nil
+        }
+    }
+
+    private func bannerColor(_ tone: LockScreenPresentation.BannerTone) -> Color {
+        switch tone {
+        case .green: Color(red: 0.22, green: 0.46, blue: 0.26)
+        case .blue: Color(red: 0.12, green: 0.35, blue: 0.66)
+        case .amber: Color(red: 0.72, green: 0.45, blue: 0.08)
+        case .red: Color(red: 0.72, green: 0.18, blue: 0.18)
+        }
     }
 }
