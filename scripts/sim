@@ -57,11 +57,13 @@ id=\$(udid "\$1")
 app=~/$remote_dir/Skyline.app
 chmod +x "\$app/Skyline" "\$app/PlugIns/SkylineWidget.appex/SkylineWidget"
 entitlements=\$(mktemp)
-codesign -d --entitlements - --xml "\$app" 2>/dev/null >"\$entitlements"
-if /usr/libexec/PlistBuddy -c "Print :aps-environment" "\$entitlements" >/dev/null 2>&1; then
-  /usr/libexec/PlistBuddy -c "Delete :aps-environment" "\$entitlements"
-  codesign -f -s - --entitlements "\$entitlements" "\$app" 2>/dev/null
-fi
+for bundle in "\$app"/PlugIns/*.appex "\$app"; do
+  codesign -d --entitlements - --xml "\$bundle" 2>/dev/null >"\$entitlements"
+  if /usr/libexec/PlistBuddy -c "Print :aps-environment" "\$entitlements" >/dev/null 2>&1; then
+    /usr/libexec/PlistBuddy -c "Delete :aps-environment" "\$entitlements"
+    codesign -f -s - --entitlements "\$entitlements" "\$bundle" 2>/dev/null
+  fi
+done
 rm -f "\$entitlements"
 xcrun simctl install "\$id" "\$app"
 echo "installed \$(xcrun simctl get_app_container "\$id" $bundle_id)"
