@@ -67,6 +67,8 @@ destination.
 }
 ```
 
+`altitude_ft`, `groundspeed_kts`, and `heading` are whole-number integers (or `null` when unavailable).
+
 ### `FlightStatus`
 
 ```json

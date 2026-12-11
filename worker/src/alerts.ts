@@ -1,5 +1,5 @@
 import { cityOf, projectedTime } from "./status";
-import { terminalName } from "./airlines";
+import { matchesFlightKeyId, terminalName } from "./airlines";
 import { HOUR, MINUTE, clockTime, describeDuration, toSeconds } from "./time";
 import type { DelayBaselines, Endpoint, FlightStatus, UnixSeconds } from "./types";
 
@@ -107,7 +107,13 @@ function arrivalDelay(status: FlightStatus, baseline: UnixSeconds | null): Alert
 }
 
 export function inboundProjection(status: FlightStatus, inbound: FlightStatus | null): UnixSeconds | null {
-  if (inbound === null || inbound.fa_flight_id !== status.inbound_fa_flight_id) return null;
+  if (
+    inbound === null ||
+    status.inbound_fa_flight_id === null ||
+    !matchesFlightKeyId(status.inbound_fa_flight_id, inbound.fa_flight_id)
+  ) {
+    return null;
+  }
   if (inbound.times.in.actual !== null || status.times.out.actual !== null) return null;
   return projectedTime(inbound.times.in) + MINIMUM_TURN;
 }
