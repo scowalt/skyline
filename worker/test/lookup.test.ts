@@ -197,6 +197,18 @@ describe("Delta flight status", () => {
     const [runwayTouchdown] = parseAirlineStatus({ airline: "DL", number: "5736", date: "2026-12-15" }, base, at("2026-12-15T22:15:00Z"));
     expect(runwayTouchdown?.times.on.actual).toBe("2026-12-15T22:12:00Z");
     expect(runwayTouchdown?.times.in.estimated).toBe("2026-12-15T22:22:00Z");
+
+    schedule["estimatedActualArrivalTitle"] = "Estimated";
+    schedule["estimatedActualArrivalRunway"] = true;
+    schedule["estimatedActualArrivalUTC"] = "2026-12-15T22:20:00.000Z";
+    schedule["estimatedActualDepartureTitle"] = "Actual";
+    schedule["estimatedActualDepartureRunway"] = true;
+    schedule["estimatedActualDepartureUTC"] = "2026-12-15T21:15:00.000Z";
+    const [runwayOnly] = parseAirlineStatus({ airline: "DL", number: "5736", date: "2026-12-15" }, base, at("2026-12-15T21:30:00Z"));
+    expect(runwayOnly?.times.out.estimated).toBe("2026-12-15T21:00:00Z");
+    expect(runwayOnly?.times.off.actual).toBe("2026-12-15T21:15:00Z");
+    expect(runwayOnly?.times.on.estimated).toBe("2026-12-15T22:20:00Z");
+    expect(runwayOnly?.times.in.estimated).toBe("2026-12-15T22:30:00Z");
   });
 });
 

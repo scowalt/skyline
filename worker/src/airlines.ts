@@ -376,7 +376,8 @@ function flightStatsLeg(query: AirlineQuery, raw: JsonObject): Leg | null {
   const newestPosition = utc(stringField(positions[0] ?? null, "date"));
 
   const actualOut = depActual && !depRunway ? depEstAct : null;
-  const estimatedOut = !depActual && !depRunway ? depEstAct : null;
+  const estimatedOut =
+    !depActual && !depRunway ? depEstAct : depRunway && depEstAct !== null ? shifted(depEstAct, -15) : null;
   const scheduledOff = shifted(scheduledOut, 15);
   const actualOff =
     depActual && depRunway
@@ -388,7 +389,7 @@ function flightStatsLeg(query: AirlineQuery, raw: JsonObject): Leg | null {
 
   const actualIn = arrActual && !arrRunway ? arrEstAct : null;
   const estimatedIn =
-    !arrActual && !arrRunway ? arrEstAct : arrActual && arrRunway && arrEstAct !== null ? shifted(arrEstAct, 10) : null;
+    !arrActual && !arrRunway ? arrEstAct : arrRunway && arrEstAct !== null ? shifted(arrEstAct, 10) : null;
   const scheduledOn = shifted(scheduledIn, -10);
   const actualOn =
     arrActual && arrRunway
