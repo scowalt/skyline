@@ -1,0 +1,890 @@
+{
+  "result": {
+    "response": {
+      "data": [
+        {
+          "identification": {
+            "id": null,
+            "row": 5899248701,
+            "number": {
+              "default": "DL5752",
+              "alternative": "YX5752"
+            },
+            "callsign": "RPA5752",
+            "codeshare": null
+          },
+          "status": {
+            "live": false,
+            "text": "Estimated dep 19:40",
+            "icon": "green",
+            "estimated": null,
+            "ambiguous": false,
+            "generic": {
+              "status": {
+                "text": "estimated",
+                "type": "departure",
+                "color": "green",
+                "diverted": null
+              },
+              "eventTime": {
+                "utc": 1797381600,
+                "local": 1797363600
+              }
+            }
+          },
+          "aircraft": {
+            "model": {
+              "code": "E75S",
+              "text": "Embraer E175LR"
+            },
+            "registration": "N203JQ",
+            "country": {
+              "id": 236,
+              "name": "United States",
+              "alpha2": "US",
+              "alpha3": "USA"
+            },
+            "hex": "A19DFF",
+            "restricted": false,
+            "serialNo": null,
+            "age": {
+              "availability": true
+            },
+            "availability": {
+              "serialNo": true,
+              "age": true
+            }
+          },
+          "owner": {
+            "name": "Republic Airways",
+            "code": {
+              "iata": "YX",
+              "icao": "RPA"
+            }
+          },
+          "airline": {
+            "name": "Delta Connection",
+            "code": {
+              "iata": "DL",
+              "icao": "DAL"
+            },
+            "short": "Delta Air Lines"
+          },
+          "airport": {
+            "origin": {
+              "id": 812,
+              "name": "Washington Ronald Reagan National Airport",
+              "code": {
+                "iata": "DCA",
+                "icao": "KDCA"
+              },
+              "position": {
+                "latitude": 38.852081,
+                "longitude": -77.037697,
+                "country": {
+                  "name": "United States",
+                  "code": "US",
+                  "id": 236
+                },
+                "region": {
+                  "city": "Washington"
+                }
+              },
+              "timezone": {
+                "name": "America/New_York",
+                "offset": -18000,
+                "abbr": "EST",
+                "abbrName": "Eastern Standard Time",
+                "isDst": false
+              },
+              "visible": true
+            },
+            "destination": {
+              "id": 1931,
+              "name": "New York LaGuardia Airport",
+              "code": {
+                "iata": "LGA",
+                "icao": "KLGA"
+              },
+              "position": {
+                "latitude": 40.777248,
+                "longitude": -73.872597,
+                "country": {
+                  "name": "United States",
+                  "code": "US",
+                  "id": 236
+                },
+                "region": {
+                  "city": "New York"
+                }
+              },
+              "timezone": {
+                "name": "America/New_York",
+                "offset": -18000,
+                "abbr": "EST",
+                "abbrName": "Eastern Standard Time",
+                "isDst": false
+              },
+              "visible": true
+            },
+            "real": null
+          },
+          "time": {
+            "scheduled": {
+              "departure": 1797381600,
+              "arrival": 1797387000
+            },
+            "real": {
+              "departure": null,
+              "arrival": null
+            },
+            "estimated": {
+              "departure": 1797381600,
+              "arrival": null
+            },
+            "other": {
+              "eta": null,
+              "updated": 1797357624,
+              "duration": null
+            }
+          }
+        },
+        {
+          "identification": {
+            "id": null,
+            "row": 5899248680,
+            "number": {
+              "default": "DL5736",
+              "alternative": "YX5736"
+            },
+            "callsign": "RPA5736",
+            "codeshare": null
+          },
+          "status": {
+            "live": false,
+            "text": "Estimated dep 15:21",
+            "icon": "yellow",
+            "estimated": null,
+            "ambiguous": false,
+            "generic": {
+              "status": {
+                "text": "estimated",
+                "type": "departure",
+                "color": "yellow",
+                "diverted": null
+              },
+              "eventTime": {
+                "utc": 1797366060,
+                "local": 1797348060
+              }
+            }
+          },
+          "aircraft": {
+            "model": {
+              "code": "E75S",
+              "text": "Embraer E175LR"
+            },
+            "registration": "N203JQ",
+            "country": {
+              "id": 236,
+              "name": "United States",
+              "alpha2": "US",
+              "alpha3": "USA"
+            },
+            "hex": "A19DFF",
+            "restricted": false,
+            "serialNo": null,
+            "age": {
+              "availability": true
+            },
+            "availability": {
+              "serialNo": true,
+              "age": true
+            }
+          },
+          "owner": {
+            "name": "Republic Airways",
+            "code": {
+              "iata": "YX",
+              "icao": "RPA"
+            }
+          },
+          "airline": {
+            "name": "Delta Connection",
+            "code": {
+              "iata": "DL",
+              "icao": "DAL"
+            },
+            "short": "Delta Air Lines"
+          },
+          "airport": {
+            "origin": {
+              "id": 451,
+              "name": "Boston Logan International Airport",
+              "code": {
+                "iata": "BOS",
+                "icao": "KBOS"
+              },
+              "position": {
+                "latitude": 42.362968,
+                "longitude": -71.006401,
+                "country": {
+                  "name": "United States",
+                  "code": "US",
+                  "id": 236
+                },
+                "region": {
+                  "city": "Boston"
+                }
+              },
+              "timezone": {
+                "name": "America/New_York",
+                "offset": -18000,
+                "abbr": "EST",
+                "abbrName": "Eastern Standard Time",
+                "isDst": false
+              },
+              "visible": true
+            },
+            "destination": {
+              "id": 1931,
+              "name": "New York LaGuardia Airport",
+              "code": {
+                "iata": "LGA",
+                "icao": "KLGA"
+              },
+              "position": {
+                "latitude": 40.777248,
+                "longitude": -73.872597,
+                "country": {
+                  "name": "United States",
+                  "code": "US",
+                  "id": 236
+                },
+                "region": {
+                  "city": "New York"
+                }
+              },
+              "timezone": {
+                "name": "America/New_York",
+                "offset": -18000,
+                "abbr": "EST",
+                "abbrName": "Eastern Standard Time",
+                "isDst": false
+              },
+              "visible": true
+            },
+            "real": null
+          },
+          "time": {
+            "scheduled": {
+              "departure": 1797364800,
+              "arrival": 1797370200
+            },
+            "real": {
+              "departure": null,
+              "arrival": null
+            },
+            "estimated": {
+              "departure": 1797366060,
+              "arrival": null
+            },
+            "other": {
+              "eta": null,
+              "updated": 1797363831,
+              "duration": null
+            }
+          }
+        },
+        {
+          "identification": {
+            "id": "42feab1d",
+            "row": 5899248202,
+            "number": {
+              "default": "DL5613",
+              "alternative": "YX5613"
+            },
+            "callsign": "RPA5613",
+            "codeshare": null
+          },
+          "status": {
+            "live": true,
+            "text": "Landed 14:41",
+            "icon": "green",
+            "estimated": null,
+            "ambiguous": false,
+            "generic": {
+              "status": {
+                "text": "landed",
+                "type": "arrival",
+                "color": "green",
+                "diverted": null
+              },
+              "eventTime": {
+                "utc": 1797363706,
+                "local": 1797345706
+              }
+            }
+          },
+          "aircraft": {
+            "model": {
+              "code": "E75S",
+              "text": "Embraer E175LR"
+            },
+            "registration": "N203JQ",
+            "country": {
+              "id": 236,
+              "name": "United States",
+              "alpha2": "US",
+              "alpha3": "USA"
+            },
+            "hex": "A19DFF",
+            "restricted": false,
+            "serialNo": null,
+            "age": {
+              "availability": true
+            },
+            "availability": {
+              "serialNo": true,
+              "age": true
+            }
+          },
+          "owner": {
+            "name": "Republic Airways",
+            "code": {
+              "iata": "YX",
+              "icao": "RPA"
+            }
+          },
+          "airline": {
+            "name": "Delta Connection",
+            "code": {
+              "iata": "DL",
+              "icao": "DAL"
+            },
+            "short": "Delta Air Lines"
+          },
+          "airport": {
+            "origin": {
+              "id": 427,
+              "name": "Nashville International Airport",
+              "code": {
+                "iata": "BNA",
+                "icao": "KBNA"
+              },
+              "position": {
+                "latitude": 36.12447,
+                "longitude": -86.678101,
+                "country": {
+                  "name": "United States",
+                  "code": "US",
+                  "id": 236
+                },
+                "region": {
+                  "city": "Nashville"
+                }
+              },
+              "timezone": {
+                "name": "America/Chicago",
+                "offset": -21600,
+                "abbr": "CST",
+                "abbrName": "Central Standard Time",
+                "isDst": false
+              },
+              "visible": true
+            },
+            "destination": {
+              "id": 451,
+              "name": "Boston Logan International Airport",
+              "code": {
+                "iata": "BOS",
+                "icao": "KBOS"
+              },
+              "position": {
+                "latitude": 42.362968,
+                "longitude": -71.006401,
+                "country": {
+                  "name": "United States",
+                  "code": "US",
+                  "id": 236
+                },
+                "region": {
+                  "city": "Boston"
+                }
+              },
+              "timezone": {
+                "name": "America/New_York",
+                "offset": -18000,
+                "abbr": "EST",
+                "abbrName": "Eastern Standard Time",
+                "isDst": false
+              },
+              "visible": true
+            },
+            "real": null
+          },
+          "time": {
+            "scheduled": {
+              "departure": 1797355560,
+              "arrival": 1797365280
+            },
+            "real": {
+              "departure": 1797356043,
+              "arrival": 1797363706
+            },
+            "estimated": {
+              "departure": null,
+              "arrival": null
+            },
+            "other": {
+              "eta": 1797363706,
+              "updated": 1797363715,
+              "duration": 7680
+            }
+          }
+        },
+        {
+          "identification": {
+            "id": "42fde168",
+            "row": 5899248272,
+            "number": {
+              "default": "DL5613",
+              "alternative": "YX5613"
+            },
+            "callsign": "RPA5613",
+            "codeshare": null
+          },
+          "status": {
+            "live": false,
+            "text": "Landed 10:09",
+            "icon": "green",
+            "estimated": null,
+            "ambiguous": false,
+            "generic": {
+              "status": {
+                "text": "landed",
+                "type": "arrival",
+                "color": "green",
+                "diverted": null
+              },
+              "eventTime": {
+                "utc": 1797350997,
+                "local": 1797329397
+              }
+            }
+          },
+          "aircraft": {
+            "model": {
+              "code": "E75S",
+              "text": "Embraer E175LR"
+            },
+            "registration": "N203JQ",
+            "country": {
+              "id": 236,
+              "name": "United States",
+              "alpha2": "US",
+              "alpha3": "USA"
+            },
+            "hex": "A19DFF",
+            "restricted": false,
+            "serialNo": null,
+            "age": {
+              "availability": true
+            },
+            "availability": {
+              "serialNo": true,
+              "age": true
+            }
+          },
+          "owner": {
+            "name": "Republic Airways",
+            "code": {
+              "iata": "YX",
+              "icao": "RPA"
+            }
+          },
+          "airline": {
+            "name": "Delta Connection",
+            "code": {
+              "iata": "DL",
+              "icao": "DAL"
+            },
+            "short": "Delta Air Lines"
+          },
+          "airport": {
+            "origin": {
+              "id": 451,
+              "name": "Boston Logan International Airport",
+              "code": {
+                "iata": "BOS",
+                "icao": "KBOS"
+              },
+              "position": {
+                "latitude": 42.362968,
+                "longitude": -71.006401,
+                "country": {
+                  "name": "United States",
+                  "code": "US",
+                  "id": 236
+                },
+                "region": {
+                  "city": "Boston"
+                }
+              },
+              "timezone": {
+                "name": "America/New_York",
+                "offset": -18000,
+                "abbr": "EST",
+                "abbrName": "Eastern Standard Time",
+                "isDst": false
+              },
+              "visible": true
+            },
+            "destination": {
+              "id": 427,
+              "name": "Nashville International Airport",
+              "code": {
+                "iata": "BNA",
+                "icao": "KBNA"
+              },
+              "position": {
+                "latitude": 36.12447,
+                "longitude": -86.678101,
+                "country": {
+                  "name": "United States",
+                  "code": "US",
+                  "id": 236
+                },
+                "region": {
+                  "city": "Nashville"
+                }
+              },
+              "timezone": {
+                "name": "America/Chicago",
+                "offset": -21600,
+                "abbr": "CST",
+                "abbrName": "Central Standard Time",
+                "isDst": false
+              },
+              "visible": true
+            },
+            "real": null
+          },
+          "time": {
+            "scheduled": {
+              "departure": 1797339900,
+              "arrival": 1797351600
+            },
+            "real": {
+              "departure": 1797340509,
+              "arrival": 1797350997
+            },
+            "estimated": {
+              "departure": null,
+              "arrival": null
+            },
+            "other": {
+              "eta": 1797350997,
+              "updated": 1797351290,
+              "duration": 10500
+            }
+          }
+        },
+        {
+          "identification": {
+            "id": "42fd9453",
+            "row": 5899248523,
+            "number": {
+              "default": "DL5696",
+              "alternative": "YX5696"
+            },
+            "callsign": "RPA5696",
+            "codeshare": null
+          },
+          "status": {
+            "live": false,
+            "text": "Landed 07:06",
+            "icon": "green",
+            "estimated": null,
+            "ambiguous": false,
+            "generic": {
+              "status": {
+                "text": "landed",
+                "type": "arrival",
+                "color": "green",
+                "diverted": null
+              },
+              "eventTime": {
+                "utc": 1797336375,
+                "local": 1797318375
+              }
+            }
+          },
+          "aircraft": {
+            "model": {
+              "code": "E75S",
+              "text": "Embraer E175LR"
+            },
+            "registration": "N203JQ",
+            "country": {
+              "id": 236,
+              "name": "United States",
+              "alpha2": "US",
+              "alpha3": "USA"
+            },
+            "hex": "A19DFF",
+            "restricted": false,
+            "serialNo": null,
+            "age": {
+              "availability": true
+            },
+            "availability": {
+              "serialNo": true,
+              "age": true
+            }
+          },
+          "owner": {
+            "name": "Republic Airways",
+            "code": {
+              "iata": "YX",
+              "icao": "RPA"
+            }
+          },
+          "airline": {
+            "name": "Delta Connection",
+            "code": {
+              "iata": "DL",
+              "icao": "DAL"
+            },
+            "short": "Delta Air Lines"
+          },
+          "airport": {
+            "origin": {
+              "id": 1931,
+              "name": "New York LaGuardia Airport",
+              "code": {
+                "iata": "LGA",
+                "icao": "KLGA"
+              },
+              "position": {
+                "latitude": 40.777248,
+                "longitude": -73.872597,
+                "country": {
+                  "name": "United States",
+                  "code": "US",
+                  "id": 236
+                },
+                "region": {
+                  "city": "New York"
+                }
+              },
+              "timezone": {
+                "name": "America/New_York",
+                "offset": -18000,
+                "abbr": "EST",
+                "abbrName": "Eastern Standard Time",
+                "isDst": false
+              },
+              "visible": true
+            },
+            "destination": {
+              "id": 451,
+              "name": "Boston Logan International Airport",
+              "code": {
+                "iata": "BOS",
+                "icao": "KBOS"
+              },
+              "position": {
+                "latitude": 42.362968,
+                "longitude": -71.006401,
+                "country": {
+                  "name": "United States",
+                  "code": "US",
+                  "id": 236
+                },
+                "region": {
+                  "city": "Boston"
+                }
+              },
+              "timezone": {
+                "name": "America/New_York",
+                "offset": -18000,
+                "abbr": "EST",
+                "abbrName": "Eastern Standard Time",
+                "isDst": false
+              },
+              "visible": true
+            },
+            "real": null
+          },
+          "time": {
+            "scheduled": {
+              "departure": 1797332400,
+              "arrival": 1797337560
+            },
+            "real": {
+              "departure": 1797333948,
+              "arrival": 1797336375
+            },
+            "estimated": {
+              "departure": null,
+              "arrival": null
+            },
+            "other": {
+              "eta": 1797336375,
+              "updated": 1797336379,
+              "duration": 2400
+            }
+          }
+        },
+        {
+          "identification": {
+            "id": "42fc70d5",
+            "row": 5898905786,
+            "number": {
+              "default": "DL5718",
+              "alternative": "YX5718"
+            },
+            "callsign": "RPA5718",
+            "codeshare": null
+          },
+          "status": {
+            "live": false,
+            "text": "Landed 21:25",
+            "icon": "green",
+            "estimated": null,
+            "ambiguous": false,
+            "generic": {
+              "status": {
+                "text": "landed",
+                "type": "arrival",
+                "color": "green",
+                "diverted": null
+              },
+              "eventTime": {
+                "utc": 1797301518,
+                "local": 1797283518
+              }
+            }
+          },
+          "aircraft": {
+            "model": {
+              "code": "E75S",
+              "text": "Embraer E175LR"
+            },
+            "registration": "N203JQ",
+            "country": {
+              "id": 236,
+              "name": "United States",
+              "alpha2": "US",
+              "alpha3": "USA"
+            },
+            "hex": "A19DFF",
+            "restricted": false,
+            "serialNo": null,
+            "age": {
+              "availability": true
+            },
+            "availability": {
+              "serialNo": true,
+              "age": true
+            }
+          },
+          "owner": {
+            "name": "Republic Airways",
+            "code": {
+              "iata": "YX",
+              "icao": "RPA"
+            }
+          },
+          "airline": {
+            "name": "Delta Connection",
+            "code": {
+              "iata": "DL",
+              "icao": "DAL"
+            },
+            "short": "Delta Air Lines"
+          },
+          "airport": {
+            "origin": {
+              "id": 1024,
+              "name": "New York Newark Liberty International Airport",
+              "code": {
+                "iata": "EWR",
+                "icao": "KEWR"
+              },
+              "position": {
+                "latitude": 40.692501,
+                "longitude": -74.168602,
+                "country": {
+                  "name": "United States",
+                  "code": "US",
+                  "id": 236
+                },
+                "region": {
+                  "city": "New York"
+                }
+              },
+              "timezone": {
+                "name": "America/New_York",
+                "offset": -18000,
+                "abbr": "EST",
+                "abbrName": "Eastern Standard Time",
+                "isDst": false
+              },
+              "visible": true
+            },
+            "destination": {
+              "id": 451,
+              "name": "Boston Logan International Airport",
+              "code": {
+                "iata": "BOS",
+                "icao": "KBOS"
+              },
+              "position": {
+                "latitude": 42.362968,
+                "longitude": -71.006401,
+                "country": {
+                  "name": "United States",
+                  "code": "US",
+                  "id": 236
+                },
+                "region": {
+                  "city": "Boston"
+                }
+              },
+              "timezone": {
+                "name": "America/New_York",
+                "offset": -18000,
+                "abbr": "EST",
+                "abbrName": "Eastern Standard Time",
+                "isDst": false
+              },
+              "visible": true
+            },
+            "real": null
+          },
+          "time": {
+            "scheduled": {
+              "departure": 1797297000,
+              "arrival": 1797302400
+            },
+            "real": {
+              "departure": 1797298695,
+              "arrival": 1797301518
+            },
+            "estimated": {
+              "departure": null,
+              "arrival": null
+            },
+            "other": {
+              "eta": 1797301518,
+              "updated": 1797301725,
+              "duration": 2820
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -24,6 +24,8 @@ export class Harness {
   readonly legs = new Map<string, LegSpec[]>();
   /** United schedule bodies by route key, e.g. `UA785:2026-12-02:ORD:EWR`. */
   readonly schedules = new Map<string, unknown>();
+  /** Raw airline responses by query key, e.g. `DL5736:2026-12-15`. */
+  readonly rawBodies = new Map<string, unknown>();
   readonly apnsReplies = new Map<string, ApnsReply>();
   readonly relayFetches: string[] = [];
   readonly relayFailures = new Map<string, number>();
@@ -38,6 +40,9 @@ export class Harness {
   ) {
     this.now = at(now);
     this.network.onJson("GET", /^https:\/\/api\.adsb\.lol\/v2\//, workerFixture("adsblol-reg-n17438.json"));
+    this.network.onJson("GET", /^https:\/\/api\.flightradar24\.com\/common\/v1\/flight\/list\.json\?/, {
+      result: { response: { data: [] } },
+    });
     this.network.on("POST", /^https:\/\/api(\.sandbox)?\.push\.apple\.com\/3\/device\//, (request) => {
       const token = request.url.pathname.split("/").pop() ?? "";
       const reply = this.apnsReplies.get(token) ?? { status: 200 };
@@ -98,8 +103,12 @@ export class Harness {
       this.relayFetches.push(key);
       const legs = this.legs.get(key);
       const schedule = this.schedules.get(key);
-      const status = this.relayFailures.get(key) ?? this.relayFailure ?? (legs === undefined && schedule === undefined ? 404 : 200);
-      const body = status !== 200 ? null : JSON.stringify(schedule ?? unitedBody(legs ?? []));
+      const rawBody = this.rawBodies.get(key);
+      const status =
+        this.relayFailures.get(key) ??
+        this.relayFailure ??
+        (legs === undefined && schedule === undefined && rawBody === undefined ? 404 : 200);
+      const body = status !== 200 ? null : JSON.stringify(rawBody ?? schedule ?? unitedBody(legs ?? []));
       this.db.sqlite.run(
         "UPDATE airline_fetches SET fetched_at = ?, http_status = ?, body = CASE ? WHEN 200 THEN ? WHEN 404 THEN NULL ELSE body END WHERE query_key = ?",
         [this.now, status, status, body, key],

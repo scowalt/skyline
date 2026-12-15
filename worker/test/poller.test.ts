@@ -557,4 +557,40 @@ describe("polling", () => {
     await harness.tick();
     expect(harness.relayFetches).toEqual(["AA1093:2026-12-11"]);
   });
+
+  test("a pre-departure Delta flight resolves its inbound leg from Flightradar24 tail history", async () => {
+    const harness = await Harness.create({ now: "2026-12-15T18:00:00Z" });
+    harness.rawBodies.set("DL5736:2026-12-15", workerFixture("delta-flightstats-dl5736.json"));
+    harness.rawBodies.set("DL5613:2026-12-15", workerFixture("delta-flightstats-dl5613.json"));
+    harness.network.onJson(
+      "GET",
+      /^https:\/\/api\.flightradar24\.com\/common\/v1\/flight\/list\.json\?query=N203JQ&fetchBy=reg&limit=50$/,
+      workerFixture("fr24-reg-n203jq.json"),
+    );
+
+    const flight = await harness.addFlight({ ident: "DL5736", date: "2026-12-15" });
+    await harness.request("POST", "/v1/devices", {
+      device_id: "phone",
+      apns_token: "phone-alerts",
+      environment: "sandbox",
+    });
+    await harness.request("POST", `/v1/flights/${flight.id}/live-activity`, { device_id: "phone", push_token: "la-token" });
+    harness.network.clear();
+    harness.relayFetches.length = 0;
+
+    harness.advanceTo("2026-12-15T18:10:00Z");
+    await harness.tick();
+
+    const [polled] = await harness.listFlights();
+    expect(polled?.id).toBe(flight.id);
+    expect(polled?.status?.inbound_fa_flight_id).toBe("DL5613:2026-12-15:BNA:BOS");
+    expect(polled?.inbound?.fa_flight_id).toBe("DL5613:2026-12-15:BNA:BOS");
+    expect(polled?.inbound?.origin.code).toBe("BNA");
+    expect(polled?.inbound?.destination.code).toBe("BOS");
+
+    const updates = activityPushes(harness);
+    expect(updates).toHaveLength(1);
+    const contentState = (pushBody(updates[0]!)["aps"] as { "content-state": { inbound: unknown } })["content-state"];
+    expect(contentState.inbound).toEqual({ phase: "landed", arrival: at("2026-12-15T19:51:00Z") });
+  });
 });
