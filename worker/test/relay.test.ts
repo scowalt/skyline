@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { deltaFlightStats, flightStatsLegRefs, trimFlightStatsLeg } from "../relay/relay";
+import { deltaFlightStats, flightStatsLegRefs, isAllowedFetchUrl, trimFlightStatsLeg } from "../relay/relay";
 
 describe("FlightStats relay helpers", () => {
   test("extracts every leg matching the requested date, including single-digit months and days", () => {
@@ -80,5 +80,17 @@ describe("FlightStats relay helpers", () => {
       return { status: 200, body: JSON.stringify({ data: null }) };
     });
     expect(nullData).toBeNull();
+  });
+});
+
+describe("relay URL fetch allowlist", () => {
+  test("allows adsb.lol and Flightradar24 flight list URLs and rejects all others", () => {
+    expect(isAllowedFetchUrl("https://api.adsb.lol/v2/reg/N17438")).toBe(true);
+    expect(isAllowedFetchUrl("https://api.flightradar24.com/common/v1/flight/list.json?query=N203JQ&fetchBy=reg&limit=50")).toBe(true);
+
+    expect(isAllowedFetchUrl("https://api.flightradar24.com/common/v1/flight/list.json")).toBe(false);
+    expect(isAllowedFetchUrl("https://api.flightradar24.com/common/v1/airport.json?code=BOS")).toBe(false);
+    expect(isAllowedFetchUrl("https://api.adsb.lol.evil.com/v2/reg/N17438")).toBe(false);
+    expect(isAllowedFetchUrl("https://example.com/")).toBe(false);
   });
 });

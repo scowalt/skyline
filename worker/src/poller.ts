@@ -36,6 +36,7 @@ const TRANSIENT_RETRY = 5 * MINUTE;
 const FAILED_RETRY = 30 * MINUTE;
 const LIVE_ACTIVITY_START_WINDOW = 4 * HOUR;
 const LIVE_PHASES: ReadonlySet<FlightPhase> = new Set(["scheduled", "boarding", "taxiing", "enRoute"]);
+const TAIL_INBOUND_PHASES: ReadonlySet<FlightPhase> = new Set(["scheduled", "boarding"]);
 
 function transientRetrySeconds(flight: StoredFlight, now: UnixSeconds): number {
   const decision =
@@ -82,6 +83,37 @@ async function refreshedStatus(
   if (ident === null) return current;
   const matches = await lookup.search(ident, flight.flightDate);
   return matches[0] ?? current;
+}
+
+async function withTailInbound(
+  lookup: FlightLookup,
+  previous: FlightStatus | null,
+  next: FlightStatus,
+  now: UnixSeconds,
+): Promise<FlightStatus> {
+  if (
+    next.inbound_fa_flight_id !== null ||
+    next.registration === null ||
+    next.schedule_only ||
+    !TAIL_INBOUND_PHASES.has(flightPhase(next, now))
+  ) {
+    return next;
+  }
+  const result = await lookup.inboundFor(next);
+  switch (result.kind) {
+    case "found":
+      return { ...next, inbound_fa_flight_id: result.inboundId };
+    case "error":
+      return previous?.registration === next.registration && previous.inbound_fa_flight_id !== null
+        ? { ...next, inbound_fa_flight_id: previous.inbound_fa_flight_id }
+        : next;
+    case "none":
+      return next;
+    default: {
+      const _exhaustive: never = result;
+      return _exhaustive;
+    }
+  }
 }
 
 async function refreshedInbound(
@@ -132,9 +164,9 @@ async function pollFlight(
   const { now } = context;
   const db = context.env.DB;
   const previous = flight.status;
-  const next = await refreshedStatus(lookup, flight, reuseUnapplied);
+  const refreshed = await refreshedStatus(lookup, flight, reuseUnapplied);
 
-  if (next === null) {
+  if (refreshed === null) {
     const decision = unresolvedPollDecision(flight.flightDate, now);
     await savePollResult(db, flight.id, {
       faFlightId: flight.faFlightId,
@@ -148,6 +180,7 @@ async function pollFlight(
     return;
   }
 
+  const next = await withTailInbound(lookup, previous, refreshed, now);
   const inbound = await refreshedInbound(lookup, previous, next, flight.inbound, now);
   const decision = resolvedPollDecision(next, inbound, now);
   const archived = decision.kind === "archive";

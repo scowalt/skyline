@@ -9,6 +9,7 @@ import {
   type AirlineQuery,
 } from "./airlines";
 import type { FlightIdent } from "./ident";
+import type { TailInboundResult, TailInboundSource } from "./inbound";
 import type { AirlineFeed, FeedOptions } from "./relay";
 import { isAirborne } from "./status";
 import type { AircraftPosition, Endpoint, FlightStatus, UnixSeconds } from "./types";
@@ -20,7 +21,12 @@ export interface RefreshOptions {
 export interface FlightLookup {
   search(ident: FlightIdent, date: string): Promise<FlightStatus[]>;
   refresh(flightId: string, options?: RefreshOptions): Promise<FlightStatus | null>;
+  inboundFor(status: FlightStatus): Promise<TailInboundResult>;
 }
+
+const NO_TAIL_INBOUND: TailInboundSource = {
+  inboundFor: async () => ({ kind: "none" }),
+};
 
 export class UnsupportedAirlineError extends Error {
   constructor(readonly airline: string) {
@@ -56,7 +62,12 @@ export function positionProgress(origin: Endpoint, position: AircraftPosition, d
   return Math.max(0, Math.min(99, Math.round((flown / (flown + remaining)) * 100)));
 }
 
-export function createFlightLookup(feed: AirlineFeed, adsb: AdsbSources, now: UnixSeconds): FlightLookup {
+export function createFlightLookup(
+  feed: AirlineFeed,
+  adsb: AdsbSources,
+  now: UnixSeconds,
+  tailInbound: TailInboundSource = NO_TAIL_INBOUND,
+): FlightLookup {
   async function legs(query: AirlineQuery, options: FeedOptions): Promise<FlightStatus[]> {
     const body = await feed.status(query, options);
     return body === null ? [] : parseAirlineStatus(query, body, now);
@@ -104,6 +115,9 @@ export function createFlightLookup(feed: AirlineFeed, adsb: AdsbSources, now: Un
       if (route === null) return null;
       const body = await feed.status(route, SCHEDULE);
       return body === null ? null : parseUnitedSchedule(route, body, now);
+    },
+    inboundFor(status) {
+      return tailInbound.inboundFor(status);
     },
   };
 }

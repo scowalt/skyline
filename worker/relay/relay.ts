@@ -31,8 +31,16 @@ interface RelayResult {
   body: string;
 }
 
-/** The only origin the relay fetches arbitrary URLs from. Matches `RELAY_FETCH_ORIGIN` in src/relay.ts. */
-const FETCH_ORIGIN = "https://api.adsb.lol/";
+const ADSB_FETCH_ORIGIN = "https://api.adsb.lol/";
+/** Origins the relay fetches arbitrary URLs from. Matches `RELAY_FETCH_ORIGINS` in src/relay.ts. */
+const FETCH_ORIGINS = [
+  ADSB_FETCH_ORIGIN,
+  "https://api.flightradar24.com/common/v1/flight/list.json?",
+] as const;
+
+export function isAllowedFetchUrl(url: string): boolean {
+  return FETCH_ORIGINS.some((origin) => url.startsWith(origin));
+}
 
 interface UrlFetch {
   url: string;
@@ -243,9 +251,11 @@ async function worker(path: string, init: RequestInit = {}): Promise<Response> {
 }
 
 async function fetchUrl({ url }: UrlFetch): Promise<Fetched> {
-  if (!url.startsWith(FETCH_ORIGIN)) return { status: 403, body: "" };
+  if (!isAllowedFetchUrl(url)) return { status: 403, body: "" };
   try {
-    const response = await curl(url, { headers: { "user-agent": "skyline-relay" } });
+    const response = url.startsWith(ADSB_FETCH_ORIGIN)
+      ? await curl(url, { headers: { "user-agent": "skyline-relay" } })
+      : await curl(url);
     console.log(`${url} -> ${response.status}`);
     return response;
   } catch (error) {

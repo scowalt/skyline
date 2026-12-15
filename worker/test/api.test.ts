@@ -502,11 +502,40 @@ describe("relay", () => {
     expect(await polled.json()).toEqual({ requests: [], fetches: [] });
   });
 
-  test("the relay fetches only from adsb.lol", async () => {
+  test("hands out Flightradar24 tail list fetches and answers with what the relay fetched", async () => {
+    const harness = await Harness.create({ now: NOW });
+    harness.relayDown = true;
+    const context = harness.context();
+    harness.db.sqlite.run("INSERT INTO relay_heartbeat (id, last_seen) VALUES (1, ?)", [harness.now]);
+    const url = "https://api.flightradar24.com/common/v1/flight/list.json?query=N203JQ&fetchBy=reg&limit=50";
+    let relayAnswered = false;
+    const relayedFetch = createRelayedFetch(
+      context.env.DB,
+      context.now,
+      async () => {
+        if (relayAnswered) return;
+        relayAnswered = true;
+        const polled = await harness.request("GET", "/v1/relay/requests?wait=0");
+        expect(await polled.json()).toEqual({ requests: [], fetches: [{ url }] });
+        const posted = await harness.request("POST", "/v1/relay/results", {
+          fetches: [{ url, status: 200, body: '{"result":{"response":{"data":[]}}}' }],
+        });
+        expect(posted.status).toBe(204);
+      },
+      { maxAge: 300, waitMs: 10_000 },
+    );
+
+    const response = await relayedFetch(url, {});
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ result: { response: { data: [] } } });
+  });
+
+  test("the relay fetches only from allowed origins", async () => {
     const harness = await Harness.create({ now: NOW });
     const context = harness.context();
     const relayedFetch = createRelayedFetch(context.env.DB, context.now, context.sleep, { maxAge: 30, waitMs: 10_000 });
-    expect(relayedFetch("https://example.com/", {})).rejects.toThrow();
+    await expect(relayedFetch("https://example.com/", {})).rejects.toThrow();
+    await expect(relayedFetch("https://api.flightradar24.com/common/v1/airport.json?code=BOS", {})).rejects.toThrow();
     expect(harness.row("SELECT url FROM url_fetches")).toBeNull();
   });
 

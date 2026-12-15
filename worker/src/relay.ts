@@ -10,8 +10,15 @@ const POLL_INTERVAL_MS = 1_000;
 const UNAPPLIED_MAX_AGE = 10 * 60;
 /** A URL fetch the Worker stopped waiting for is not handed to the relay. */
 const URL_FETCH_EXPIRY = 60;
-/** The only origin the relay fetches arbitrary URLs from. Matches `FETCH_ORIGIN` in relay/relay.ts. */
-export const RELAY_FETCH_ORIGIN = "https://api.adsb.lol/";
+/** Origins the relay fetches arbitrary URLs from. Matches `FETCH_ORIGINS` in relay/relay.ts. */
+export const RELAY_FETCH_ORIGINS = [
+  "https://api.adsb.lol/",
+  "https://api.flightradar24.com/common/v1/flight/list.json?",
+] as const;
+
+export function isAllowedRelayFetchUrl(url: string): boolean {
+  return RELAY_FETCH_ORIGINS.some((origin) => url.startsWith(origin));
+}
 
 export interface FeedOptions {
   maxAge: number;
@@ -113,7 +120,7 @@ function urlResponse(row: UrlFetchRow): Response {
  */
 export function createRelayedFetch(db: D1Database, now: UnixSeconds, sleep: Sleep, { maxAge, waitMs }: FeedOptions): FetchFn {
   return async (url) => {
-    if (!url.startsWith(RELAY_FETCH_ORIGIN)) throw new Error(`The relay does not fetch ${url}`);
+    if (!isAllowedRelayFetchUrl(url)) throw new Error(`The relay does not fetch ${url}`);
     const cached = await readUrlRow(db, url);
     if (cached?.http_status === 200 && cached.fetched_at !== null && now - cached.fetched_at <= maxAge) return urlResponse(cached);
     await db
