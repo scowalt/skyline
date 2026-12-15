@@ -36,7 +36,7 @@ import { resolvedPollDecision, unresolvedPollDecision } from "./schedule";
 import { flightLookupFor } from "./services";
 import { DAY, toIso } from "./time";
 import { RECENT_PAST, newFlightId, toTrackedFlight, visibleFlights } from "./tracked";
-import type { FlightIdent } from "./ident";
+import { parseIdent, type FlightIdent } from "./ident";
 import type { FlightStatus } from "./types";
 
 type Handler = (context: Context, request: Request, url: URL, id: string) => Promise<Response>;
@@ -54,6 +54,7 @@ const routes: Route[] = [
   { method: "POST", pattern: /^\/v1\/flights$/, handler: addFlight },
   { method: "GET", pattern: /^\/v1\/flights\/search$/, handler: searchFlights },
   { method: "PATCH", pattern: new RegExp(`^/v1/flights/${FLIGHT_ID}$`), handler: moveFlight },
+  { method: "POST", pattern: new RegExp(`^/v1/flights/${FLIGHT_ID}/refresh$`), handler: refreshFlight },
   { method: "DELETE", pattern: new RegExp(`^/v1/flights/${FLIGHT_ID}$`), handler: removeFlight },
   { method: "POST", pattern: /^\/v1\/devices$/, handler: registerDevice },
   { method: "POST", pattern: new RegExp(`^/v1/flights/${FLIGHT_ID}/live-activity$`), handler: registerLiveActivity },
@@ -291,6 +292,19 @@ async function moveFlight(context: Context, request: Request, _url: URL, id: str
 
 function alreadyTracked(choice: FlightChoice): Response {
   return errorResponse(409, "already_tracked", `${choice.ident.normalized} on ${choice.date} is already tracked.`);
+}
+
+async function refreshFlight(context: Context, _request: Request, _url: URL, id: string): Promise<Response> {
+  const flight = await findFlight(context.env.DB, id);
+  if (flight === null) return errorResponse(404, "not_found");
+  const ident = parseIdent(flight.ident);
+  if (flight.status === null && ident === null) return json({ flight: toTrackedFlight(flight) });
+  return refetchFlight(context, flight, {
+    ident: ident ?? { airline: "", number: "", normalized: flight.ident },
+    date: flight.flightDate,
+    faFlightId: flight.faFlightId,
+    force: true,
+  });
 }
 
 async function removeFlight(context: Context, _request: Request, _url: URL, id: string): Promise<Response> {

@@ -268,8 +268,20 @@ describe("reminders", () => {
 
   test("nothing once departed or cancelled", () => {
     expect(dueReminders(scheduledStatus({ times: { out: { actual: "2026-12-01T17:58:00Z" } } }), at("2026-12-01T17:59:00Z"))).toEqual([]);
+    expect(dueReminders(scheduledStatus({ times: { off: { actual: "2026-12-01T17:58:00Z" } } }), at("2026-12-01T17:59:00Z"))).toEqual([]);
     expect(dueReminders(scheduledStatus({ cancelled: true }), at("2026-12-01T17:30:00Z"))).toEqual([]);
     expect(dueReminders(status, at("2026-12-01T18:00:00Z"))).toEqual([]);
+  });
+
+  test("runway-only takeoff suppresses departure delay alerts when out.actual is null", () => {
+    const delayedBefore = scheduledStatus({ times: { out: { estimated: "2026-12-01T18:30:00Z" } } });
+    const airborneRunwayOnly = scheduledStatus({ times: { off: { actual: "2026-12-01T18:40:00Z" } } });
+    const { alerts } = run({
+      previous: delayedBefore,
+      next: airborneRunwayOnly,
+      baselines: { departure: at("2026-12-01T18:30:00Z"), arrival: null, inboundProjection: null },
+    });
+    expect(alerts.filter((alert) => alert.kind === "delay")).toEqual([]);
   });
 });
 

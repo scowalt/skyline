@@ -381,6 +381,26 @@ describe("PATCH /v1/flights/:id", () => {
   });
 });
 
+describe("POST /v1/flights/:id/refresh", () => {
+  test("fetches fresh airline status for the tracked flight without mutating move history or alerts", async () => {
+    const harness = await harnessWithFlight();
+    const flight = await harness.addFlight();
+    harness.db.sqlite.run("INSERT INTO sent_alerts (flight_id, alert_key, sent_at) VALUES (?, 'check_in', 0)", [flight.id]);
+    harness.setLeg(ua123({ gateOrigin: "F19" }));
+    harness.advanceTo("2026-11-30T12:05:00Z");
+
+    const response = await harness.request("POST", `/v1/flights/${flight.id}/refresh`);
+    expect(response.status).toBe(200);
+    const { flight: refreshed } = (await response.json()) as { flight: TrackedFlight };
+    expect(refreshed.id).toBe(flight.id);
+    expect(refreshed.moved_from).toEqual([]);
+    expect(refreshed.status?.origin.gate).toBe("F19");
+    expect(refreshed.last_polled_at).toBe("2026-11-30T12:05:00Z");
+    expect(harness.row<{ count: number }>("SELECT COUNT(*) AS count FROM sent_alerts")?.count).toBe(1);
+    expect((await harness.request("POST", "/v1/flights/flt_missing/refresh")).status).toBe(404);
+  });
+});
+
 describe("POST /v1/devices", () => {
   test("registers and re-registers a device", async () => {
     const harness = await Harness.create({ now: NOW });

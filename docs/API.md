@@ -101,8 +101,9 @@ when the airline doesn't say where an inbound flight starts
 flight more than two days out, which United's status service won't answer
 yet. Its times, terminals and aircraft come from United's booking search for
 the flight's route, and gates, estimates and status stay empty until the
-status service takes over. `registration` is
-`null` for American and Delta, which publish a fleet number instead. `position` comes
+status service takes over. `registration` is `null` for American (which
+publishes a fleet number instead) and for Delta flights fetched from Delta's
+own status page rather than FlightStats. `position` comes
 from adsb.lol while the flight is airborne, and then `progress_percent` is
 how far along the great-circle route that position is. Without a position,
 `progress_percent` is the time since takeoff over the time to the expected
@@ -154,6 +155,7 @@ from with `PATCH`, oldest first; it is `[]` for a flight never moved.
 | `POST` | `/v1/flights` | `{ident, date, source, fa_flight_id?, confirmation_code?, seat?, notes?, force?}` | `201 {"flight":TrackedFlight}` when created, `200` when the same `(ident, date)` or `fa_flight_id` already exists (non-null optional fields are merged in). `400 invalid_request`. `404 flight_not_found` when the airline has no match, `422 unsupported_airline` for airlines other than United, American and Delta, and `502 upstream_unavailable` when the airline or the relay did not answer; with `force` neither 422 nor 502 is returned. With `force`, the flight is stored unresolved and the poller keeps trying. |
 | `GET` | `/v1/flights/search?ident=UA123&date=2026-12-01` | | `200 {"matches":[FlightStatus]}`, never persisted |
 | `PATCH` | `/v1/flights/:id` | `{ident, date, fa_flight_id?, force?}` | `200 {"flight":TrackedFlight}`: moves the tracked flight to another flight, as after a rebooking. The ID, source, confirmation code, seat and notes stay; the old `(ident, date)` is appended to `moved_from`. Sent alerts are cleared, and any Live Activity for the old flight gets an `end` push and its token is dropped, so the start window opens a new one. Moving to the flight it already tracks fetches it from the airline now, as one poll would, with the same alerts and Live Activity updates, and keeps everything else. `404 not_found` for an unknown ID, `409 already_tracked` when another tracked flight is the target, and the same `404 flight_not_found`, `422`, `502` and `force` rules as `POST`. |
+| `POST` | `/v1/flights/:id/refresh` | | `200 {"flight":TrackedFlight}`: fetches the tracked flight from the airline now (same alerts and Live Activity updates as one poll) without moving it. `404 not_found` for an unknown ID, `502 upstream_unavailable` when the airline or relay does not answer. |
 | `DELETE` | `/v1/flights/:id` | | `204`, or `404 not_found` |
 | `POST` | `/v1/devices` | `{device_id, apns_token, live_activity_start_token?, environment}` | `204`. `environment` is `"sandbox"` or `"production"`. |
 | `POST` | `/v1/flights/:id/live-activity` | `{device_id, push_token}` | `204`, or `404 not_found` |

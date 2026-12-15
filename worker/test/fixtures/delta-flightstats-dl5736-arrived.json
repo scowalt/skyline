@@ -1,0 +1,221 @@
+{
+  "flightstats_legs": [
+    {
+      "flightId": 1424965767,
+      "flightNote": {
+        "final": true,
+        "canceled": false,
+        "hasDepartedGate": true,
+        "hasDepartedRunway": true,
+        "landed": true,
+        "message": "The flight has landed",
+        "messageCode": "L",
+        "pastExpectedTakeOff": true,
+        "tracking": false,
+        "hasPositions": true,
+        "trackingUnavailable": false,
+        "phase": "Landed",
+        "hasActualRunwayDepartureTime": true,
+        "hasActualGateDepartureTime": true
+      },
+      "isTracking": false,
+      "isLanded": true,
+      "isScheduled": false,
+      "sortTime": "2026-12-14T20:00:00.000Z",
+      "schedule": {
+        "scheduledDeparture": "2026-12-14T15:00:00.000",
+        "scheduledDepartureUTC": "2026-12-14T20:00:00.000Z",
+        "estimatedActualDepartureRunway": false,
+        "estimatedActualDepartureTitle": "Actual",
+        "estimatedActualDeparture": "2026-12-14T14:55:00.000",
+        "estimatedActualDepartureUTC": "2026-12-14T19:55:00.000Z",
+        "scheduledArrival": "2026-12-14T16:30:00.000",
+        "scheduledArrivalUTC": "2026-12-14T21:30:00.000Z",
+        "estimatedActualArrivalRunway": false,
+        "estimatedActualArrivalTitle": "Actual",
+        "estimatedActualArrival": "2026-12-14T16:14:00.000",
+        "estimatedActualArrivalUTC": "2026-12-14T21:14:00.000Z",
+        "graphXAxis": {
+          "dep": "2026-12-14T14:55:00.000",
+          "depUTC": "2026-12-14T19:55:00.000Z",
+          "arr": "2026-12-14T16:14:00.000",
+          "arrUTC": "2026-12-14T21:14:00.000Z"
+        },
+        "tookOff": "2026-12-14T14:55:00.000",
+        "landing": "2026-12-14T16:14:00.000",
+        "isLanded": true
+      },
+      "status": {
+        "statusCode": "L",
+        "status": "Arrived",
+        "color": "green",
+        "statusDescription": "On time",
+        "delay": {
+          "departure": {
+            "minutes": 0
+          },
+          "arrival": {
+            "minutes": 0
+          }
+        },
+        "delayStatus": {
+          "wording": "On time",
+          "minutes": 0
+        },
+        "lastUpdatedText": "Status Last Updated More Than 3 Hours Ago",
+        "finalStatus": "On Time",
+        "diverted": false
+      },
+      "resultHeader": {
+        "statusDescription": "On time",
+        "carrier": {
+          "name": "Delta Air Lines",
+          "fs": "DL"
+        },
+        "flightNumber": "5736",
+        "status": "Arrived",
+        "diverted": false,
+        "color": "green",
+        "departureAirportFS": "BOS",
+        "arrivalAirportFS": "LGA",
+        "divertedAirport": null
+      },
+      "ticketHeader": {
+        "carrier": {
+          "name": "Delta Air Lines",
+          "fs": "DL"
+        },
+        "flightNumber": "5736"
+      },
+      "operatedBy": "Operated by Republic Airways on behalf of Delta Air Lines",
+      "departureAirport": {
+        "fs": "BOS",
+        "iata": "BOS",
+        "name": "Boston Logan International Airport",
+        "city": "Boston",
+        "state": "MA",
+        "country": "US",
+        "timeZoneRegionName": "America/New_York",
+        "regionName": "North America",
+        "gate": "A2",
+        "terminal": "A",
+        "times": {
+          "scheduled": {
+            "time": "3:00",
+            "ampm": "PM",
+            "time24": "15:00",
+            "timezone": "EST"
+          },
+          "estimatedActual": {
+            "title": "Actual",
+            "time": "2:55",
+            "ampm": "PM",
+            "time24": "14:55",
+            "runway": false,
+            "timezone": "EST"
+          }
+        },
+        "date": "2026-12-14T15:00:00.000"
+      },
+      "arrivalAirport": {
+        "fs": "LGA",
+        "iata": "LGA",
+        "name": "New York LaGuardia Airport",
+        "city": "New York",
+        "state": "NY",
+        "country": "US",
+        "timeZoneRegionName": "America/New_York",
+        "regionName": "North America",
+        "gate": "86",
+        "terminal": "C",
+        "baggage": "3",
+        "times": {
+          "scheduled": {
+            "time": "4:30",
+            "ampm": "PM",
+            "time24": "16:30",
+            "timezone": "EST"
+          },
+          "estimatedActual": {
+            "title": "Actual",
+            "time": "4:14",
+            "ampm": "PM",
+            "time24": "16:14",
+            "runway": false,
+            "timezone": "EST"
+          }
+        },
+        "date": "2026-12-14T16:30:00.000"
+      },
+      "divertedAirport": null,
+      "additionalFlightInfo": {
+        "equipment": {
+          "iata": "E75",
+          "name": "Embraer 175",
+          "title": "Actual"
+        },
+        "flightDuration": "1h 19m"
+      },
+      "codeshares": [
+        {
+          "fs": "VS",
+          "name": "Virgin Atlantic",
+          "flightNumber": "3279"
+        },
+        {
+          "fs": "WS",
+          "name": "WestJet",
+          "flightNumber": "6405"
+        }
+      ],
+      "positional": {
+        "departureAirportCode": "BOS",
+        "arrivalAirportCode": "LGA",
+        "divertedAirportCode": null,
+        "flexFlightStatus": "L",
+        "flexTrack": {
+          "flightId": 1424965767,
+          "carrierFsCode": "YX",
+          "flightNumber": "5736",
+          "tailNumber": "N207JQ",
+          "callsign": "RPA5736",
+          "departureAirportFsCode": "BOS",
+          "arrivalAirportFsCode": "LGA",
+          "departureDate": {
+            "dateUtc": "2026-12-14T20:00:00.000Z",
+            "dateLocal": "2026-12-14T15:00:00.000"
+          },
+          "equipment": "E75",
+          "bearing": 45.889284293969624,
+          "heading": 203.2182783162289,
+          "positions": [
+            {
+              "lon": -73.889576,
+              "lat": 40.761069,
+              "speedMph": 131,
+              "altitudeFt": -571,
+              "source": "derived",
+              "date": "2026-12-14T21:08:49.745Z",
+              "course": -149,
+              "vrateMps": -3,
+              "lastObserved": "2026-12-14T21:07:56.000Z"
+            },
+            {
+              "lon": -71.018692,
+              "lat": 42.344799,
+              "speedMph": 158,
+              "altitudeFt": 1275,
+              "source": "derived",
+              "date": "2026-12-14T20:17:07.000Z",
+              "course": 173,
+              "lastObserved": "2026-12-14T20:23:11.000Z"
+            }
+          ],
+          "irregularOperations": [],
+          "fleetAircraftId": 69124
+        }
+      },
+      "flightState": "historical"
+    }
+  ]
+}

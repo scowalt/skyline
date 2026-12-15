@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { POLL_BATCH_SIZE } from "../src/poller";
-import { at } from "./support/fixtures";
+import { at, workerFixture } from "./support/fixtures";
 import { ua123, ua456 } from "./support/airline";
 import { APPLE_SANDBOX, Harness, pushBody } from "./support/harness";
 import type { RecordedRequest } from "./support/network";
@@ -340,6 +340,67 @@ describe("polling", () => {
     await harness.tick();
     expect(storedFlight(harness, flightId)?.next_poll_at).toBe(at(TWO_HOURS_OUT) + 300);
     expect(storedFlight(harness, flightId)?.last_polled_at).toBe(at(ADDED_AT));
+  });
+
+  test("a transient failure far ahead of departure backs off to the flight's poll cadence instead of hammering every five minutes", async () => {
+    const harness = await Harness.create({ now: "2026-11-25T12:00:00Z" });
+    harness.setLeg(ua123());
+    const flight = await harness.addFlight();
+    harness.relayFailure = 444;
+    harness.advanceTo("2026-11-26T12:00:00Z");
+    await harness.tick();
+    expect(storedFlight(harness, flight.id)?.next_poll_at).toBe(at("2026-11-26T12:00:00Z") + 3600);
+
+    harness.advanceTo("2026-12-01T10:00:00Z");
+    await harness.tick();
+    expect(storedFlight(harness, flight.id)?.next_poll_at).toBe(at("2026-12-01T10:00:00Z") + 1800);
+  });
+
+  test("a slow 200 relay answer stored after the previous tick timed out is consumed on the next tick instead of discarded", async () => {
+    const updatedBody = JSON.stringify(workerFixture("delta-flightstats-dl5736.json"));
+    const dlHarness = await Harness.create({ now: "2026-12-15T16:00:00Z" });
+    dlHarness.schedules.set("DL5736:2026-12-15", JSON.parse(updatedBody.replace('"gate":"A3"', '"gate":"A9"')));
+    const dlFlight = await dlHarness.addFlight({ ident: "DL5736", date: "2026-12-15" });
+    await dlHarness.request("POST", "/v1/devices", { device_id: "phone", apns_token: "phone-alerts", environment: "sandbox" });
+    await dlHarness.request("POST", `/v1/flights/${dlFlight.id}/live-activity`, { device_id: "phone", push_token: "la-token" });
+    dlHarness.network.clear();
+    dlHarness.relayFetches.length = 0;
+
+    dlHarness.relayDown = true;
+    dlHarness.advanceTo("2026-12-15T17:00:00Z");
+    await dlHarness.tick();
+
+    dlHarness.advanceTo("2026-12-15T17:02:30Z");
+    await dlHarness.request("POST", "/v1/relay/results", {
+      results: [{ key: "DL5736:2026-12-15", status: 200, body: updatedBody }],
+    });
+
+    dlHarness.advanceTo("2026-12-15T17:05:00Z");
+    await dlHarness.tick();
+
+    const [after] = await dlHarness.listFlights();
+    expect(after?.status?.origin.gate).toBe("A3");
+    expect(dlHarness.relayFetches).toEqual([]);
+    const updates = activityPushes(dlHarness);
+    expect(updates).toHaveLength(1);
+    expect((pushBody(updates[0]!)["aps"] as { "content-state": { departureGate: string } })["content-state"].departureGate).toBe("A3");
+  });
+
+  test("a normal poll whose relay answer lands a few seconds after scheduledTime still polls fresh five minutes later", async () => {
+    const { harness, flightId } = await trackedFlight();
+    harness.advanceTo(TWO_HOURS_OUT);
+    await harness.tick();
+    harness.db.sqlite.run("UPDATE airline_fetches SET fetched_at = requested_at + 3 WHERE query_key = 'UA123:2026-12-01'");
+
+    harness.relayFetches.length = 0;
+    harness.setLeg(ua123({ gateOrigin: "F19" }));
+    harness.advanceTo("2026-12-01T16:05:00Z");
+    await harness.tick();
+
+    expect(harness.relayFetches).toContain("UA123:2026-12-01");
+    const [flight] = await harness.listFlights();
+    expect(flight?.id).toBe(flightId);
+    expect(flight?.status?.origin.gate).toBe("F19");
   });
 
   test("a flight on the ground refreshes from the airline without fetching a position", async () => {

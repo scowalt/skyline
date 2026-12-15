@@ -1,0 +1,189 @@
+{
+  "flightstats_legs": [
+    {
+      "flightId": 1425146595,
+      "flightNote": {
+        "final": false,
+        "canceled": false,
+        "hasDepartedGate": false,
+        "hasDepartedRunway": false,
+        "landed": false,
+        "message": "Tracking will begin after departure",
+        "messageCode": "S",
+        "pastExpectedTakeOff": false,
+        "tracking": false,
+        "hasPositions": false,
+        "trackingUnavailable": false,
+        "phase": null,
+        "hasActualRunwayDepartureTime": false,
+        "hasActualGateDepartureTime": false
+      },
+      "isTracking": false,
+      "isLanded": false,
+      "isScheduled": true,
+      "sortTime": "2026-12-15T20:00:00.000Z",
+      "schedule": {
+        "scheduledDeparture": "2026-12-15T15:00:00.000",
+        "scheduledDepartureUTC": "2026-12-15T20:00:00.000Z",
+        "estimatedActualDepartureRunway": false,
+        "estimatedActualDepartureTitle": "Estimated",
+        "estimatedActualDeparture": "2026-12-15T15:05:00.000",
+        "estimatedActualDepartureUTC": "2026-12-15T20:05:00.000Z",
+        "scheduledArrival": "2026-12-15T16:30:00.000",
+        "scheduledArrivalUTC": "2026-12-15T21:30:00.000Z",
+        "estimatedActualArrivalRunway": false,
+        "estimatedActualArrivalTitle": "Estimated",
+        "estimatedActualArrival": "2026-12-15T16:22:00.000",
+        "estimatedActualArrivalUTC": "2026-12-15T21:22:00.000Z",
+        "graphXAxis": {
+          "dep": "2026-12-15T15:05:00.000",
+          "depUTC": "2026-12-15T20:05:00.000Z",
+          "arr": "2026-12-15T16:22:00.000",
+          "arrUTC": "2026-12-15T21:22:00.000Z"
+        }
+      },
+      "status": {
+        "statusCode": "S",
+        "status": "Scheduled",
+        "color": "green",
+        "statusDescription": "On time",
+        "delay": {
+          "departure": {
+            "minutes": 5
+          },
+          "arrival": {
+            "minutes": 0
+          }
+        },
+        "delayStatus": {
+          "wording": "On time",
+          "minutes": 5
+        },
+        "lastUpdatedText": "Status Last Updated 18 Minutes Ago",
+        "diverted": false
+      },
+      "resultHeader": {
+        "statusDescription": "On time",
+        "carrier": {
+          "name": "Delta Air Lines",
+          "fs": "DL"
+        },
+        "flightNumber": "5736",
+        "status": "Scheduled",
+        "diverted": false,
+        "color": "green",
+        "departureAirportFS": "BOS",
+        "arrivalAirportFS": "LGA",
+        "divertedAirport": null
+      },
+      "ticketHeader": {
+        "carrier": {
+          "name": "Delta Air Lines",
+          "fs": "DL"
+        },
+        "flightNumber": "5736"
+      },
+      "operatedBy": "Operated by Republic Airways on behalf of Delta Air Lines",
+      "departureAirport": {
+        "fs": "BOS",
+        "iata": "BOS",
+        "name": "Boston Logan International Airport",
+        "city": "Boston",
+        "state": "MA",
+        "country": "US",
+        "timeZoneRegionName": "America/New_York",
+        "regionName": "North America",
+        "gate": "A3",
+        "terminal": "A",
+        "times": {
+          "scheduled": {
+            "time": "3:00",
+            "ampm": "PM",
+            "time24": "15:00",
+            "timezone": "EST"
+          },
+          "estimatedActual": {
+            "title": "Estimated",
+            "time": "3:05",
+            "ampm": "PM",
+            "time24": "15:05",
+            "runway": false,
+            "timezone": "EST"
+          }
+        },
+        "date": "2026-12-15T15:00:00.000"
+      },
+      "arrivalAirport": {
+        "fs": "LGA",
+        "iata": "LGA",
+        "name": "New York LaGuardia Airport",
+        "city": "New York",
+        "state": "NY",
+        "country": "US",
+        "timeZoneRegionName": "America/New_York",
+        "regionName": "North America",
+        "gate": "97",
+        "terminal": "C",
+        "baggage": "1",
+        "times": {
+          "scheduled": {
+            "time": "4:30",
+            "ampm": "PM",
+            "time24": "16:30",
+            "timezone": "EST"
+          },
+          "estimatedActual": {
+            "title": "Estimated",
+            "time": "4:22",
+            "ampm": "PM",
+            "time24": "16:22",
+            "runway": false,
+            "timezone": "EST"
+          }
+        },
+        "date": "2026-12-15T16:30:00.000"
+      },
+      "divertedAirport": null,
+      "additionalFlightInfo": {
+        "equipment": {
+          "iata": "E75",
+          "name": "Embraer 175",
+          "title": "Actual"
+        },
+        "flightDuration": "1h 30m"
+      },
+      "codeshares": [
+        {
+          "fs": "WS",
+          "name": "WestJet",
+          "flightNumber": "6405"
+        }
+      ],
+      "positional": {
+        "departureAirportCode": "BOS",
+        "arrivalAirportCode": "LGA",
+        "divertedAirportCode": null,
+        "flexFlightStatus": "S",
+        "flexTrack": {
+          "flightId": 1425146595,
+          "carrierFsCode": "YX",
+          "flightNumber": "5736",
+          "tailNumber": "N203JQ",
+          "departureAirportFsCode": "BOS",
+          "arrivalAirportFsCode": "LGA",
+          "departureDate": {
+            "dateUtc": "2026-12-15T20:00:00.000Z",
+            "dateLocal": "2026-12-15T15:00:00.000"
+          },
+          "equipment": "E75",
+          "delayMinutes": 5,
+          "bearing": 234.2163774759557,
+          "positions": [],
+          "irregularOperations": [],
+          "fleetAircraftId": 69122
+        }
+      },
+      "flightState": "currentDatePreFlight"
+    }
+  ]
+}

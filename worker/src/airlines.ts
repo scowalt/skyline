@@ -351,8 +351,101 @@ function americanLegs(query: AirlineQuery, body: unknown): Leg[] {
   });
 }
 
+function flightStatsLeg(query: AirlineQuery, raw: JsonObject): Leg | null {
+  const departure = asObject(raw["departureAirport"]);
+  const arrival = asObject(raw["arrivalAirport"]);
+  const schedule = asObject(raw["schedule"]);
+  const note = asObject(raw["flightNote"]);
+  const status = asObject(raw["status"]);
+  const originCode = stringField(departure, "iata") ?? stringField(departure, "fs");
+  const destinationCode = stringField(arrival, "iata") ?? stringField(arrival, "fs");
+  const scheduledOut = utc(stringField(schedule, "scheduledDepartureUTC"));
+  const scheduledIn = utc(stringField(schedule, "scheduledArrivalUTC"));
+  if (originCode === null || destinationCode === null || scheduledOut === null || scheduledIn === null) return null;
+
+  const depActual = stringField(schedule, "estimatedActualDepartureTitle") === "Actual";
+  const depRunway = booleanField(schedule, "estimatedActualDepartureRunway");
+  const depEstAct = utc(stringField(schedule, "estimatedActualDepartureUTC"));
+  const arrActual = stringField(schedule, "estimatedActualArrivalTitle") === "Actual";
+  const arrRunway = booleanField(schedule, "estimatedActualArrivalRunway");
+  const arrEstAct = utc(stringField(schedule, "estimatedActualArrivalUTC"));
+
+  const flexTrack = asObject(asObject(raw["positional"])?.["flexTrack"]);
+  const positions = asArray(flexTrack?.["positions"]).map(asObject);
+  const oldestPosition = utc(stringField(positions.at(-1) ?? null, "date"));
+  const newestPosition = utc(stringField(positions[0] ?? null, "date"));
+
+  const actualOut = depActual && !depRunway ? depEstAct : null;
+  const estimatedOut = !depActual && !depRunway ? depEstAct : null;
+  const scheduledOff = shifted(scheduledOut, 15);
+  const actualOff =
+    depActual && depRunway
+      ? depEstAct
+      : booleanField(note, "hasDepartedRunway")
+        ? (oldestPosition ?? actualOut ?? (estimatedOut !== null ? shifted(estimatedOut, 15) : null) ?? scheduledOff)
+        : null;
+  const estimatedOff = !depActual && depRunway ? depEstAct : null;
+
+  const actualIn = arrActual && !arrRunway ? arrEstAct : null;
+  const estimatedIn =
+    !arrActual && !arrRunway ? arrEstAct : arrActual && arrRunway && arrEstAct !== null ? shifted(arrEstAct, 10) : null;
+  const scheduledOn = shifted(scheduledIn, -10);
+  const actualOn =
+    arrActual && arrRunway
+      ? arrEstAct
+      : booleanField(note, "landed")
+        ? (newestPosition ?? actualIn ?? (estimatedIn !== null ? shifted(estimatedIn, -10) : null) ?? scheduledOn)
+        : null;
+  const estimatedOn = !arrActual && arrRunway ? arrEstAct : null;
+
+  const statusCode = stringField(status, "statusCode");
+  const statusText = stringField(status, "statusDescription") ?? stringField(status, "status");
+  return {
+    query,
+    origin: endpoint(originCode, {
+      name: stringField(departure, "name"),
+      city: stringField(departure, "city"),
+      terminal: stringField(departure, "terminal"),
+      gate: stringField(departure, "gate"),
+    }),
+    destination: endpoint(destinationCode, {
+      name: stringField(arrival, "name"),
+      city: stringField(arrival, "city"),
+      terminal: stringField(arrival, "terminal"),
+      gate: stringField(arrival, "gate"),
+      baggage_claim: stringField(arrival, "baggage"),
+    }),
+    times: {
+      out: event(scheduledOut, estimatedOut, actualOut),
+      off: event(scheduledOff, estimatedOff, actualOff),
+      on: event(scheduledOn, estimatedOn, actualOn),
+      in: event(scheduledIn, estimatedIn, actualIn),
+    },
+    boarding: null,
+    aircraftType: stringField(asObject(asObject(raw["additionalFlightInfo"])?.["equipment"]), "name"),
+    registration: stringField(flexTrack, "tailNumber"),
+    statusText,
+    cancelled: booleanField(note, "canceled") || statusCode === "C" || /cancel/i.test(statusText ?? ""),
+    diverted: booleanField(status, "diverted") || statusCode === "D" || /divert/i.test(statusText ?? ""),
+    inbound: null,
+  };
+}
+
 function deltaLegs(query: AirlineQuery, body: unknown): Leg[] {
-  const segment = asObject(asObject(body)?.["datedOperatingSegment"]);
+  const root = asObject(body);
+  const flightStatsLegs = root?.["flightstats_legs"];
+  if (Array.isArray(flightStatsLegs)) {
+    return flightStatsLegs.flatMap((raw) => {
+      const leg = flightStatsLeg(query, asObject(raw) ?? {});
+      return leg === null ? [] : [leg];
+    });
+  }
+  const singleFlightStats = asObject(root?.["data"]);
+  if (singleFlightStats !== null && numberField(singleFlightStats, "flightId") !== null) {
+    const leg = flightStatsLeg(query, singleFlightStats);
+    return leg === null ? [] : [leg];
+  }
+  const segment = asObject(root?.["datedOperatingSegment"]);
   return asArray(segment?.["datedOperatingLegs"]).flatMap((raw) => {
     const leg = deltaLeg(query, asObject(raw) ?? {});
     return leg === null ? [] : [leg];

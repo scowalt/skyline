@@ -91,8 +91,6 @@ const DELTA_SCRIPT = new URL("./delta.py", import.meta.url).pathname;
 const UNITED_SCHEDULE_SCRIPT = new URL("./united_schedule.py", import.meta.url).pathname;
 const BROWSER_TIMEOUT_MS = 120_000;
 const DELTA_SPACING_MS = 60_000;
-const DELTA_ATTEMPTS = 3;
-const AKAMAI_DENIED = 444;
 let browserQueue: Promise<unknown> = Promise.resolve();
 let deltaLast = 0;
 
@@ -118,6 +116,83 @@ async function stealthfox(script: string, args: string[]): Promise<Fetched> {
   }
 }
 
+export interface FlightStatsLegRef {
+  year: string;
+  month: string;
+  day: string;
+  flightId: string;
+}
+
+export function flightStatsLegRefs(otherDaysBody: string, date: string): FlightStatsLegRef[] {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (match === null) return [];
+  const targetYear = Number(match[1]);
+  const targetMonth = Number(match[2]);
+  const targetDay = Number(match[3]);
+  const parsed = JSON.parse(otherDaysBody) as { data?: Array<{ flights?: Array<{ url?: string }> }> };
+  const refs: FlightStatsLegRef[] = [];
+  for (const dayEntry of parsed.data ?? []) {
+    for (const flight of dayEntry.flights ?? []) {
+      if (typeof flight.url !== "string") continue;
+      const params = new URL(flight.url, "https://www.flightstats.com").searchParams;
+      const year = params.get("year");
+      const month = params.get("month");
+      const day = params.get("date");
+      const flightId = params.get("flightId");
+      if (year === null || month === null || day === null || flightId === null) continue;
+      if (Number(year) === targetYear && Number(month) === targetMonth && Number(day) === targetDay) {
+        refs.push({ year, month, day, flightId });
+      }
+    }
+  }
+  return refs;
+}
+
+export function trimFlightStatsLeg(leg: Record<string, unknown>): Record<string, unknown> {
+  const positional = leg["positional"];
+  if (typeof positional !== "object" || positional === null) return leg;
+  const flexTrack = (positional as Record<string, unknown>)["flexTrack"];
+  if (typeof flexTrack !== "object" || flexTrack === null) return leg;
+  const positions = (flexTrack as Record<string, unknown>)["positions"];
+  if (!Array.isArray(positions) || positions.length <= 2) return leg;
+  return {
+    ...leg,
+    positional: {
+      ...(positional as Record<string, unknown>),
+      flexTrack: {
+        ...(flexTrack as Record<string, unknown>),
+        positions: [positions[0], positions[positions.length - 1]],
+      },
+    },
+  };
+}
+
+export async function deltaFlightStats(
+  request: RelayRequest,
+  fetcher: (url: string) => Promise<Fetched> = (url) => curl(url),
+): Promise<Fetched | null> {
+  try {
+    const days = await fetcher(`https://www.flightstats.com/v2/api-next/flight-tracker/other-days/DL/${request.flight_number}`);
+    if (days.status !== 200) return null;
+    const refs = flightStatsLegRefs(days.body, request.date);
+    if (refs.length === 0) return null;
+    const legs: Record<string, unknown>[] = [];
+    for (const ref of refs) {
+      const detail = await fetcher(
+        `https://www.flightstats.com/v2/api-next/flight-tracker/DL/${request.flight_number}/${ref.year}/${ref.month}/${ref.day}/${ref.flightId}`,
+      );
+      if (detail.status !== 200) return null;
+      const data = (JSON.parse(detail.body) as { data?: Record<string, unknown> | null }).data;
+      if (data == null || typeof data["flightId"] !== "number") return null;
+      legs.push(trimFlightStatsLeg(data));
+    }
+    return { status: 200, body: JSON.stringify({ flightstats_legs: legs }) };
+  } catch (error) {
+    console.error(`${request.key} FlightStats lookup failed, falling back to Delta`, error);
+    return null;
+  }
+}
+
 async function deltaOnce(request: RelayRequest): Promise<Fetched> {
   await Bun.sleep(Math.max(0, deltaLast + DELTA_SPACING_MS - Date.now()));
   try {
@@ -127,15 +202,10 @@ async function deltaOnce(request: RelayRequest): Promise<Fetched> {
   }
 }
 
-function delta(request: RelayRequest): Promise<Fetched> {
-  return serialized(async () => {
-    let response = await deltaOnce(request);
-    for (let attempt = 1; attempt < DELTA_ATTEMPTS && response.status === AKAMAI_DENIED; attempt++) {
-      console.log(`${request.key} denied by Akamai, retrying`);
-      response = await deltaOnce(request);
-    }
-    return response;
-  });
+async function delta(request: RelayRequest): Promise<Fetched> {
+  const fromFlightStats = await deltaFlightStats(request);
+  if (fromFlightStats !== null) return fromFlightStats;
+  return serialized(() => deltaOnce(request));
 }
 
 function unitedSchedule(request: RelayRequest, origin: string, destination: string): Promise<Fetched> {
@@ -227,13 +297,15 @@ async function cycle(): Promise<void> {
   if (requests.length + fetches.length > 0 && fresh.length + freshFetches.length === 0) await Bun.sleep(BUSY_PAUSE_MS);
 }
 
-if (API_TOKEN === "") throw new Error("SKYLINE_API_TOKEN is required");
-console.log(`Skyline relay polling ${WORKER_URL}`);
-for (;;) {
-  try {
-    await cycle();
-  } catch (error) {
-    console.error("Relay cycle failed", error);
-    await Bun.sleep(ERROR_BACKOFF_MS);
+if (import.meta.main) {
+  if (API_TOKEN === "") throw new Error("SKYLINE_API_TOKEN is required");
+  console.log(`Skyline relay polling ${WORKER_URL}`);
+  for (;;) {
+    try {
+      await cycle();
+    } catch (error) {
+      console.error("Relay cycle failed", error);
+      await Bun.sleep(ERROR_BACKOFF_MS);
+    }
   }
 }
