@@ -44,6 +44,13 @@ private let api = SkylineAPI(baseURL: URL(string: "https://skyline.example.worke
     #expect(String(decoding: try #require(request.body), as: UTF8.self) == #"{"date":"2026-12-04","fa_flight_id":"UA1659:2026-12-04:ORD:EWR","ident":"UA1659"}"#)
 }
 
+@Test func refreshFlightPostsToRefreshEndpoint() {
+    let request = api.refreshFlight(FlightID("flt_1"))
+    #expect(request.method == .post)
+    #expect(request.url.path == "/v1/flights/flt_1/refresh")
+    #expect(request.body == nil)
+}
+
 @Test func deleteTargetsTheFlight() {
     let request = api.deleteFlight(FlightID("flt_1"))
     #expect(request.method == .delete)

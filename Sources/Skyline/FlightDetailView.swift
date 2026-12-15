@@ -147,7 +147,7 @@ struct FlightDetailView: View {
                 }
             }
             .ignoresSafeArea(edges: .top)
-            .refreshable { await model.refresh() }
+            .refreshable { await model.refresh(flight: id) }
 
             HStack {
                 CockpitIconButton(systemImage: "chevron.left", label: "Back") {

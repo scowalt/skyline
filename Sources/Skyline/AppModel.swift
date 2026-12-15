@@ -37,6 +37,7 @@ final class AppModel {
     @ObservationIgnored private var pushToStartToken: String?
     @ObservationIgnored private var observedActivities: Set<String> = []
     @ObservationIgnored private var started = false
+    @ObservationIgnored private var initialRefreshCompleted = false
     @ObservationIgnored private var refreshAgain = false
     @ObservationIgnored private let pathMonitor = NWPathMonitor()
 
@@ -101,8 +102,35 @@ final class AppModel {
         observePushToStartTokens()
         observeNetwork()
         await refresh()
+        initialRefreshCompleted = true
         if !isDemo { await requestNotifications() }
         tick()
+    }
+
+    func refreshOnForeground() async {
+        guard initialRefreshCompleted, isConfigured else { return }
+        now = .now
+        await refresh()
+    }
+
+    /// Asks the Worker to fetch fresh airline status for a tracked flight, then reloads the list
+    /// so the home view, widgets, and Live Activities stay in sync.
+    func refresh(flight id: FlightID) async {
+        guard isConfigured else { return }
+        if !isDemo,
+           !isPending(id),
+           !Outbox.isLocal(id),
+           let flight = flight(id),
+           !flight.archived,
+           flight.status?.scheduleOnly != true
+        {
+            if let updated = try? await service.refreshFlight(id),
+               let index = serverFlights.firstIndex(where: { $0.id == id })
+            {
+                serverFlights[index] = updated
+            }
+        }
+        await refresh()
     }
 
     /// Sends queued changes, then reloads the list. Calls made while one runs start another pass.
@@ -273,7 +301,10 @@ final class AppModel {
     }
 
     private var foregroundRefreshInterval: TimeInterval {
-        flights.contains { $0.phase(at: .now).map { $0.isInProgress } ?? false } ? 60 : 5 * 60
+        flights.contains { flight in
+            guard let status = flight.status else { return false }
+            return Self.wantsLiveActivity(status, at: .now)
+        } ? 60 : 5 * 60
     }
 
     private func requestNotifications() async {

@@ -39,6 +39,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 @main
 struct SkylineApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @Environment(\.scenePhase) private var scenePhase
     @State private var model = AppModel(launchArguments: ProcessInfo.processInfo.arguments)
 
     var body: some Scene {
@@ -49,6 +50,10 @@ struct SkylineApp: App {
                 .task {
                     delegate.model = model
                     await model.start()
+                }
+                .onChange(of: scenePhase) { _, newPhase in
+                    guard newPhase == .active else { return }
+                    Task { await model.refreshOnForeground() }
                 }
         }
     }

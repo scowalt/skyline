@@ -110,7 +110,13 @@ struct FlightListView: View {
                 }
             }
             .ignoresSafeArea(edges: .top)
-            .refreshable { await model.refresh() }
+            .refreshable {
+                if let hero, let status = hero.status, AppModel.wantsLiveActivity(status, at: .now) {
+                    await model.refresh(flight: hero.id)
+                } else {
+                    await model.refresh()
+                }
+            }
 
             floatingTopBar
         }
