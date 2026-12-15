@@ -1,0 +1,108 @@
+import SkylineCore
+import Testing
+
+private let detailLayout = MapDrawerLayout(
+    containerHeight: 874,
+    topInset: 62,
+    bottomInset: 34,
+    mediumTopY: 245,
+    collapsedVisibleHeight: 108
+)
+
+@Test func detentPositionsStayOrderedAndMatchDefaultHeight() {
+    let expanded = detailLayout.topY(for: .expanded)
+    let medium = detailLayout.topY(for: .medium)
+    let collapsed = detailLayout.topY(for: .collapsed)
+
+    #expect(expanded == 118)
+    #expect(medium == 245)
+    #expect(collapsed == 732)
+    #expect(expanded < medium)
+    #expect(medium < collapsed)
+}
+
+@Test func compactScreensClampMediumBetweenExpandedAndCollapsed() {
+    let compact = MapDrawerLayout(
+        containerHeight: 360,
+        topInset: 47,
+        bottomInset: 20,
+        mediumTopY: 320,
+        collapsedVisibleHeight: 108
+    )
+    let expanded = compact.topY(for: .expanded)
+    let medium = compact.topY(for: .medium)
+    let collapsed = compact.topY(for: .collapsed)
+
+    #expect(expanded < medium)
+    #expect(medium < collapsed)
+}
+
+@Test func draggedTopYFollowsFingerWithinBoundsAndRubberBandsPastEdges() {
+    let medium = detailLayout.topY(for: .medium)
+    let expanded = detailLayout.topY(for: .expanded)
+    let collapsed = detailLayout.topY(for: .collapsed)
+
+    #expect(detailLayout.draggedTopY(from: .medium, translation: 120) == medium + 120)
+    #expect(detailLayout.draggedTopY(from: .expanded, translation: -100) == expanded - 22)
+    #expect(detailLayout.draggedTopY(from: .collapsed, translation: 100) == collapsed + 22)
+}
+
+@Test func tinyJiggleKeepsCurrentDetent() {
+    for detent in MapDrawerDetent.allCases {
+        #expect(detailLayout.targetDetent(from: detent, translation: 5, predictedEndTranslation: 18) == detent)
+        #expect(detailLayout.targetDetent(from: detent, translation: -4, predictedEndTranslation: -15) == detent)
+    }
+}
+
+@Test func pullingDownFromMediumCollapsesDrawerToRevealMap() {
+    #expect(detailLayout.targetDetent(from: .medium, translation: 30, predictedEndTranslation: 40) == .medium)
+    #expect(detailLayout.targetDetent(from: .medium, translation: 95, predictedEndTranslation: 100) == .collapsed)
+    #expect(detailLayout.targetDetent(from: .medium, translation: 300, predictedEndTranslation: 320) == .collapsed)
+    #expect(detailLayout.targetDetent(from: .medium, translation: 50, predictedEndTranslation: 220) == .collapsed)
+}
+
+@Test func pullingUpFromMediumExpandsDrawer() {
+    #expect(detailLayout.targetDetent(from: .medium, translation: -100, predictedEndTranslation: -120) == .expanded)
+    #expect(detailLayout.targetDetent(from: .medium, translation: -30, predictedEndTranslation: -180) == .expanded)
+}
+
+@Test func draggingFromCollapsedSnapsToMediumOrExpanded() {
+    #expect(detailLayout.targetDetent(from: .collapsed, translation: -220, predictedEndTranslation: -240) == .medium)
+    #expect(detailLayout.targetDetent(from: .collapsed, translation: -40, predictedEndTranslation: -200) == .medium)
+    #expect(detailLayout.targetDetent(from: .collapsed, translation: -560, predictedEndTranslation: -600) == .expanded)
+}
+
+@Test func cancelFlickFromMediumReturnsToMediumInsteadOfOvershooting() {
+    #expect(detailLayout.targetDetent(from: .medium, translation: 200, predictedEndTranslation: -20) == .medium)
+    #expect(detailLayout.targetDetent(from: .medium, translation: -100, predictedEndTranslation: 30) == .medium)
+}
+
+@Test func gentleDragFromExpandedStopsAtMediumInsteadOfSkipping() {
+    #expect(detailLayout.targetDetent(from: .expanded, translation: 80, predictedEndTranslation: 260) == .medium)
+    #expect(detailLayout.targetDetent(from: .expanded, translation: 520, predictedEndTranslation: 560) == .collapsed)
+}
+
+@Test func mapBottomInsetOpensViewportWhenCollapsedAndStaysStableWhenExpanded() {
+    let collapsedInset = detailLayout.mapBottomInset(for: .collapsed)
+    let mediumInset = detailLayout.mapBottomInset(for: .medium)
+    let expandedInset = detailLayout.mapBottomInset(for: .expanded)
+
+    #expect(collapsedInset == 142)
+    #expect(mediumInset == 629)
+    #expect(mediumInset < detailLayout.containerHeight - detailLayout.topInset - detailLayout.topBarClearance)
+    #expect(collapsedInset < mediumInset)
+    #expect(expandedInset == mediumInset)
+}
+
+@Test func mapOverlayFadesOutBeforeReachingTopBar() {
+    let expanded = detailLayout.topY(for: .expanded)
+    #expect(detailLayout.mapOverlayOpacity(currentTopY: expanded + 100) == 1)
+    #expect(detailLayout.mapOverlayOpacity(currentTopY: expanded + 48) == 0.5)
+    #expect(detailLayout.mapOverlayOpacity(currentTopY: expanded + 10) == 0)
+}
+
+@Test func grabberTapCyclesBetweenCollapsedAndMedium() {
+    #expect(detailLayout.nextDetentOnGrabberTap(from: .medium) == .collapsed)
+    #expect(detailLayout.nextDetentOnGrabberTap(from: .collapsed) == .medium)
+    #expect(detailLayout.nextDetentOnGrabberTap(from: .expanded) == .medium)
+}
