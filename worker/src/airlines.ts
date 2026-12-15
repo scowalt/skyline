@@ -29,12 +29,12 @@ export interface AirlineQuery {
   date: string;
 }
 
-interface FlightKey extends AirlineQuery {
+export interface FlightKey extends AirlineQuery {
   origin: string | null;
   destination: string | null;
 }
 
-function flightKeyId(key: FlightKey): string {
+export function flightKeyId(key: FlightKey): string {
   return `${key.airline}${key.number}:${key.date}:${key.origin ?? ""}:${key.destination ?? ""}`;
 }
 

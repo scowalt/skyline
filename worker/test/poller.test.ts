@@ -557,4 +557,126 @@ describe("polling", () => {
     await harness.tick();
     expect(harness.relayFetches).toEqual(["AA1093:2026-12-11"]);
   });
+
+  test("a pre-departure Delta flight resolves its inbound leg from Flightradar24 tail history", async () => {
+    const harness = await Harness.create({ now: "2026-12-15T18:00:00Z" });
+    harness.rawBodies.set("DL5736:2026-12-15", workerFixture("delta-flightstats-dl5736.json"));
+    harness.rawBodies.set("DL5613:2026-12-15", workerFixture("delta-flightstats-dl5613.json"));
+    harness.network.onJson(
+      "GET",
+      /^https:\/\/api\.flightradar24\.com\/common\/v1\/flight\/list\.json\?query=N203JQ&fetchBy=reg&limit=50$/,
+      workerFixture("fr24-reg-n203jq.json"),
+    );
+
+    const flight = await harness.addFlight({ ident: "DL5736", date: "2026-12-15" });
+    await harness.request("POST", "/v1/devices", {
+      device_id: "phone",
+      apns_token: "phone-alerts",
+      environment: "sandbox",
+    });
+    await harness.request("POST", `/v1/flights/${flight.id}/live-activity`, { device_id: "phone", push_token: "la-token" });
+    harness.network.clear();
+    harness.relayFetches.length = 0;
+
+    harness.advanceTo("2026-12-15T18:10:00Z");
+    await harness.tick();
+
+    const [polled] = await harness.listFlights();
+    expect(polled?.id).toBe(flight.id);
+    expect(polled?.status?.inbound_fa_flight_id).toBe("DL5613:2026-12-15:BNA:BOS");
+    expect(polled?.inbound?.fa_flight_id).toBe("DL5613:2026-12-15:BNA:BOS");
+    expect(polled?.inbound?.origin.code).toBe("BNA");
+    expect(polled?.inbound?.destination.code).toBe("BOS");
+
+    const updates = activityPushes(harness);
+    expect(updates).toHaveLength(1);
+    const contentState = (pushBody(updates[0]!)["aps"] as { "content-state": { inbound: unknown } })["content-state"];
+    expect(contentState.inbound).toEqual({ phase: "landed", arrival: at("2026-12-15T19:51:00Z") });
+  });
+
+  test("a Delta flight preserves its FR24 inbound on transient error for the same tail, drops it on a tail swap, and skips FR24 once departed", async () => {
+    const harness = await Harness.create({ now: "2026-12-15T18:00:00Z" });
+    const dl5736 = workerFixture("delta-flightstats-dl5736.json");
+    const dl5613 = workerFixture("delta-flightstats-dl5613.json");
+    harness.rawBodies.set("DL5736:2026-12-15", dl5736);
+    harness.rawBodies.set("DL5613:2026-12-15", dl5613);
+    harness.network.onJson(
+      "GET",
+      /^https:\/\/api\.flightradar24\.com\/common\/v1\/flight\/list\.json\?query=N203JQ&fetchBy=reg&limit=50$/,
+      workerFixture("fr24-reg-n203jq.json"),
+    );
+
+    const flight = await harness.addFlight({ ident: "DL5736", date: "2026-12-15" });
+    harness.advanceTo("2026-12-15T18:10:00Z");
+    await harness.tick();
+    expect((await harness.listFlights())[0]?.status?.inbound_fa_flight_id).toBe("DL5613:2026-12-15:BNA:BOS");
+
+    harness.network.onJson("GET", /^https:\/\/api\.flightradar24\.com\//, { error: "rate limited" }, 429);
+    harness.advanceTo("2026-12-15T18:16:00Z");
+    await harness.tick();
+    const [afterTransientError] = await harness.listFlights();
+    expect(afterTransientError?.id).toBe(flight.id);
+    expect(afterTransientError?.status?.inbound_fa_flight_id).toBe("DL5613:2026-12-15:BNA:BOS");
+    expect(afterTransientError?.inbound?.fa_flight_id).toBe("DL5613:2026-12-15:BNA:BOS");
+
+    const swappedBody = JSON.parse(JSON.stringify(dl5736).replace('"tailNumber":"N203JQ"', '"tailNumber":"N999XX"'));
+    harness.rawBodies.set("DL5736:2026-12-15", swappedBody);
+    harness.advanceTo("2026-12-15T18:22:00Z");
+    await harness.tick();
+    const [afterTailSwapError] = await harness.listFlights();
+    expect(afterTailSwapError?.status?.registration).toBe("N999XX");
+    expect(afterTailSwapError?.status?.inbound_fa_flight_id).toBeNull();
+    expect(afterTailSwapError?.inbound).toBeNull();
+
+    const departedBody = JSON.parse(JSON.stringify(dl5736)) as { flightstats_legs: Record<string, unknown>[] };
+    const schedule = departedBody.flightstats_legs[0]!["schedule"] as Record<string, unknown>;
+    schedule["estimatedActualDepartureTitle"] = "Actual";
+    schedule["estimatedActualDepartureRunway"] = false;
+    schedule["estimatedActualDepartureUTC"] = "2026-12-15T20:05:00.000Z";
+    harness.rawBodies.set("DL5736:2026-12-15", departedBody);
+    harness.network.clear();
+    harness.advanceTo("2026-12-15T20:06:00Z");
+    await harness.tick();
+    expect(harness.network.sent("api.flightradar24.com")).toEqual([]);
+  });
+
+  test("a late FR24-resolved Delta inbound fires an inbound_delay alert", async () => {
+    const harness = await Harness.create({ now: "2026-12-15T18:00:00Z" });
+    harness.rawBodies.set("DL5736:2026-12-15", workerFixture("delta-flightstats-dl5736.json"));
+    const lateInbound = JSON.parse(JSON.stringify(workerFixture("delta-flightstats-dl5613.json"))) as {
+      flightstats_legs: Record<string, unknown>[];
+    };
+    const inboundLeg = lateInbound.flightstats_legs[0]!;
+    (inboundLeg["flightNote"] as Record<string, unknown>)["landed"] = false;
+    const inboundSchedule = inboundLeg["schedule"] as Record<string, unknown>;
+    inboundSchedule["estimatedActualArrivalTitle"] = "Estimated";
+    inboundSchedule["estimatedActualArrivalRunway"] = false;
+    inboundSchedule["estimatedActualArrivalUTC"] = "2026-12-15T20:10:00.000Z";
+    harness.rawBodies.set("DL5613:2026-12-15", lateInbound);
+    harness.network.onJson(
+      "GET",
+      /^https:\/\/api\.flightradar24\.com\/common\/v1\/flight\/list\.json\?query=N203JQ&fetchBy=reg&limit=50$/,
+      workerFixture("fr24-reg-n203jq.json"),
+    );
+
+    await harness.addFlight({ ident: "DL5736", date: "2026-12-15" });
+    await harness.request("POST", "/v1/devices", {
+      device_id: "phone",
+      apns_token: "phone-alerts",
+      environment: "sandbox",
+    });
+    harness.network.clear();
+
+    harness.advanceTo("2026-12-15T18:10:00Z");
+    await harness.tick();
+
+    expect(alertPushes(harness).filter((push) => push.kind === "inbound_delay")).toEqual([
+      {
+        token: "phone-alerts",
+        kind: "inbound_delay",
+        title: "DL5736 inbound plane late",
+        body: "Your plane from Nashville gets in at 3:10 PM. Expect to leave around 3:45 PM.",
+      },
+    ]);
+  });
 });

@@ -29,12 +29,16 @@ schedule on that flight's route, and the relay reads it from United's booking
 search in `stealthfox` ([`relay/united_schedule.py`](relay/united_schedule.py)).
 Schedules are reused for six hours. Browser requests run one at a time.
 
-Live positions come from adsb.lol, by registration (United) or callsign
-(American and Delta). adsb.lol also refuses Cloudflare's network, so the
-Worker queues those URLs in `url_fetches`, the relay fetches them from
-`api.adsb.lol` (and nowhere else), and the Worker waits up to 10 seconds and
-reuses an answer for 30. While a flight is airborne its `progress_percent` is
-the aircraft's share of the great-circle route, from that position. Airport names, coordinates and timezones are bundled in
+Live positions come from adsb.lol, by registration (United and Delta when known) or
+callsign (American and Delta). adsb.lol refuses Cloudflare's network, so the Worker
+queues those URLs in `url_fetches`, waits up to 10 seconds, and reuses an answer for
+30. Pre-departure Delta flights (and any other pre-departure flight with a tail
+registration whose airline feed omits an inbound leg) also queue Flightradar24 tail
+history lookups (`api.flightradar24.com/common/v1/flight/list.json?`) in `url_fetches`,
+reused for five minutes, to resolve the inbound leg. The relay only fetches URLs from
+`api.adsb.lol` and that Flightradar24 flight list endpoint. While a flight is airborne
+its `progress_percent` is the aircraft's share of the great-circle route, from that
+position. Airport names, coordinates and timezones are bundled in
 `src/airportData.ts`; `bun scripts/generate-airports.ts` regenerates it from
 [mwgg/Airports](https://github.com/mwgg/Airports).
 
