@@ -13,9 +13,13 @@ import type { AirlineFeed, FeedOptions } from "./relay";
 import { isAirborne } from "./status";
 import type { AircraftPosition, Endpoint, FlightStatus, UnixSeconds } from "./types";
 
+export interface RefreshOptions {
+  unappliedSince?: UnixSeconds | null;
+}
+
 export interface FlightLookup {
   search(ident: FlightIdent, date: string): Promise<FlightStatus[]>;
-  refresh(flightId: string): Promise<FlightStatus | null>;
+  refresh(flightId: string, options?: RefreshOptions): Promise<FlightStatus | null>;
 }
 
 export class UnsupportedAirlineError extends Error {
@@ -83,10 +87,12 @@ export function createFlightLookup(feed: AirlineFeed, adsb: AdsbSources, now: Un
       if (airline === null) throw new UnsupportedAirlineError(ident.airline);
       return legs({ airline, number: ident.number, date }, SEARCH);
     },
-    async refresh(flightId) {
+    async refresh(flightId, options) {
       const key = parseFlightKeyId(flightId);
       if (key === null) return null;
-      const matches = await legs(key, REFRESH);
+      const refreshOptions: FeedOptions =
+        options?.unappliedSince === undefined ? REFRESH : { ...REFRESH, unappliedSince: options.unappliedSince };
+      const matches = await legs(key, refreshOptions);
       const leg =
         matches.find(
           (candidate) =>

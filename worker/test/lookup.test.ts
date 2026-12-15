@@ -112,6 +112,104 @@ describe("Delta flight status", () => {
   test("Delta publishes no boarding time", () => {
     expect(leg?.boarding_time).toBeNull();
   });
+
+  test("parses FlightStats scheduled Delta leg with updated gate, baggage claim and tail", () => {
+    const [dl5736] = parseAirlineStatus(
+      { airline: "DL", number: "5736", date: "2026-12-15" },
+      workerFixture("delta-flightstats-dl5736.json"),
+      at("2026-12-15T18:20:00Z"),
+    );
+    expect(dl5736?.fa_flight_id).toBe("DL5736:2026-12-15:BOS:LGA");
+    expect(dl5736?.origin).toMatchObject({ code: "BOS", terminal: "A", gate: "A3", timezone: "America/New_York" });
+    expect(dl5736?.destination).toMatchObject({ code: "LGA", terminal: "C", gate: "97", baggage_claim: "1" });
+    expect(dl5736?.times.out).toEqual({ scheduled: "2026-12-15T20:00:00Z", estimated: "2026-12-15T20:05:00Z", actual: null });
+    expect(dl5736?.times.off.actual).toBeNull();
+    expect(dl5736?.times.in).toEqual({ scheduled: "2026-12-15T21:30:00Z", estimated: "2026-12-15T21:22:00Z", actual: null });
+    expect(dl5736?.registration).toBe("N203JQ");
+    expect(dl5736?.aircraft_type).toBe("Embraer 175");
+    expect(dl5736?.progress_percent).toBe(0);
+    expect(dl5736?.boarding_time).toBeNull();
+  });
+
+  test("parses FlightStats airborne Delta leg with actual gate out, runway off, and tail", () => {
+    const [dl400] = parseAirlineStatus(
+      { airline: "DL", number: "400", date: "2026-12-15" },
+      workerFixture("delta-flightstats-dl400.json"),
+      at("2026-12-15T18:20:00Z"),
+    );
+    expect(dl400?.fa_flight_id).toBe("DL400:2026-12-15:SFO:BOS");
+    expect(dl400?.times.out.actual).toBe("2026-12-15T14:59:00Z");
+    expect(dl400?.times.off.actual).toBe("2026-12-15T15:07:09Z");
+    expect(dl400?.times.on.actual).toBeNull();
+    expect(dl400?.times.in).toEqual({ scheduled: "2026-12-15T20:34:00Z", estimated: "2026-12-15T20:30:00Z", actual: null });
+    expect(dl400?.registration).toBe("N539DN");
+    expect(dl400?.progress_percent).toBeGreaterThan(0);
+    expect(dl400?.progress_percent).toBeLessThan(100);
+  });
+
+  test("parses FlightStats arrived Delta leg with actual gate arrival and 100% progress", () => {
+    const [arrived] = parseAirlineStatus(
+      { airline: "DL", number: "5736", date: "2026-12-14" },
+      workerFixture("delta-flightstats-dl5736-arrived.json"),
+      at("2026-12-15T18:20:00Z"),
+    );
+    expect(arrived?.times.out.actual).toBe("2026-12-14T19:55:00Z");
+    expect(arrived?.times.on.actual).not.toBeNull();
+    expect(arrived?.times.in.actual).toBe("2026-12-14T21:14:00Z");
+    expect(arrived?.destination.baggage_claim).toBe("3");
+    expect(arrived?.progress_percent).toBe(100);
+  });
+
+  test("marks a cancelled or diverted FlightStats Delta leg", () => {
+    const base = JSON.parse(JSON.stringify(workerFixture("delta-flightstats-dl5736.json"))) as {
+      flightstats_legs: Record<string, unknown>[];
+    };
+    const cancelledBody = JSON.parse(JSON.stringify(base)) as typeof base;
+    (cancelledBody.flightstats_legs[0]!["flightNote"] as Record<string, unknown>)["canceled"] = true;
+    const [cancelled] = parseAirlineStatus({ airline: "DL", number: "5736", date: "2026-12-15" }, cancelledBody, NOW);
+    expect(cancelled?.cancelled).toBe(true);
+    expect(cancelled?.progress_percent).toBeNull();
+
+    const divertedBody = JSON.parse(JSON.stringify(base)) as typeof base;
+    (divertedBody.flightstats_legs[0]!["status"] as Record<string, unknown>)["diverted"] = true;
+    const [diverted] = parseAirlineStatus({ airline: "DL", number: "5736", date: "2026-12-15" }, divertedBody, NOW);
+    expect(diverted?.diverted).toBe(true);
+  });
+
+  test("handles runway-only touchdown and delayed landing without positions without snapping to scheduled time", () => {
+    const base = JSON.parse(JSON.stringify(workerFixture("delta-flightstats-dl5736.json"))) as {
+      flightstats_legs: Record<string, unknown>[];
+    };
+    const leg = base.flightstats_legs[0]!;
+    (leg["flightNote"] as Record<string, unknown>)["landed"] = true;
+    const schedule = leg["schedule"] as Record<string, unknown>;
+    schedule["estimatedActualArrivalTitle"] = "Estimated";
+    schedule["estimatedActualArrivalRunway"] = false;
+    schedule["estimatedActualArrivalUTC"] = "2026-12-15T22:20:00.000Z";
+    const [delayedLanded] = parseAirlineStatus({ airline: "DL", number: "5736", date: "2026-12-15" }, base, at("2026-12-15T22:15:00Z"));
+    expect(delayedLanded?.times.on.actual).toBe("2026-12-15T22:10:00Z");
+    expect(delayedLanded?.times.in.actual).toBeNull();
+    expect(delayedLanded?.times.in.estimated).toBe("2026-12-15T22:20:00Z");
+
+    schedule["estimatedActualArrivalTitle"] = "Actual";
+    schedule["estimatedActualArrivalRunway"] = true;
+    schedule["estimatedActualArrivalUTC"] = "2026-12-15T22:12:00.000Z";
+    const [runwayTouchdown] = parseAirlineStatus({ airline: "DL", number: "5736", date: "2026-12-15" }, base, at("2026-12-15T22:15:00Z"));
+    expect(runwayTouchdown?.times.on.actual).toBe("2026-12-15T22:12:00Z");
+    expect(runwayTouchdown?.times.in.estimated).toBe("2026-12-15T22:22:00Z");
+
+    schedule["estimatedActualArrivalTitle"] = "Estimated";
+    schedule["estimatedActualArrivalRunway"] = true;
+    schedule["estimatedActualArrivalUTC"] = "2026-12-15T22:20:00.000Z";
+    schedule["estimatedActualDepartureTitle"] = "Actual";
+    schedule["estimatedActualDepartureRunway"] = true;
+    schedule["estimatedActualDepartureUTC"] = "2026-12-15T21:15:00.000Z";
+    const [runwayOnly] = parseAirlineStatus({ airline: "DL", number: "5736", date: "2026-12-15" }, base, at("2026-12-15T21:30:00Z"));
+    expect(runwayOnly?.times.out.estimated).toBe("2026-12-15T21:00:00Z");
+    expect(runwayOnly?.times.off.actual).toBe("2026-12-15T21:15:00Z");
+    expect(runwayOnly?.times.on.estimated).toBe("2026-12-15T22:20:00Z");
+    expect(runwayOnly?.times.in.estimated).toBe("2026-12-15T22:30:00Z");
+  });
 });
 
 describe("flight lookup", () => {

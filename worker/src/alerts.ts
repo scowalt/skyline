@@ -78,7 +78,7 @@ function shifted({ estimate, scheduled, baseline }: ShiftCheck): boolean {
 
 function departureDelay(status: FlightStatus, baseline: UnixSeconds | null): Alert | null {
   const out = status.times.out;
-  if (out.actual !== null) return null;
+  if (out.actual !== null || status.times.off.actual !== null) return null;
   const check = { estimate: projectedTime(out), scheduled: toSeconds(out.scheduled), baseline };
   if (!shifted(check)) return null;
   const later = check.estimate > (baseline ?? check.scheduled);
@@ -168,7 +168,7 @@ export function statusAlerts({ previous, next, inbound, now, baselines }: Status
     });
   }
 
-  if (next.times.out.actual === null) {
+  if (next.times.out.actual === null && next.times.off.actual === null) {
     alerts.push(...terminalChange(next.ident, "origin", previous?.origin ?? null, next.origin));
   }
   if (next.times.in.actual === null) {

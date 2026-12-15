@@ -7,6 +7,7 @@ import type { UnixSeconds } from "./types";
 const RELAY_STALE_AFTER = 3 * 60;
 const MAX_LONG_POLL_MS = 20_000;
 const POLL_INTERVAL_MS = 1_000;
+const UNAPPLIED_MAX_AGE = 10 * 60;
 /** A URL fetch the Worker stopped waiting for is not handed to the relay. */
 const URL_FETCH_EXPIRY = 60;
 /** The only origin the relay fetches arbitrary URLs from. Matches `FETCH_ORIGIN` in relay/relay.ts. */
@@ -15,6 +16,8 @@ export const RELAY_FETCH_ORIGIN = "https://api.adsb.lol/";
 export interface FeedOptions {
   maxAge: number;
   waitMs: number;
+  /** Reuse a stored 200 fetched after this timestamp (within 10m) even when older than `maxAge`. */
+  unappliedSince?: UnixSeconds | null;
 }
 
 export interface AirlineFeed {
@@ -56,11 +59,20 @@ export async function relayIsAlive(db: D1Database, now: UnixSeconds): Promise<bo
 
 export function createAirlineFeed(db: D1Database, now: UnixSeconds, sleep: Sleep): AirlineFeed {
   return {
-    async status(query, { maxAge, waitMs }) {
+    async status(query, { maxAge, waitMs, unappliedSince }) {
       const key = queryKey(query);
       const cached = await readRow(db, key);
-      const answered = cached?.http_status === 200 || cached?.http_status === 404;
-      if (answered && cached?.fetched_at != null && now - cached.fetched_at <= maxAge) return rowBody(cached);
+      if (cached !== null && cached.fetched_at !== null) {
+        const answered = cached.http_status === 200 || cached.http_status === 404;
+        const fresh = now - cached.fetched_at <= maxAge;
+        const unapplied =
+          unappliedSince !== undefined &&
+          cached.http_status === 200 &&
+          cached.requested_at > (unappliedSince ?? 0) &&
+          cached.fetched_at > (unappliedSince ?? 0) &&
+          now - cached.fetched_at <= UNAPPLIED_MAX_AGE;
+        if ((answered && fresh) || unapplied) return rowBody(cached);
+      }
       await db
         .prepare(
           `INSERT INTO airline_fetches (query_key, airline, flight_number, flight_date, origin, destination, requested_at)

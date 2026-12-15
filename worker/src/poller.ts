@@ -37,15 +37,27 @@ const FAILED_RETRY = 30 * MINUTE;
 const LIVE_ACTIVITY_START_WINDOW = 4 * HOUR;
 const LIVE_PHASES: ReadonlySet<FlightPhase> = new Set(["scheduled", "boarding", "taxiing", "enRoute"]);
 
+function transientRetrySeconds(flight: StoredFlight, now: UnixSeconds): number {
+  const decision =
+    flight.status === null
+      ? unresolvedPollDecision(flight.flightDate, now)
+      : resolvedPollDecision(flight.status, flight.inbound, now);
+  if (decision.kind !== "poll") return TRANSIENT_RETRY;
+  return Math.max(TRANSIENT_RETRY, Math.min(decision.afterSeconds, HOUR));
+}
+
 export async function runPollerTick(context: Context): Promise<void> {
   const notifier = createNotifier(context);
   const lookup = flightLookupFor(context);
   for (const flight of await dueFlights(context.env.DB, context.now, POLL_BATCH_SIZE)) {
     try {
-      await pollFlight(context, lookup, notifier, flight);
+      await pollFlight(context, lookup, notifier, flight, true);
     } catch (error) {
       console.error(`Polling ${flight.id} failed`, error);
-      const retry = error instanceof UpstreamError && error.transient ? TRANSIENT_RETRY : FAILED_RETRY;
+      const retry =
+        error instanceof UpstreamError && error.transient
+          ? transientRetrySeconds(flight, context.now)
+          : FAILED_RETRY;
       await deferPoll(context.env.DB, flight.id, context.now + retry);
     }
   }
@@ -53,13 +65,19 @@ export async function runPollerTick(context: Context): Promise<void> {
 }
 
 export async function pollNow(context: Context, flight: StoredFlight): Promise<void> {
-  await pollFlight(context, flightLookupFor(context), createNotifier(context), flight);
+  await pollFlight(context, flightLookupFor(context), createNotifier(context), flight, false);
 }
 
-async function refreshedStatus(lookup: FlightLookup, flight: StoredFlight): Promise<FlightStatus | null> {
+async function refreshedStatus(
+  lookup: FlightLookup,
+  flight: StoredFlight,
+  reuseUnapplied: boolean,
+): Promise<FlightStatus | null> {
   const current = flight.status;
   const id = current?.fa_flight_id ?? flight.faFlightId;
-  if (id !== null) return (await lookup.refresh(id)) ?? current;
+  if (id !== null) {
+    return (await lookup.refresh(id, reuseUnapplied ? { unappliedSince: flight.lastPolledAt } : undefined)) ?? current;
+  }
   const ident = parseIdent(flight.ident);
   if (ident === null) return current;
   const matches = await lookup.search(ident, flight.flightDate);
@@ -109,11 +127,12 @@ async function pollFlight(
   lookup: FlightLookup,
   notifier: Notifier,
   flight: StoredFlight,
+  reuseUnapplied: boolean,
 ): Promise<void> {
   const { now } = context;
   const db = context.env.DB;
   const previous = flight.status;
-  const next = await refreshedStatus(lookup, flight);
+  const next = await refreshedStatus(lookup, flight, reuseUnapplied);
 
   if (next === null) {
     const decision = unresolvedPollDecision(flight.flightDate, now);

@@ -166,6 +166,10 @@ public struct SkylineAPI: Hashable, Sendable {
         request(.patch, path: ["v1", "flights", id.rawValue], body: body)
     }
 
+    public func refreshFlight(_ id: FlightID) -> HTTPRequest {
+        request(.post, path: ["v1", "flights", id.rawValue, "refresh"])
+    }
+
     public func deleteFlight(_ id: FlightID) -> HTTPRequest {
         request(.delete, path: ["v1", "flights", id.rawValue])
     }

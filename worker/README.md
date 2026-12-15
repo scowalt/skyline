@@ -16,11 +16,12 @@ table, waits up to 20 seconds for the answer, and parses it itself. Answers
 are reused for 60 seconds. If the relay has not polled for three minutes, the
 Worker stops waiting and returns `502 upstream_unavailable` straight away.
 
-Delta's Akamai protection rejects curl, so the relay loads Delta's flight
-status page in `stealthfox` (Camoufox) with a new profile each time and keeps
-the API response the page fetches ([`relay/delta.py`](relay/delta.py)). It
-runs one Delta request at a time, 60 seconds apart. Akamai still denies about
-half of them with HTTP 444, so each request gets up to three attempts.
+For Delta flights within FlightStats's live window (roughly two days back
+through two days ahead), the relay reads FlightStats's JSON flight-tracker API
+over plain curl (`other-days` + per-leg detail). For Delta flights further out,
+it falls back to one attempt on Delta's status page in `stealthfox` (Camoufox)
+with a fresh profile ([`relay/delta.py`](relay/delta.py)), serialized and spaced
+60 seconds apart.
 
 United's status service only answers from today through two days ahead. For
 a tracked United flight further out, the Worker asks the relay for the
