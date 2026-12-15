@@ -7,6 +7,7 @@ struct FlightListView: View {
     @State private var isSearching = false
     @State private var isShowingSettings = false
     @State private var selectedFlightID: FlightID?
+    @State private var drawerDetent: MapDrawerDetent = .medium
 
     var body: some View {
         NavigationStack(path: $model.path) {
@@ -51,74 +52,104 @@ struct FlightListView: View {
         let remainingActive = sections.active.filter { $0.id != hero?.id }
         let remainingUpcoming = sections.upcoming.filter { $0.id != hero?.id }
 
+        let refreshAction: @MainActor () async -> Void = {
+            if let hero, let status = hero.status, AppModel.wantsLiveActivity(status, at: .now) {
+                await model.refresh(flight: hero.id)
+            } else {
+                await model.refresh()
+            }
+        }
+
         return ZStack(alignment: .top) {
-            ScrollView {
-                VStack(spacing: 0) {
-                    if showsMap {
-                        FlightsMapView(flights: mapped, selection: $selectedFlightID, now: model.now)
-                            .frame(height: 360)
-                    } else {
-                        CockpitTheme.canvas.frame(height: 110)
-                    }
-
-                    VStack(spacing: 12) {
-                        CockpitGrabber()
-
-                        if let notice {
-                            HStack(spacing: 8) {
-                                Image(systemName: notice.icon)
-                                    .foregroundStyle(CockpitTheme.amber)
-                                Text(notice.text)
-                                    .font(.footnote)
-                                    .foregroundStyle(CockpitTheme.ink)
-                                Spacer()
-                            }
-                            .padding(10)
-                            .background(CockpitTheme.amber.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(CockpitTheme.amber.opacity(0.32), lineWidth: 1))
-                        }
-
-                        if let hero {
-                            NavigationLink(value: hero.id) {
-                                FlightHeroCard(flight: hero, now: model.now)
-                            }
-                            .buttonStyle(.plain)
-                            .contextMenu { deleteMenu(for: hero) }
-                        }
-
-                        flightSection("Now", flights: remainingActive)
-                        flightSection("Upcoming", flights: remainingUpcoming)
-                        flightSection("Recent", flights: sections.past, dimmed: true)
-
-                        if let fetchedAt = model.fetchedAt {
-                            Text(model.isDemo ? "Demo data" : "Updated \(fetchedAt, style: .relative) ago")
-                                .font(.caption2)
-                                .foregroundStyle(CockpitTheme.dim)
-                                .padding(.top, 8)
-                        }
-                    }
+            if showsMap {
+                CockpitMapDrawer(
+                    detent: $drawerDetent,
+                    mediumTopY: 340,
+                    collapsedVisibleHeight: 148,
+                    onRefresh: refreshAction
+                ) {
+                    FlightsMapView(flights: mapped, selection: $selectedFlightID, now: model.now)
+                } body: {
+                    drawerCards(
+                        hero: hero,
+                        remainingActive: remainingActive,
+                        remainingUpcoming: remainingUpcoming,
+                        past: sections.past
+                    )
                     .padding(.horizontal, 14)
                     .padding(.bottom, 28)
                     .frame(maxWidth: .infinity)
-                    .background(CockpitTheme.sheet)
-                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24))
-                    .overlay(
-                        UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
-                            .stroke(CockpitTheme.hairline, lineWidth: 1)
-                    )
-                    .offset(y: showsMap ? -20 : 0)
                 }
-            }
-            .ignoresSafeArea(edges: .top)
-            .refreshable {
-                if let hero, let status = hero.status, AppModel.wantsLiveActivity(status, at: .now) {
-                    await model.refresh(flight: hero.id)
-                } else {
-                    await model.refresh()
+            } else {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        CockpitTheme.canvas.frame(height: 110)
+
+                        drawerCards(
+                            hero: hero,
+                            remainingActive: remainingActive,
+                            remainingUpcoming: remainingUpcoming,
+                            past: sections.past
+                        )
+                        .padding(.horizontal, 14)
+                        .padding(.top, 16)
+                        .padding(.bottom, 28)
+                        .frame(maxWidth: .infinity)
+                        .background(CockpitTheme.sheet)
+                        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24))
+                        .overlay(
+                            UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
+                                .stroke(CockpitTheme.hairline, lineWidth: 1)
+                        )
+                    }
                 }
+                .ignoresSafeArea(edges: .top)
+                .refreshable { await refreshAction() }
             }
 
             floatingTopBar
+        }
+    }
+
+    private func drawerCards(
+        hero: TrackedFlight?,
+        remainingActive: [TrackedFlight],
+        remainingUpcoming: [TrackedFlight],
+        past: [TrackedFlight]
+    ) -> some View {
+        VStack(spacing: 12) {
+            if let notice {
+                HStack(spacing: 8) {
+                    Image(systemName: notice.icon)
+                        .foregroundStyle(CockpitTheme.amber)
+                    Text(notice.text)
+                        .font(.footnote)
+                        .foregroundStyle(CockpitTheme.ink)
+                    Spacer()
+                }
+                .padding(10)
+                .background(CockpitTheme.amber.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(CockpitTheme.amber.opacity(0.32), lineWidth: 1))
+            }
+
+            if let hero {
+                NavigationLink(value: hero.id) {
+                    FlightHeroCard(flight: hero, now: model.now)
+                }
+                .buttonStyle(.plain)
+                .contextMenu { deleteMenu(for: hero) }
+            }
+
+            flightSection("Now", flights: remainingActive)
+            flightSection("Upcoming", flights: remainingUpcoming)
+            flightSection("Recent", flights: past, dimmed: true)
+
+            if let fetchedAt = model.fetchedAt {
+                Text(model.isDemo ? "Demo data" : "Updated \(fetchedAt, style: .relative) ago")
+                    .font(.caption2)
+                    .foregroundStyle(CockpitTheme.dim)
+                    .padding(.top, 8)
+            }
         }
     }
 

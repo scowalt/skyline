@@ -16,6 +16,7 @@ struct FlightDetailView: View {
     @State private var focusedPOIID: String?
     @State private var fallbackPOIs: [AirportPOI] = []
     @State private var hasAutoSelectedMap = false
+    @State private var drawerDetent: MapDrawerDetent = .medium
 
     var body: some View {
         Group {
@@ -44,70 +45,79 @@ struct FlightDetailView: View {
         return ZStack(alignment: .top) {
             CockpitTheme.canvas.ignoresSafeArea()
 
-            ScrollView {
-                VStack(spacing: 0) {
-                    if let status = flight.status {
-                        ZStack(alignment: .bottomTrailing) {
-                            if mapMode == .airport, let wayfinding {
-                                AirportMapView(
-                                    plan: wayfinding,
-                                    focusedID: focusedPOIID,
-                                    isSimulatedLocation: model.location.isSimulated
-                                ) { selectedID in
-                                    focusedPOIID = selectedID
-                                }
-                            } else {
-                                RouteMapView(status: status, inbound: flight.inbound, now: now)
-                            }
-
-                            if let wayfinding {
-                                mapModeToggle(airportCode: wayfinding.context.endpoint.code)
-                                    .padding(.trailing, 14)
-                                    .padding(.bottom, 30)
-                            }
+            if let status = flight.status {
+                CockpitMapDrawer(
+                    detent: $drawerDetent,
+                    mediumTopY: 245,
+                    collapsedVisibleHeight: 108,
+                    onRefresh: { await model.refresh(flight: id) }
+                ) {
+                    if mapMode == .airport, let wayfinding {
+                        AirportMapView(
+                            plan: wayfinding,
+                            focusedID: focusedPOIID,
+                            isSimulatedLocation: model.location.isSimulated
+                        ) { selectedID in
+                            focusedPOIID = selectedID
                         }
-                        .frame(height: 265)
                     } else {
-                        CockpitTheme.canvas.frame(height: 110)
+                        RouteMapView(status: status, inbound: flight.inbound, now: now)
                     }
-
+                } mapOverlay: {
+                    if let wayfinding {
+                        mapModeToggle(airportCode: wayfinding.context.endpoint.code)
+                    }
+                } header: {
+                    header(flight, status: status, now: now)
+                        .padding(.horizontal, 14)
+                        .padding(.bottom, 12)
+                } body: {
                     VStack(spacing: 12) {
-                        CockpitGrabber()
-
-                        if let status = flight.status {
-                            header(flight, status: status, now: now)
-
-                            if let inbound = flight.inboundAssessment(at: now) {
-                                InboundCard(assessment: inbound, departure: status.origin)
-                            } else if status.inboundFAFlightID != nil, status.phase(at: now).isPreDeparture {
-                                HStack(spacing: 8) {
-                                    Image(systemName: "clock")
-                                        .foregroundStyle(CockpitTheme.muted)
-                                    Text("Inbound plane tracking starts 3h before departure.")
-                                        .font(.caption)
-                                        .foregroundStyle(CockpitTheme.muted)
-                                    Spacer()
-                                }
-                                .padding(12)
-                                .background(CockpitTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(CockpitTheme.subtleHairline, lineWidth: 1))
+                        if let inbound = flight.inboundAssessment(at: now) {
+                            InboundCard(assessment: inbound, departure: status.origin)
+                        } else if status.inboundFAFlightID != nil, status.phase(at: now).isPreDeparture {
+                            HStack(spacing: 8) {
+                                Image(systemName: "clock")
+                                    .foregroundStyle(CockpitTheme.muted)
+                                Text("Inbound plane tracking starts 3h before departure.")
+                                    .font(.caption)
+                                    .foregroundStyle(CockpitTheme.muted)
+                                Spacer()
                             }
+                            .padding(12)
+                            .background(CockpitTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(CockpitTheme.subtleHairline, lineWidth: 1))
+                        }
 
-                            if let wayfinding, wayfinding.context.isAtAirport {
-                                wayfindingCard(wayfinding)
-                            }
+                        if let wayfinding, wayfinding.context.isAtAirport {
+                            wayfindingCard(wayfinding)
+                        }
 
-                            flightStrip(flight, status: status, now: now)
+                        flightStrip(flight, status: status, now: now)
 
-                            if let wayfinding, !wayfinding.context.isAtAirport {
-                                wayfindingCard(wayfinding)
-                            }
+                        if let wayfinding, !wayfinding.context.isAtAirport {
+                            wayfindingCard(wayfinding)
+                        }
 
-                            if [.scheduled, .boarding, .cancelled].contains(status.phase(at: now)) {
-                                LoungeSection(status: status)
-                            }
-                            telemetryCard(flight, status: status, now: now)
-                        } else {
+                        if [.scheduled, .boarding, .cancelled].contains(status.phase(at: now)) {
+                            LoungeSection(status: status)
+                        }
+                        telemetryCard(flight, status: status, now: now)
+
+                        if let notes = flight.notes {
+                            notesCard(notes)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 32)
+                    .frame(maxWidth: .infinity)
+                }
+            } else {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        CockpitTheme.canvas.frame(height: 110)
+
+                        VStack(spacing: 12) {
                             HStack(spacing: 8) {
                                 Image(systemName: "clock.arrow.circlepath")
                                     .foregroundStyle(CockpitTheme.accent)
@@ -119,35 +129,26 @@ struct FlightDetailView: View {
                             .padding(14)
                             .background(CockpitTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(CockpitTheme.subtleHairline, lineWidth: 1))
-                        }
 
-                        if let notes = flight.notes {
-                            VStack(alignment: .leading, spacing: 4) {
-                                CockpitSectionHeader(title: "Notes")
-                                Text(notes)
-                                    .font(.footnote)
-                                    .foregroundStyle(CockpitTheme.ink)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(12)
-                                    .background(CockpitTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(CockpitTheme.subtleHairline, lineWidth: 1))
+                            if let notes = flight.notes {
+                                notesCard(notes)
                             }
                         }
+                        .padding(.horizontal, 14)
+                        .padding(.top, 16)
+                        .padding(.bottom, 32)
+                        .frame(maxWidth: .infinity)
+                        .background(CockpitTheme.sheet)
+                        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24))
+                        .overlay(
+                            UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
+                                .stroke(CockpitTheme.hairline, lineWidth: 1)
+                        )
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.bottom, 32)
-                    .frame(maxWidth: .infinity)
-                    .background(CockpitTheme.sheet)
-                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24))
-                    .overlay(
-                        UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
-                            .stroke(CockpitTheme.hairline, lineWidth: 1)
-                    )
-                    .offset(y: flight.status != nil ? -20 : 0)
                 }
+                .ignoresSafeArea(edges: .top)
+                .refreshable { await model.refresh(flight: id) }
             }
-            .ignoresSafeArea(edges: .top)
-            .refreshable { await model.refresh(flight: id) }
 
             HStack {
                 CockpitIconButton(systemImage: "chevron.left", label: "Back") {
@@ -359,6 +360,19 @@ struct FlightDetailView: View {
         .buttonStyle(.plain)
     }
 
+    private func notesCard(_ notes: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            CockpitSectionHeader(title: "Notes")
+            Text(notes)
+                .font(.footnote)
+                .foregroundStyle(CockpitTheme.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+                .background(CockpitTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(CockpitTheme.subtleHairline, lineWidth: 1))
+        }
+    }
+
     private func wayfindingCard(_ plan: WayfindingPlan) -> some View {
         WayfindingSection(
             plan: plan,
@@ -368,8 +382,18 @@ struct FlightDetailView: View {
             onRequestLocation: { model.location.requestPermissionIfNeeded() },
             onSelect: { item in
                 focusedPOIID = item.id
-                withAnimation(.easeInOut(duration: 0.2)) {
+                withAnimation(.easeInOut(duration: 0.25)) {
                     mapMode = .airport
+                    if drawerDetent == .expanded {
+                        drawerDetent = .medium
+                    }
+                }
+            },
+            onShowMap: { item in
+                focusedPOIID = item.id
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+                    mapMode = .airport
+                    drawerDetent = .collapsed
                 }
             }
         )
