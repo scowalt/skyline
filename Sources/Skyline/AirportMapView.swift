@@ -6,6 +6,8 @@ struct AirportMapView: View {
     let plan: WayfindingPlan
     let focusedID: String?
     let isSimulatedLocation: Bool
+    var visibleMapFraction: Double = 1.0
+    var focusTrigger: Int = 0
     let onSelect: (String) -> Void
 
     @State private var camera: MapCameraPosition
@@ -14,13 +16,17 @@ struct AirportMapView: View {
         plan: WayfindingPlan,
         focusedID: String?,
         isSimulatedLocation: Bool,
+        visibleMapFraction: Double = 1.0,
+        focusTrigger: Int = 0,
         onSelect: @escaping (String) -> Void
     ) {
         self.plan = plan
         self.focusedID = focusedID
         self.isSimulatedLocation = isSimulatedLocation
+        self.visibleMapFraction = visibleMapFraction
+        self.focusTrigger = focusTrigger
         self.onSelect = onSelect
-        _camera = State(initialValue: Self.cameraPosition(for: plan, focusedID: focusedID))
+        _camera = State(initialValue: Self.cameraPosition(for: plan, focusedID: focusedID, visibleFraction: visibleMapFraction))
     }
 
     var body: some View {
@@ -66,7 +72,12 @@ struct AirportMapView: View {
         }
         .onChange(of: focusedID) { _, newID in
             withAnimation(.easeInOut(duration: 0.35)) {
-                camera = Self.cameraPosition(for: plan, focusedID: newID)
+                camera = Self.cameraPosition(for: plan, focusedID: newID, visibleFraction: visibleMapFraction)
+            }
+        }
+        .onChange(of: focusTrigger) { _, _ in
+            withAnimation(.easeInOut(duration: 0.35)) {
+                camera = Self.cameraPosition(for: plan, focusedID: focusedID, visibleFraction: visibleMapFraction)
             }
         }
     }
@@ -87,7 +98,7 @@ struct AirportMapView: View {
         .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
     }
 
-    private static func cameraPosition(for plan: WayfindingPlan, focusedID: String?) -> MapCameraPosition {
+    private static func cameraPosition(for plan: WayfindingPlan, focusedID: String?, visibleFraction: Double) -> MapCameraPosition {
         var coords: [CLLocationCoordinate2D] = []
         if let user = plan.context.userLocation {
             coords.append(user.clCoordinate)
@@ -98,21 +109,26 @@ struct AirportMapView: View {
             coords.append(contentsOf: plan.items.map { $0.poi.coordinate.clCoordinate })
         }
         if coords.isEmpty, let center = plan.context.endpoint.coordinate {
-            return .region(MKCoordinateRegion(center: center.clCoordinate, latitudinalMeters: 900, longitudinalMeters: 900))
+            return .rect(Self.squareRect(around: center.clCoordinate, meters: 900).framedForUpperViewport(visibleFraction: visibleFraction))
         }
         if coords.count == 1 {
-            return .region(MKCoordinateRegion(center: coords[0], latitudinalMeters: 650, longitudinalMeters: 650))
+            return .rect(Self.squareRect(around: coords[0], meters: 650).framedForUpperViewport(visibleFraction: visibleFraction))
         }
         let points = coords.map(MKMapPoint.init)
         let rect = points.reduce(MKMapRect.null) { $0.union(MKMapRect(origin: $1, size: MKMapSize(width: 0, height: 0))) }
-        let padX = max(rect.size.width * 0.65, 2800)
-        let padY = max(rect.size.height * 0.95, 3200)
-        // Bias north so pins sit below the floating flight-number pill at the top of the hero map.
+        let padX = max(rect.size.width * 0.45, 2200)
+        let padY = max(rect.size.height * 0.55, 2200)
         let padded = rect.insetBy(dx: -padX, dy: -padY)
-        return .rect(MKMapRect(
-            origin: MKMapPoint(x: padded.origin.x, y: padded.origin.y - padY * 0.45),
-            size: MKMapSize(width: padded.size.width, height: padded.size.height + padY * 0.35)
-        ))
+        return .rect(padded.framedForUpperViewport(visibleFraction: visibleFraction))
+    }
+
+    private static func squareRect(around coordinate: CLLocationCoordinate2D, meters: Double) -> MKMapRect {
+        let point = MKMapPoint(coordinate)
+        let span = MKMapPointsPerMeterAtLatitude(coordinate.latitude) * meters
+        return MKMapRect(
+            origin: MKMapPoint(x: point.x - span / 2, y: point.y - span / 2),
+            size: MKMapSize(width: span, height: span)
+        )
     }
 }
 

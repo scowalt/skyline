@@ -82,16 +82,14 @@ private let detailLayout = MapDrawerLayout(
     #expect(detailLayout.targetDetent(from: .expanded, translation: 520, predictedEndTranslation: 560) == .collapsed)
 }
 
-@Test func mapBottomInsetOpensViewportWhenCollapsedAndStaysStableWhenExpanded() {
-    let collapsedInset = detailLayout.mapBottomInset(for: .collapsed)
-    let mediumInset = detailLayout.mapBottomInset(for: .medium)
-    let expandedInset = detailLayout.mapBottomInset(for: .expanded)
+@Test func collapsedBottomInsetAndVisibleMapFractionMatchViewportGeometry() {
+    #expect(detailLayout.collapsedBottomInset == 142)
+    #expect(detailLayout.visibleMapFraction(for: .collapsed) == 1.0)
 
-    #expect(collapsedInset == 142)
-    #expect(mediumInset == 629)
-    #expect(mediumInset < detailLayout.containerHeight - detailLayout.topInset - detailLayout.topBarClearance)
-    #expect(collapsedInset < mediumInset)
-    #expect(expandedInset == mediumInset)
+    let mediumFraction = detailLayout.visibleMapFraction(for: .medium)
+    #expect(mediumFraction > 0.20)
+    #expect(mediumFraction < 0.22)
+    #expect(detailLayout.visibleMapFraction(for: .expanded) == mediumFraction)
 }
 
 @Test func mapOverlayFadesOutBeforeReachingTopBar() {

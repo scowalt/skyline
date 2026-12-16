@@ -17,6 +17,7 @@ struct FlightDetailView: View {
     @State private var fallbackPOIs: [AirportPOI] = []
     @State private var hasAutoSelectedMap = false
     @State private var drawerDetent: MapDrawerDetent = .medium
+    @State private var mapFocusTrigger = 0
 
     var body: some View {
         Group {
@@ -51,17 +52,24 @@ struct FlightDetailView: View {
                     mediumTopY: 245,
                     collapsedVisibleHeight: 108,
                     onRefresh: { await model.refresh(flight: id) }
-                ) {
+                ) { visibleMapFraction in
                     if mapMode == .airport, let wayfinding {
                         AirportMapView(
                             plan: wayfinding,
                             focusedID: focusedPOIID,
-                            isSimulatedLocation: model.location.isSimulated
+                            isSimulatedLocation: model.location.isSimulated,
+                            visibleMapFraction: visibleMapFraction,
+                            focusTrigger: mapFocusTrigger
                         ) { selectedID in
                             focusedPOIID = selectedID
                         }
                     } else {
-                        RouteMapView(status: status, inbound: flight.inbound, now: now)
+                        RouteMapView(
+                            status: status,
+                            inbound: flight.inbound,
+                            now: now,
+                            visibleMapFraction: visibleMapFraction
+                        )
                     }
                 } mapOverlay: {
                     if let wayfinding {
@@ -391,10 +399,11 @@ struct FlightDetailView: View {
             },
             onShowMap: { item in
                 focusedPOIID = item.id
-                withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+                withAnimation(.spring(response: 0.32, dampingFraction: 0.92)) {
                     mapMode = .airport
                     drawerDetent = .collapsed
                 }
+                mapFocusTrigger += 1
             }
         )
     }

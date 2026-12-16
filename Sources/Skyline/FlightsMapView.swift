@@ -7,6 +7,7 @@ struct FlightsMapView: View {
     let flights: [TrackedFlight]
     @Binding var selection: FlightID?
     let now: Date
+    var visibleMapFraction: Double = 1.0
 
     @State private var position: MapCameraPosition = .automatic
 
@@ -112,7 +113,9 @@ struct FlightsMapView: View {
         let shown = routes.filter { selection == nil || $0.id == selection }
         let coordinates = shown.flatMap(\.path)
         guard !coordinates.isEmpty else { return }
-        let target = MapCameraPosition.rect(RouteMapView.rect(for: coordinates))
+        let target = MapCameraPosition.rect(
+            RouteMapView.rect(for: coordinates).framedForUpperViewport(visibleFraction: visibleMapFraction)
+        )
         if animated {
             withAnimation(.easeInOut(duration: 0.6)) { position = target }
         } else {

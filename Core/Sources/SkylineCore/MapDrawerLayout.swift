@@ -118,13 +118,21 @@ public struct MapDrawerLayout: Sendable, Equatable {
         return detent
     }
 
-    /// Bottom safe-area padding for the map so routes, pins, and MapKit legal marks sit above the drawer.
-    /// Keeps the medium inset when expanded so covering the map does not crush or re-zoom its camera.
-    public func mapBottomInset(for detent: MapDrawerDetent) -> Double {
-        let anchorDetent: MapDrawerDetent = detent == .expanded ? .medium : detent
-        let raw = max(0, containerHeight - topY(for: anchorDetent))
+    /// Constant bottom safe-area padding for the map, anchored to the collapsed drawer height
+    /// so moving the drawer never mutates MapKit's safe area or triggers camera jumps.
+    public var collapsedBottomInset: Double {
+        let raw = max(0, containerHeight - topY(for: .collapsed))
         let maxInset = max(0, containerHeight - topInset - topBarClearance - 80)
         return min(raw, maxInset)
+    }
+
+    /// Fraction of the constant map safe area that sits visibly above `detent`.
+    public func visibleMapFraction(for detent: MapDrawerDetent) -> Double {
+        let topSafe = topInset + topBarClearance
+        let fullHeight = max(1, topY(for: .collapsed) - topSafe)
+        let anchorDetent: MapDrawerDetent = detent == .expanded ? .medium : detent
+        let visibleHeight = max(0, topY(for: anchorDetent) - topSafe)
+        return min(max(visibleHeight / fullHeight, 0.18), 1.0)
     }
 
     public func mapOverlayOpacity(currentTopY: Double) -> Double {
