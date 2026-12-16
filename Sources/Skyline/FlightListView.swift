@@ -67,8 +67,13 @@ struct FlightListView: View {
                     mediumTopY: 340,
                     collapsedVisibleHeight: 148,
                     onRefresh: refreshAction
-                ) {
-                    FlightsMapView(flights: mapped, selection: $selectedFlightID, now: model.now)
+                ) { visibleMapFraction in
+                    FlightsMapView(
+                        flights: mapped,
+                        selection: $selectedFlightID,
+                        now: model.now,
+                        visibleMapFraction: visibleMapFraction
+                    )
                 } body: {
                     drawerCards(
                         hero: hero,

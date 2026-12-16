@@ -1,35 +1,25 @@
 import SkylineCore
 import SwiftUI
 
-/// Interactive bottom drawer layered over a full-screen map with collapsed, medium, and expanded detents.
+/// Interactive bottom drawer layered over a stationary full-screen map with collapsed, medium, and expanded detents.
 struct CockpitMapDrawer<MapContent: View, MapOverlay: View, HeaderContent: View, BodyContent: View>: View {
-    private enum DragAxis {
-        case vertical
-        case horizontal
-    }
-
     private static var coordinateSpaceName: String { "CockpitMapDrawer" }
-    private static var snapAnimation: Animation { .spring(response: 0.34, dampingFraction: 0.86) }
 
     @Binding var detent: MapDrawerDetent
     let mediumTopY: Double
     let collapsedVisibleHeight: Double
     var onRefresh: (@MainActor () async -> Void)? = nil
-    @ViewBuilder let map: () -> MapContent
+    @ViewBuilder let map: (Double) -> MapContent
     @ViewBuilder let mapOverlay: () -> MapOverlay
     @ViewBuilder let header: () -> HeaderContent
     @ViewBuilder let bodyContent: () -> BodyContent
-
-    @State private var dragTranslation: CGFloat = 0
-    @State private var dragAxis: DragAxis?
-    @GestureState private var isDragging = false
 
     init(
         detent: Binding<MapDrawerDetent>,
         mediumTopY: Double,
         collapsedVisibleHeight: Double,
         onRefresh: (@MainActor () async -> Void)? = nil,
-        @ViewBuilder map: @escaping () -> MapContent,
+        @ViewBuilder map: @escaping (Double) -> MapContent,
         @ViewBuilder mapOverlay: @escaping () -> MapOverlay = { EmptyView() },
         @ViewBuilder header: @escaping () -> HeaderContent = { EmptyView() },
         @ViewBuilder body: @escaping () -> BodyContent
@@ -58,66 +48,62 @@ struct CockpitMapDrawer<MapContent: View, MapOverlay: View, HeaderContent: View,
                     mediumTopY: mediumTopY,
                     collapsedVisibleHeight: collapsedVisibleHeight
                 )
-                let expandedTopY = layout.topY(for: .expanded)
-                let currentTopY = layout.draggedTopY(from: detent, translation: Double(dragTranslation))
-                let overlayOpacity = layout.mapOverlayOpacity(currentTopY: currentTopY)
-                let scrollBottomPadding = max(0, layout.topY(for: detent) - expandedTopY) + bottomInset + 80
 
                 ZStack(alignment: .top) {
-                    map()
+                    map(layout.visibleMapFraction(for: detent))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .safeAreaPadding(.top, topInset + layout.topBarClearance)
-                        .safeAreaPadding(.bottom, layout.mapBottomInset(for: detent))
-                        .animation(Self.snapAnimation, value: detent)
+                        .safeAreaPadding(.bottom, layout.collapsedBottomInset)
 
-                    VStack {
-                        Spacer(minLength: 0)
-                        HStack {
-                            Spacer(minLength: 0)
-                            mapOverlay()
-                        }
-                        .padding(.trailing, 14)
-                        .padding(.bottom, max(0, totalHeight - currentTopY) + 12)
-                    }
-                    .opacity(overlayOpacity)
-                    .allowsHitTesting(overlayOpacity > 0.2)
-
-                    drawerSurface(
+                    DrawerSheetOverlay(
+                        detent: $detent,
                         layout: layout,
-                        expandedTopY: expandedTopY,
-                        totalHeight: totalHeight,
-                        scrollBottomPadding: scrollBottomPadding
+                        coordinateSpaceName: Self.coordinateSpaceName,
+                        onRefresh: onRefresh,
+                        mapOverlay: mapOverlay,
+                        header: header,
+                        bodyContent: bodyContent
                     )
-                    .offset(y: currentTopY)
                 }
                 .frame(width: fullProxy.size.width, height: fullProxy.size.height, alignment: .top)
                 .coordinateSpace(.named(Self.coordinateSpaceName))
-                .onChange(of: isDragging) { _, active in
-                    if !active {
-                        dragAxis = nil
-                        if dragTranslation != 0 {
-                            withAnimation(Self.snapAnimation) {
-                                dragTranslation = 0
-                            }
-                        }
-                    }
-                }
             }
             .ignoresSafeArea()
         }
     }
+}
 
-    private func drawerSurface(
-        layout: MapDrawerLayout,
-        expandedTopY: Double,
-        totalHeight: Double,
-        scrollBottomPadding: Double
-    ) -> some View {
+/// Owns live drag translation separately from the map layer so dragging never re-evaluates MapKit.
+private struct DrawerSheetOverlay<MapOverlay: View, HeaderContent: View, BodyContent: View>: View {
+    private enum DragAxis {
+        case vertical
+        case horizontal
+    }
+
+    private static var snapAnimation: Animation { .spring(response: 0.32, dampingFraction: 0.92) }
+
+    @Binding var detent: MapDrawerDetent
+    let layout: MapDrawerLayout
+    let coordinateSpaceName: String
+    let onRefresh: (@MainActor () async -> Void)?
+    @ViewBuilder let mapOverlay: () -> MapOverlay
+    @ViewBuilder let header: () -> HeaderContent
+    @ViewBuilder let bodyContent: () -> BodyContent
+
+    @State private var dragTranslation: CGFloat = 0
+    @State private var dragAxis: DragAxis?
+    @GestureState private var isDragging = false
+
+    var body: some View {
+        let expandedTopY = layout.topY(for: .expanded)
+        let currentTopY = layout.draggedTopY(from: detent, translation: Double(dragTranslation))
+        let overlayOpacity = layout.mapOverlayOpacity(currentTopY: currentTopY)
+        let scrollBottomPadding = max(0, layout.topY(for: .medium) - expandedTopY) + layout.bottomInset
         let shape = UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
-        let drawerHeight = max(0, totalHeight - expandedTopY) + 80
-        let drag = dragGesture(using: layout)
+        let drawerHeight = max(0, layout.containerHeight - expandedTopY)
+        let drag = dragGesture
 
-        return VStack(spacing: 0) {
+        VStack(spacing: 0) {
             VStack(spacing: 0) {
                 Button {
                     withAnimation(Self.snapAnimation) {
@@ -153,10 +139,34 @@ struct CockpitMapDrawer<MapContent: View, MapOverlay: View, HeaderContent: View,
         }
         .frame(maxWidth: .infinity)
         .frame(height: drawerHeight, alignment: .top)
-        .background(CockpitTheme.sheet)
         .clipShape(shape)
-        .overlay(shape.stroke(CockpitTheme.hairline, lineWidth: 1))
-        .shadow(color: Color.black.opacity(0.35), radius: 14, y: -4)
+        .background(
+            shape
+                .fill(CockpitTheme.sheet)
+                .overlay(shape.stroke(CockpitTheme.hairline, lineWidth: 1))
+                .padding(.bottom, -80)
+                .shadow(color: Color.black.opacity(0.35), radius: 14, y: -4)
+        )
+        .overlay(alignment: .topTrailing) {
+            mapOverlay()
+                .padding(.trailing, 14)
+                .alignmentGuide(.top) { $0[.bottom] + 12 }
+                .opacity(overlayOpacity)
+                .allowsHitTesting(overlayOpacity > 0.2)
+        }
+        .offset(y: currentTopY)
+        .onChange(of: isDragging) { _, active in
+            guard !active else { return }
+            Task { @MainActor in
+                guard !isDragging else { return }
+                dragAxis = nil
+                if dragTranslation != 0 {
+                    withAnimation(Self.snapAnimation) {
+                        dragTranslation = 0
+                    }
+                }
+            }
+        }
     }
 
     @ViewBuilder
@@ -174,8 +184,8 @@ struct CockpitMapDrawer<MapContent: View, MapOverlay: View, HeaderContent: View,
         }
     }
 
-    private func dragGesture(using layout: MapDrawerLayout) -> some Gesture {
-        DragGesture(minimumDistance: 6, coordinateSpace: .named(Self.coordinateSpaceName))
+    private var dragGesture: some Gesture {
+        DragGesture(minimumDistance: 6, coordinateSpace: .named(coordinateSpaceName))
             .updating($isDragging) { _, state, _ in
                 state = true
             }
