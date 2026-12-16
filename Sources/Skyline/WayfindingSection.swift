@@ -10,6 +10,7 @@ struct WayfindingSection: View {
     let focusedID: String?
     let onRequestLocation: () -> Void
     let onSelect: (WayfindingItem) -> Void
+    let onShowMap: (WayfindingItem) -> Void
 
     var body: some View {
         let focused = plan.items.first(where: { $0.id == focusedID }) ?? plan.primary
@@ -141,7 +142,7 @@ struct WayfindingSection: View {
             }
             Spacer(minLength: 4)
             Button {
-                onSelect(item)
+                onShowMap(item)
             } label: {
                 Text("Map")
                     .font(.system(size: 11, weight: .bold))
