@@ -1,12 +1,14 @@
 import type { AdsbSources } from "./adsb";
 import {
   AIRLINES,
+  listedRoutes,
   parseAirlineStatus,
   parseFlightKeyId,
-  parseUnitedSchedule,
+  parseSchedule,
   scheduleQuery,
   supportedAirline,
   type AirlineQuery,
+  type RouteQuery,
 } from "./airlines";
 import type { FlightIdent } from "./ident";
 import type { TailInboundResult, TailInboundSource } from "./inbound";
@@ -73,6 +75,11 @@ export function createFlightLookup(
     return body === null ? [] : parseAirlineStatus(query, body, now);
   }
 
+  async function scheduled(route: RouteQuery): Promise<FlightStatus | null> {
+    const body = await feed.status(route, SCHEDULE);
+    return body === null ? null : parseSchedule(route, body, now);
+  }
+
   async function withPosition(status: FlightStatus): Promise<FlightStatus> {
     if (!isAirborne(status) || status.ident_icao === null) return status;
     try {
@@ -96,7 +103,17 @@ export function createFlightLookup(
     async search(ident, date) {
       const airline = supportedAirline(ident.airline);
       if (airline === null) throw new UnsupportedAirlineError(ident.airline);
-      return legs({ airline, number: ident.number, date }, SEARCH);
+      const query = { airline, number: ident.number, date };
+      const body = await feed.status(query, SEARCH);
+      if (body === null) return [];
+      const found = parseAirlineStatus(query, body, now);
+      if (found.length > 0) return found;
+      const fromSchedule: FlightStatus[] = [];
+      for (const route of listedRoutes(query, body)) {
+        const leg = await scheduled(route);
+        if (leg !== null) fromSchedule.push(leg);
+      }
+      return fromSchedule.sort((a, b) => a.times.out.scheduled.localeCompare(b.times.out.scheduled));
     },
     async refresh(flightId, options) {
       const key = parseFlightKeyId(flightId);
@@ -112,9 +129,7 @@ export function createFlightLookup(
         ) ?? null;
       if (leg !== null) return withPosition(leg);
       const route = scheduleQuery(key);
-      if (route === null) return null;
-      const body = await feed.status(route, SCHEDULE);
-      return body === null ? null : parseUnitedSchedule(route, body, now);
+      return route === null ? null : scheduled(route);
     },
     inboundFor(status) {
       return tailInbound.inboundFor(status);

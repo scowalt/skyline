@@ -97,6 +97,7 @@ function american(request: RelayRequest): Promise<Fetched> {
 const STEALTHFOX = process.env.STEALTHFOX ?? `${process.env.HOME}/.local/bin/stealthfox`;
 const DELTA_SCRIPT = new URL("./delta.py", import.meta.url).pathname;
 const UNITED_SCHEDULE_SCRIPT = new URL("./united_schedule.py", import.meta.url).pathname;
+const SOUTHWEST_SCHEDULE_SCRIPT = new URL("./southwest_schedule.py", import.meta.url).pathname;
 const BROWSER_TIMEOUT_MS = 120_000;
 const DELTA_SPACING_MS = 60_000;
 let browserQueue: Promise<unknown> = Promise.resolve();
@@ -225,7 +226,19 @@ function unitedAny(request: RelayRequest): Promise<Fetched> {
   return united(request);
 }
 
-const FETCHERS: Record<string, (request: RelayRequest) => Promise<Fetched>> = { UA: unitedAny, AA: american, DL: delta };
+/** The Worker reads Southwest's live status from Flightradar24 and asks here only for a route's schedule. */
+async function southwestSchedule(request: RelayRequest): Promise<Fetched> {
+  const { origin, destination } = request;
+  if (origin === null || destination === null) return { status: 404, body: "" };
+  return serialized(() => stealthfox(SOUTHWEST_SCHEDULE_SCRIPT, [request.flight_number, request.date, origin, destination]));
+}
+
+const FETCHERS: Record<string, (request: RelayRequest) => Promise<Fetched>> = {
+  UA: unitedAny,
+  AA: american,
+  DL: delta,
+  WN: southwestSchedule,
+};
 
 async function fetchOne(request: RelayRequest): Promise<RelayResult> {
   const fetcher = FETCHERS[request.airline];

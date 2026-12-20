@@ -1,7 +1,7 @@
 import { parseIdent } from "./ident";
 import { airportByIata } from "./airports";
 import { asArray, asObject, booleanField, numberField, stringField, type JsonObject } from "./json";
-import { MINUTE, toIso, toSeconds } from "./time";
+import { MINUTE, shiftDate, toIso, toSeconds, zonedInstant } from "./time";
 import type { Endpoint, EventTimes, FlightStatus, IsoTimestamp, UnixSeconds } from "./types";
 
 export const AIRLINES = {
@@ -68,7 +68,7 @@ export interface RouteQuery extends AirlineQuery {
 }
 
 export function scheduleQuery(key: FlightKey): RouteQuery | null {
-  if (key.airline !== "UA" || key.origin === null || key.destination === null) return null;
+  if (!Object.hasOwn(SCHEDULE_PARSERS, key.airline) || key.origin === null || key.destination === null) return null;
   return { airline: key.airline, number: key.number, date: key.date, route: { origin: key.origin, destination: key.destination } };
 }
 
@@ -573,13 +573,13 @@ export function parseAirlineStatus(query: AirlineQuery, body: unknown, now: numb
     .sort((a, b) => a.times.out.scheduled.localeCompare(b.times.out.scheduled));
 }
 
-export function parseUnitedSchedule(query: RouteQuery, body: unknown, now: number): FlightStatus | null {
+function unitedSchedule(query: RouteQuery, body: unknown): Leg | null {
   const raw = asObject(body);
   const flight = asObject(raw?.["flight"]);
   const scheduledOut = localToUtc(stringField(flight, "departDateTime"), numberField(flight, "orgTimezoneOffset"));
   const scheduledIn = localToUtc(stringField(flight, "destinationDateTime"), numberField(flight, "destTimezoneOffset"));
   if (scheduledOut === null || scheduledIn === null) return null;
-  const leg: Leg = {
+  return {
     query,
     origin: endpoint(query.route.origin, { terminal: stringField(flight, "originTerminal") }),
     destination: endpoint(query.route.destination, { terminal: stringField(flight, "destinationTerminal") }),
@@ -597,5 +597,73 @@ export function parseUnitedSchedule(query: RouteQuery, body: unknown, now: numbe
     diverted: false,
     inbound: null,
   };
-  return toStatus(leg, now, true);
+}
+
+const SOUTHWEST_AIRCRAFT: Record<string, string> = {
+  "73W": "Boeing 737-700",
+  "73H": "Boeing 737-800",
+  "7M7": "Boeing 737 MAX 7",
+  "7M8": "Boeing 737 MAX 8",
+};
+
+/** One nonstop leg from southwest.com's route schedule, in each airport's local time. */
+function southwestSchedule(query: RouteQuery, body: unknown): Leg | null {
+  const flight = asObject(asObject(body)?.["flight"]);
+  const stop = asObject(flight?.["flightStatusStopDetail"]);
+  const origin = endpoint(query.route.origin, {});
+  const destination = endpoint(query.route.destination, {});
+  const departure = stringField(flight, "departureScheduledTime");
+  const arrival = stringField(flight, "arrivalScheduledTime");
+  if (stringField(stop, "departureDate") !== query.date || departure === null || arrival === null) return null;
+  const arrivalDate = booleanField(stop, "overnight") === true ? shiftDate(query.date, 1) : query.date;
+  const scheduledOut = zonedInstant(query.date, departure, origin.timezone);
+  const scheduledIn = zonedInstant(arrivalDate, arrival, destination.timezone);
+  if (scheduledOut === null || scheduledIn === null) return null;
+  const equipment = stringField(stop, "aircraftEquipmentType");
+  return {
+    query,
+    origin,
+    destination,
+    times: {
+      out: event(scheduledOut, null, null),
+      off: event(shifted(scheduledOut, 15), null, null),
+      on: event(shifted(scheduledIn, -10), null, null),
+      in: event(scheduledIn, null, null),
+    },
+    boarding: null,
+    aircraftType: equipment === null ? null : (SOUTHWEST_AIRCRAFT[equipment] ?? null),
+    registration: null,
+    statusText: "Scheduled",
+    cancelled: false,
+    diverted: false,
+    inbound: null,
+  };
+}
+
+const SCHEDULE_PARSERS: Partial<Record<AirlineCode, (query: RouteQuery, body: unknown) => Leg | null>> = {
+  UA: unitedSchedule,
+  WN: southwestSchedule,
+};
+
+/** The published schedule for one route, for a flight too far out for the airline's status feed. */
+export function parseSchedule(query: RouteQuery, body: unknown, now: number): FlightStatus | null {
+  const leg = SCHEDULE_PARSERS[query.airline]?.(query, body) ?? null;
+  return leg === null ? null : toStatus(leg, now, true);
+}
+
+/**
+ * The routes a flight number flies on the days its status feed lists, to look up a later date's schedule.
+ * Only Southwest's feed (Flightradar24's list) covers other days.
+ */
+export function listedRoutes(query: AirlineQuery, body: unknown): RouteQuery[] {
+  if (query.airline !== "WN") return [];
+  const response = asObject(asObject(asObject(body)?.["result"])?.["response"]);
+  const routes = new Map<string, RouteQuery>();
+  for (const raw of asArray(response?.["data"])) {
+    const flight = parseFlightRadarLeg(raw);
+    if (flight === null || flight.airline !== query.airline || flight.number !== query.number) continue;
+    const route = { origin: flight.origin, destination: flight.destination };
+    routes.set(`${route.origin}:${route.destination}`, { ...query, route });
+  }
+  return [...routes.values()];
 }

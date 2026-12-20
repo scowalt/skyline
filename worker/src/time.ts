@@ -58,6 +58,32 @@ export function localDate(iso: IsoTimestamp, timeZone: string | null): string {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+function zoneOffsetSeconds(utcSeconds: UnixSeconds, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(new Date(utcSeconds * 1000));
+  const part = (type: Intl.DateTimeFormatPartTypes): number => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  const wall = Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"), part("second")) / 1000;
+  return wall - utcSeconds;
+}
+
+/** The instant a wall clock in `timeZone` shows `time` ("HH:MM") on `date`, or null for a malformed time. */
+export function zonedInstant(date: string, time: string, timeZone: string | null): IsoTimestamp | null {
+  if (!isCalendarDate(date) || !/^\d{2}:\d{2}$/.test(time)) return null;
+  const wall = toSeconds(`${date}T${time}:00Z`);
+  if (Number.isNaN(wall)) return null;
+  const zone = resolvedTimeZone(timeZone);
+  const guess = wall - zoneOffsetSeconds(wall, zone);
+  return toIso(wall - zoneOffsetSeconds(guess, zone));
+}
+
 export function clockTime(seconds: UnixSeconds, timeZone: string | null): string {
   return new Intl.DateTimeFormat("en-US", {
     timeZone: resolvedTimeZone(timeZone),

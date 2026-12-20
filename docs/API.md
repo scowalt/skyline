@@ -101,7 +101,10 @@ when the airline doesn't say where an inbound flight starts
 flight more than two days out, which United's status service won't answer
 yet. Its times, terminals and aircraft come from United's booking search for
 the flight's route, and gates, estimates and status stay empty until the
-status service takes over. `registration` is `null` for American (which
+status service takes over. It is also `true` for a Southwest flight that
+Flightradar24 doesn't list yet (about a week out). Its times and aircraft come
+from southwest.com's schedule for the route the flight number flies on the days
+Flightradar24 lists. `registration` is `null` for American (which
 publishes a fleet number instead) and for Delta flights fetched from Delta's
 own status page rather than FlightStats. `position` comes
 from adsb.lol while the flight is airborne, and then `progress_percent` is

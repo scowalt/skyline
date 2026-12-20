@@ -1,0 +1,26 @@
+{
+  "flight": {
+    "originationAirportCode": "HOU",
+    "destinationAirportCode": "LGA",
+    "departureScheduledTime": "13:35",
+    "arrivalScheduledTime": "17:55",
+    "flightNumber": "2113",
+    "flightStatusStopDetail": {
+      "originationAirportCode": "HOU",
+      "destinationAirportCode": "LGA",
+      "flightNumber": "2113",
+      "legDuration": 200,
+      "stopDuration": 0,
+      "changePlanes": null,
+      "departureTime": "13:35",
+      "departureDate": "2027-01-05",
+      "operatingCarrierCode": "WN",
+      "aircraftEquipmentType": "73H",
+      "stopLocationCodes": null,
+      "features": [
+        "WIFI"
+      ],
+      "overnight": false
+    }
+  }
+}
