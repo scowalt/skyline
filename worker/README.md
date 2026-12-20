@@ -6,7 +6,7 @@ updates over APNs. The REST contract is in [`../docs/API.md`](../docs/API.md).
 
 ## Where flight data comes from
 
-Flight status comes from FlightStats, united.com, aa.com and delta.com.
+Flight status comes from Flightradar24, FlightStats, united.com, aa.com and delta.com.
 Airline bot protection blocks Cloudflare's network, so a small relay
 ([`relay/relay.ts`](relay/relay.ts)) runs on a machine with a residential IP.
 The relay long-polls `GET /v1/relay/requests`, fetches each requested flight
@@ -29,8 +29,8 @@ schedule on that flight's route, and the relay reads it from United's booking
 search in `stealthfox` ([`relay/united_schedule.py`](relay/united_schedule.py)).
 Schedules are reused for six hours. Browser requests run one at a time.
 
-Live positions come from adsb.lol, by registration (United and Delta when known) or
-callsign (American and Delta). adsb.lol refuses Cloudflare's network, so the Worker
+Live positions come from adsb.lol, by registration (United, Delta and Southwest when known) or
+callsign (American, Delta and Southwest). adsb.lol refuses Cloudflare's network, so the Worker
 queues those URLs in `url_fetches`, waits up to 10 seconds, and reuses an answer for
 30. Pre-departure Delta flights (and any other pre-departure flight with a tail
 registration whose airline feed omits an inbound leg) also queue Flightradar24 tail
@@ -42,10 +42,11 @@ position. Airport names, coordinates and timezones are bundled in
 `src/airportData.ts`; `bun scripts/generate-airports.ts` regenerates it from
 [mwgg/Airports](https://github.com/mwgg/Airports).
 
-For Southwest (WN or SWA), the Worker reads FlightStats directly and caches
-the result for 60 seconds. It matches the local departure date and fetches
-each leg. FlightStats usually lists flights up to two days ahead. An earlier
-booking saved with `force` stays unresolved until the poller finds its date.
+For Southwest (WN or SWA), the relay reads the Flightradar24 flight list.
+The Worker matches the number and local departure date, and reuses the list
+for 60 seconds. It treats actual times as takeoff and touchdown. This feed
+does not supply gate assignments. A booking saved with `force` stays
+unresolved until the poller finds its date in the list.
 
 ## Develop
 
@@ -104,7 +105,7 @@ database that applies `migrations/*.sql`, with a fake relay, adsb.lol and APNs.
    `~/.config/skyline/relay.env`:
 
    ```bash
-   cp relay/relay.ts relay/flightstats.ts relay/delta.py relay/united_schedule.py ~/.local/share/skyline-relay/
+   cp relay/relay.ts relay/delta.py relay/united_schedule.py ~/.local/share/skyline-relay/
    systemctl --user restart skyline-relay
    journalctl --user -u skyline-relay -f
    ```

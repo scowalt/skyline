@@ -1,7 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { deltaFlightStats, isAllowedFetchUrl } from "../relay/relay";
-
-import { flightStatsLegRefs, trimFlightStatsLeg } from "../relay/flightstats";
+import { deltaFlightStats, flightStatsLegRefs, isAllowedFetchUrl, trimFlightStatsLeg } from "../relay/relay";
 
 describe("FlightStats relay helpers", () => {
   test("extracts every leg matching the requested date, including single-digit months and days", () => {

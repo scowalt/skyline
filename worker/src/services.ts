@@ -10,7 +10,7 @@ const TAIL_INBOUND = { maxAge: 5 * 60, waitMs: 10_000 };
 
 export function flightLookupFor(context: Context): FlightLookup {
   return createFlightLookup(
-    createAirlineFeed(context.env.DB, context.now, context.sleep, context.fetch),
+    createAirlineFeed(context.env.DB, context.now, context.sleep),
     createAdsbSources(createRelayedFetch(context.env.DB, context.now, context.sleep, POSITIONS), context.now),
     context.now,
     createTailInboundSource(createRelayedFetch(context.env.DB, context.now, context.sleep, TAIL_INBOUND)),

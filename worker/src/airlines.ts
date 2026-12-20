@@ -1,3 +1,4 @@
+import { parseIdent } from "./ident";
 import { airportByIata } from "./airports";
 import { asArray, asObject, booleanField, numberField, stringField, type JsonObject } from "./json";
 import { MINUTE, toIso, toSeconds } from "./time";
@@ -433,7 +434,7 @@ function flightStatsLeg(query: AirlineQuery, raw: JsonObject): Leg | null {
   };
 }
 
-function flightStatsLegsFor(query: AirlineQuery, body: unknown): Leg[] {
+function deltaLegs(query: AirlineQuery, body: unknown): Leg[] {
   const root = asObject(body);
   const flightStatsLegs = root?.["flightstats_legs"];
   if (Array.isArray(flightStatsLegs)) {
@@ -447,24 +448,123 @@ function flightStatsLegsFor(query: AirlineQuery, body: unknown): Leg[] {
     const leg = flightStatsLeg(query, singleFlightStats);
     return leg === null ? [] : [leg];
   }
-  return [];
-}
-
-function deltaLegs(query: AirlineQuery, body: unknown): Leg[] {
-  const root = asObject(body);
-  if (!root?.["datedOperatingSegment"]) return flightStatsLegsFor(query, body);
-  const segment = asObject(root["datedOperatingSegment"]);
+  const segment = asObject(root?.["datedOperatingSegment"]);
   return asArray(segment?.["datedOperatingLegs"]).flatMap((raw) => {
     const leg = deltaLeg(query, asObject(raw) ?? {});
     return leg === null ? [] : [leg];
   });
 }
 
+export interface FlightRadarLeg {
+  airline: FlightKey["airline"];
+  number: string;
+  origin: string;
+  destination: string;
+  originTzOffset: number | null;
+  scheduledDeparture: UnixSeconds;
+  cancelled: boolean;
+}
+
+export function flightRadarLocalDate(scheduledDeparture: UnixSeconds, origin: string, originTzOffset: number | null): string {
+  if (originTzOffset !== null) {
+    return new Date((scheduledDeparture + originTzOffset) * 1000).toISOString().slice(0, 10);
+  }
+  const timeZone = airportByIata(origin)?.timezone ?? null;
+  if (timeZone !== null) {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(scheduledDeparture * 1000));
+  }
+  return new Date(scheduledDeparture * 1000).toISOString().slice(0, 10);
+}
+
+export function parseFlightRadarLeg(raw: unknown): FlightRadarLeg | null {
+  const entry = asObject(raw);
+  const identText = stringField(asObject(asObject(entry?.["identification"])?.["number"]), "default");
+  if (identText === null) return null;
+  const ident = parseIdent(identText);
+  if (ident === null) return null;
+  const airline = supportedAirline(ident.airline);
+  if (airline === null) return null;
+
+  const airport = asObject(entry?.["airport"]);
+  const originObj = asObject(airport?.["origin"]);
+  const destObj = asObject(airport?.["destination"]);
+  const origin = stringField(asObject(originObj?.["code"]), "iata")?.toUpperCase() ?? null;
+  const destination = stringField(asObject(destObj?.["code"]), "iata")?.toUpperCase() ?? null;
+  const scheduledDeparture = numberField(asObject(asObject(entry?.["time"])?.["scheduled"]), "departure");
+  if (origin === null || destination === null || scheduledDeparture === null) return null;
+
+  const originTzOffset = numberField(asObject(originObj?.["timezone"]), "offset");
+  const entryStatus = asObject(entry?.["status"]);
+  const genericStatusText = stringField(asObject(asObject(entryStatus?.["generic"])?.["status"]), "text");
+  const statusText = stringField(entryStatus, "text");
+  const cancelled =
+    genericStatusText?.toLowerCase() === "canceled" ||
+    genericStatusText?.toLowerCase() === "cancelled" ||
+    /cancel/i.test(statusText ?? "");
+
+  return {
+    airline,
+    number: ident.number,
+    origin,
+    destination,
+    originTzOffset,
+    scheduledDeparture,
+    cancelled,
+  };
+}
+
+function southwestLegs(query: AirlineQuery, body: unknown): Leg[] {
+  const response = asObject(asObject(asObject(body)?.["result"])?.["response"]);
+  const legs: Leg[] = [];
+  for (const raw of asArray(response?.["data"])) {
+    const flight = parseFlightRadarLeg(raw);
+    if (!flight || flight.airline !== query.airline || flight.number !== query.number) continue;
+    if (flightRadarLocalDate(flight.scheduledDeparture, flight.origin, flight.originTzOffset) !== query.date) continue;
+    const entry = asObject(raw);
+    const time = asObject(entry?.["time"]);
+    const arrival = numberField(asObject(time?.["scheduled"]), "arrival");
+    if (!arrival) continue;
+    const instant = (kind: string, field: string) => {
+      const seconds = numberField(asObject(time?.[kind]), field);
+      return seconds ? toIso(seconds) : null;
+    };
+    const aircraft = asObject(entry?.["aircraft"]);
+    const statusText = stringField(asObject(entry?.["status"]), "text");
+    const out = toIso(flight.scheduledDeparture);
+    const gateIn = toIso(arrival);
+    // Flightradar24 reports actual runway events, not gate movements.
+    legs.push({
+      query,
+      origin: endpoint(flight.origin, {}),
+      destination: endpoint(flight.destination, {}),
+      times: {
+        out: event(out, instant("estimated", "departure"), null),
+        off: event(shifted(out, 15), null, instant("real", "departure")),
+        on: event(shifted(gateIn, -10), instant("other", "eta"), instant("real", "arrival")),
+        in: event(gateIn, instant("estimated", "arrival"), null),
+      },
+      boarding: null,
+      aircraftType: stringField(asObject(aircraft?.["model"]), "text"),
+      registration: stringField(aircraft, "registration"),
+      statusText,
+      cancelled: flight.cancelled,
+      diverted: /divert/i.test(statusText ?? ""),
+      inbound: null,
+    });
+  }
+  return legs;
+}
+
 const PARSERS: Record<AirlineCode, (query: AirlineQuery, body: unknown) => Leg[]> = {
   UA: unitedLegs,
   AA: americanLegs,
   DL: deltaLegs,
-  WN: flightStatsLegsFor,
+  WN: southwestLegs,
 };
 
 export function parseAirlineStatus(query: AirlineQuery, body: unknown, now: number): FlightStatus[] {

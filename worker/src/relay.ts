@@ -1,4 +1,4 @@
-import { flightStats } from "../relay/flightstats";
+import { FR24_LIST_BASE } from "./inbound";
 import { UpstreamError } from "./adsb";
 import { queryKey, supportedAirline, type AirlineQuery, type RouteQuery } from "./airlines";
 import type { FetchFn } from "./context";
@@ -65,9 +65,19 @@ export async function relayIsAlive(db: D1Database, now: UnixSeconds): Promise<bo
   return row !== null && now - row.last_seen <= RELAY_STALE_AFTER;
 }
 
-export function createAirlineFeed(db: D1Database, now: UnixSeconds, sleep: Sleep, fetcher: FetchFn): AirlineFeed {
+export function createAirlineFeed(db: D1Database, now: UnixSeconds, sleep: Sleep): AirlineFeed {
   return {
     async status(query, { maxAge, waitMs, unappliedSince }) {
+      if (query.airline === "WN") {
+        const fetch = createRelayedFetch(db, now, sleep, { maxAge, waitMs });
+        const url = `${FR24_LIST_BASE}?query=WN${query.number}&fetchBy=flight&limit=50`;
+        const response = await fetch(url, {}).catch(() => null);
+        if (!response?.ok) throw new UpstreamError("Flightradar24", response?.status ?? 0, true);
+        const body: unknown = await response.json().catch(() => null);
+        const list = asObject(asObject(asObject(body)?.["result"])?.["response"]);
+        if (!Array.isArray(list?.["data"])) throw new UpstreamError("Flightradar24", response.status, true);
+        return body;
+      }
       const key = queryKey(query);
       const cached = await readRow(db, key);
       if (cached !== null && cached.fetched_at !== null) {
@@ -80,22 +90,6 @@ export function createAirlineFeed(db: D1Database, now: UnixSeconds, sleep: Sleep
           cached.fetched_at > (unappliedSince ?? 0) &&
           now - cached.fetched_at <= UNAPPLIED_MAX_AGE;
         if ((answered && fresh) || unapplied) return rowBody(cached);
-      }
-      if (query.airline === "WN") {
-        const signal = AbortSignal.timeout(waitMs);
-        const legs = await flightStats("WN", query.number, query.date, async (url) => {
-          const response = await fetcher(url, { signal, headers: { accept: "application/json" } });
-          return { status: response.status, body: await response.text() };
-        }).catch(() => null);
-        if (legs === null) throw new UpstreamError("FlightStats", 0, true);
-        const result = legs.length ? { flightstats_legs: legs } : null;
-        await db.prepare(
-          `INSERT INTO airline_fetches (query_key, airline, flight_number, flight_date, requested_at, fetched_at, http_status, body)
-           VALUES (?, 'WN', ?, ?, ?, ?, ?, ?)
-           ON CONFLICT (query_key) DO UPDATE SET requested_at = excluded.requested_at, fetched_at = excluded.fetched_at,
-             http_status = excluded.http_status, body = excluded.body`,
-        ).bind(key, query.number, query.date, now, now, result ? 200 : 404, result ? JSON.stringify(result) : null).run();
-        return result;
       }
       await db
         .prepare(
