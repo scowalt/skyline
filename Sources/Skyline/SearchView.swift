@@ -188,7 +188,7 @@ struct SearchView: View {
                 offlineIdent = parsed
                 issue = "You're offline. Track \(parsed.display) now and Skyline checks it with \(Airlines.name(for: parsed.airline)) when you're back online."
             case .offline:
-                issue = "You're offline. Skyline reads United, American and Delta; check \(Airlines.name(for: parsed.airline)) flights when you're back online."
+                issue = "You're offline. Skyline reads United, American, Delta and Southwest. Check \(Airlines.name(for: parsed.airline)) flights when you're back online."
             default:
                 issue = error.message
             }

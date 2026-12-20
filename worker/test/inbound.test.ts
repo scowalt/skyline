@@ -152,7 +152,7 @@ describe("parseFlightRadar24Inbound", () => {
     const target = dl5736Status();
     const body = fr24Body([
       { flight: "YX5613", origin: "BNA", destination: "BOS", scheduledDeparture: at("2026-12-15T18:00:00Z") },
-      { flight: "WN400", origin: "BNA", destination: "BOS", scheduledDeparture: at("2026-12-15T17:30:00Z") },
+      { flight: "B6400", origin: "BNA", destination: "BOS", scheduledDeparture: at("2026-12-15T17:30:00Z") },
       { flight: "DL5696", origin: "LGA", destination: "BOS", scheduledDeparture: at("2026-12-15T15:00:00Z") },
     ]);
     expect(parseFlightRadar24Inbound(body, target)).toBe("DL5696:2026-12-15:LGA:BOS");

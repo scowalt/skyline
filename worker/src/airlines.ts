@@ -6,6 +6,7 @@ import type { Endpoint, EventTimes, FlightStatus, IsoTimestamp, UnixSeconds } fr
 export const AIRLINES = {
   UA: { icao: "UAL", name: "United" },
   AA: { icao: "AAL", name: "American" },
+  WN: { icao: "SWA", name: "Southwest" },
   DL: { icao: "DAL", name: "Delta" },
 } as const;
 
@@ -432,7 +433,7 @@ function flightStatsLeg(query: AirlineQuery, raw: JsonObject): Leg | null {
   };
 }
 
-function deltaLegs(query: AirlineQuery, body: unknown): Leg[] {
+function flightStatsLegsFor(query: AirlineQuery, body: unknown): Leg[] {
   const root = asObject(body);
   const flightStatsLegs = root?.["flightstats_legs"];
   if (Array.isArray(flightStatsLegs)) {
@@ -446,7 +447,13 @@ function deltaLegs(query: AirlineQuery, body: unknown): Leg[] {
     const leg = flightStatsLeg(query, singleFlightStats);
     return leg === null ? [] : [leg];
   }
-  const segment = asObject(root?.["datedOperatingSegment"]);
+  return [];
+}
+
+function deltaLegs(query: AirlineQuery, body: unknown): Leg[] {
+  const root = asObject(body);
+  if (!root?.["datedOperatingSegment"]) return flightStatsLegsFor(query, body);
+  const segment = asObject(root["datedOperatingSegment"]);
   return asArray(segment?.["datedOperatingLegs"]).flatMap((raw) => {
     const leg = deltaLeg(query, asObject(raw) ?? {});
     return leg === null ? [] : [leg];
@@ -457,6 +464,7 @@ const PARSERS: Record<AirlineCode, (query: AirlineQuery, body: unknown) => Leg[]
   UA: unitedLegs,
   AA: americanLegs,
   DL: deltaLegs,
+  WN: flightStatsLegsFor,
 };
 
 export function parseAirlineStatus(query: AirlineQuery, body: unknown, now: number): FlightStatus[] {
