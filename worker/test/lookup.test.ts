@@ -225,7 +225,7 @@ describe("flight lookup", () => {
 
   test("an airline Skyline can't read is refused", async () => {
     const lookup = createFlightLookup(feedOf({}), createAdsbSources(new FakeNetwork().fetch, NOW), NOW);
-    expect(lookup.search(ident("WN400"), "2026-11-28")).rejects.toBeInstanceOf(UnsupportedAirlineError);
+    expect(lookup.search(ident("B6400"), "2026-11-28")).rejects.toBeInstanceOf(UnsupportedAirlineError);
   });
 
   test("refresh picks the leg by route and adds the live position while airborne", async () => {

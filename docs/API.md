@@ -113,7 +113,7 @@ as much as the gate arrival estimate moved.
 `boarding_time` is when the airline says boarding starts: American's
 `estimatedBoardingTime` (else `scheduledBoardingTime`) and United's
 `GmtEstimatedBoardStartDateTime`. Both publish it only on the day of the
-flight, and Delta never does, so it is often `null`. Wherever Skyline needs a
+flight, and neither Delta nor Southwest supplies it, so it is often `null`. Wherever Skyline needs a
 boarding start, it uses `boarding_time`, or 40 minutes before
 `out.estimated ?? out.scheduled` when that is `null`, and the app marks that
 fallback as approximate. Statuses stored before this field existed read as
@@ -152,7 +152,7 @@ from with `PATCH`, oldest first; it is `[]` for a flight never moved.
 | --- | --- | --- | --- |
 | `GET` | `/health` | | `200 {"ok":true,"service":"skyline-worker"}` (no auth) |
 | `GET` | `/v1/flights` | | `200 {"flights":[TrackedFlight]}`: every non-archived flight, plus archived flights whose departure was within the last 48 hours, sorted by departure ascending |
-| `POST` | `/v1/flights` | `{ident, date, source, fa_flight_id?, confirmation_code?, seat?, notes?, force?}` | `201 {"flight":TrackedFlight}` when created, `200` when the same `(ident, date)` or `fa_flight_id` already exists (non-null optional fields are merged in). `400 invalid_request`. `404 flight_not_found` when the airline has no match, `422 unsupported_airline` for airlines other than United, American and Delta, and `502 upstream_unavailable` when the airline or the relay did not answer; with `force` neither 422 nor 502 is returned. With `force`, the flight is stored unresolved and the poller keeps trying. |
+| `POST` | `/v1/flights` | `{ident, date, source, fa_flight_id?, confirmation_code?, seat?, notes?, force?}` | `201 {"flight":TrackedFlight}` when created, `200` when the same `(ident, date)` or `fa_flight_id` already exists (non-null optional fields are merged in). `400 invalid_request`. `404 flight_not_found` when the airline has no match, `422 unsupported_airline` for airlines other than United, American, Delta and Southwest, and `502 upstream_unavailable` when the airline or the relay did not answer; with `force` neither 422 nor 502 is returned. With `force`, the flight is stored unresolved and the poller keeps trying. |
 | `GET` | `/v1/flights/search?ident=UA123&date=2026-12-01` | | `200 {"matches":[FlightStatus]}`, never persisted |
 | `PATCH` | `/v1/flights/:id` | `{ident, date, fa_flight_id?, force?}` | `200 {"flight":TrackedFlight}`: moves the tracked flight to another flight, as after a rebooking. The ID, source, confirmation code, seat and notes stay; the old `(ident, date)` is appended to `moved_from`. Sent alerts are cleared, and any Live Activity for the old flight gets an `end` push and its token is dropped, so the start window opens a new one. Moving to the flight it already tracks fetches it from the airline now, as one poll would, with the same alerts and Live Activity updates, and keeps everything else. `404 not_found` for an unknown ID, `409 already_tracked` when another tracked flight is the target, and the same `404 flight_not_found`, `422`, `502` and `force` rules as `POST`. |
 | `POST` | `/v1/flights/:id/refresh` | | `200 {"flight":TrackedFlight}`: fetches the tracked flight from the airline now (same alerts and Live Activity updates as one poll) without moving it. `404 not_found` for an unknown ID, `502 upstream_unavailable` when the airline or relay does not answer. |

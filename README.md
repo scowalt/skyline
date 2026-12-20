@@ -1,6 +1,6 @@
 # Skyline
 
-A personal native iPhone flight tracker (Swift 6, SwiftUI, WidgetKit, ActivityKit) backed by Cloudflare Workers + D1. Flight data comes from the airlines' own status pages and adsb.lol.
+A personal native iPhone flight tracker (Swift 6, SwiftUI, WidgetKit, ActivityKit) backed by Cloudflare Workers + D1. Flight data comes from airline status pages, FlightStats and adsb.lol.
 
 See [docs/SPEC.md](docs/SPEC.md) for the v1 requirements and architecture.
 

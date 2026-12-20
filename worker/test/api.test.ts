@@ -138,10 +138,10 @@ describe("POST /v1/flights", () => {
 
   test("an airline Skyline can't read is 422 unless forced", async () => {
     const harness = await Harness.create({ now: NOW });
-    const response = await harness.request("POST", "/v1/flights", { ident: "WN400", date: "2026-12-01", source: "scobot" });
+    const response = await harness.request("POST", "/v1/flights", { ident: "B6400", date: "2026-12-01", source: "scobot" });
     expect(response.status).toBe(422);
     expect(await errorCode(response)).toBe("unsupported_airline");
-    const forced = await harness.request("POST", "/v1/flights", { ident: "WN400", date: "2026-12-01", source: "scobot", force: true });
+    const forced = await harness.request("POST", "/v1/flights", { ident: "B6400", date: "2026-12-01", source: "scobot", force: true });
     expect(forced.status).toBe(201);
   });
 
@@ -548,5 +548,53 @@ describe("relay", () => {
   test("requires the API token", async () => {
     const harness = await Harness.create({ now: NOW });
     expect((await harness.request("GET", "/v1/relay/requests?wait=0", undefined, null)).status).toBe(401);
+  });
+});
+
+describe("Southwest via FlightStats", () => {
+  const days = /other-days\/WN\/2113$/;
+  const detail = /flight-tracker\/WN\/2113\/2026\/12\/20\/1426069458$/;
+  const index = { data: [{ flights: [{ url: "/flight-tracker/WN/2113?year=2026&month=12&date=20&flightId=1426069458" }] }] };
+
+  const leg = {
+    data: {
+      flightId: 1426069458,
+      departureAirport: { iata: "HOU", gate: "3" },
+      arrivalAirport: { iata: "LGA" },
+      schedule: { scheduledDepartureUTC: "2026-12-20T19:35:00.000Z", scheduledArrivalUTC: "2026-12-20T22:55:00.000Z" },
+    },
+  };
+
+  test("polling resolves an imported flight when its date enters the live window", async () => {
+    const harness = await Harness.create({ now: "2026-12-10T16:00:00Z" });
+    harness.network.onJson("GET", days, { data: [] });
+    const saved = await harness.addFlight({ ident: "WN2113", date: "2026-12-20", force: true });
+    expect(saved.status).toBeNull();
+    harness.advanceTo("2026-12-19T16:00:00Z");
+    harness.network.onJson("GET", days, index).onJson("GET", detail, leg);
+    await harness.tick();
+    expect(await harness.listFlights()).toMatchObject([
+      { id: saved.id, status: { fa_flight_id: "WN2113:2026-12-20:HOU:LGA" } },
+    ]);
+  });
+
+  test("SWA search and WN import use the same Southwest leg", async () => {
+    const harness = await Harness.create({ now: "2026-12-20T16:00:00Z" });
+    harness.network.onJson("GET", days, index).onJson("GET", detail, leg);
+    const search = await harness.request("GET", "/v1/flights/search?ident=SWA2113&date=2026-12-20");
+    expect(search.status).toBe(200);
+    const { matches } = await search.json() as { matches: TrackedFlight["status"][] };
+    expect(matches).toMatchObject([{ ident: "WN2113", ident_icao: "SWA2113", origin: { gate: "3" }, fa_flight_id: "WN2113:2026-12-20:HOU:LGA" }]);
+    const add = await harness.request("POST", "/v1/flights", { ident: "WN2113", date: "2026-12-20", source: "scobot" });
+    expect(add.status).toBe(201);
+    expect((await add.json() as { flight: TrackedFlight }).flight.status).toEqual(matches[0]!);
+  });
+
+  test("an unpublished date has no match and a failed detail request is an upstream error", async () => {
+    const harness = await Harness.create({ now: "2026-12-20T16:00:00Z" });
+    harness.network.onJson("GET", days, index).onJson("GET", detail, {}, 503);
+    const future = await harness.request("GET", "/v1/flights/search?ident=WN2113&date=2027-02-01");
+    expect(await future.json()).toEqual({ matches: [] });
+    expect((await harness.request("GET", "/v1/flights/search?ident=WN2113&date=2026-12-20")).status).toBe(502);
   });
 });

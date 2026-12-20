@@ -31,8 +31,8 @@ public enum Airlines {
         "WS": "WestJet",
     ]
 
-    /// Airlines whose status pages the Worker reads. Others can't be tracked.
-    public static let tracked: Set<String> = ["AA", "DL", "UA"]
+    /// Airlines whose status the Worker can look up. Others can't be tracked.
+    public static let tracked: Set<String> = ["AA", "DL", "UA", "WN"]
 
     public static func name(for code: String) -> String {
         names[code.uppercased()] ?? code.uppercased()

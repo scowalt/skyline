@@ -6,8 +6,8 @@ updates over APNs. The REST contract is in [`../docs/API.md`](../docs/API.md).
 
 ## Where flight data comes from
 
-Flight status comes from the airlines' own websites: united.com, aa.com and delta.com.
-Their bot protection blocks Cloudflare's network, so a small relay
+Flight status comes from FlightStats, united.com, aa.com and delta.com.
+Airline bot protection blocks Cloudflare's network, so a small relay
 ([`relay/relay.ts`](relay/relay.ts)) runs on a machine with a residential IP.
 The relay long-polls `GET /v1/relay/requests`, fetches each requested flight
 with curl and browser headers, and posts the raw response to
@@ -42,9 +42,10 @@ position. Airport names, coordinates and timezones are bundled in
 `src/airportData.ts`; `bun scripts/generate-airports.ts` regenerates it from
 [mwgg/Airports](https://github.com/mwgg/Airports).
 
-Delta and Southwest block requests even from a residential IP, so they return
-`422 unsupported_airline`. The airlines' terms forbid automated access; this
-is for personal use at a few requests per flight per poll.
+For Southwest (WN or SWA), the Worker reads FlightStats directly and caches
+the result for 60 seconds. It matches the local departure date and fetches
+each leg. FlightStats usually lists flights up to two days ahead. An earlier
+booking saved with `force` stays unresolved until the poller finds its date.
 
 ## Develop
 
@@ -103,7 +104,7 @@ database that applies `migrations/*.sql`, with a fake relay, adsb.lol and APNs.
    `~/.config/skyline/relay.env`:
 
    ```bash
-   cp relay/relay.ts relay/delta.py relay/united_schedule.py ~/.local/share/skyline-relay/
+   cp relay/relay.ts relay/flightstats.ts relay/delta.py relay/united_schedule.py ~/.local/share/skyline-relay/
    systemctl --user restart skyline-relay
    journalctl --user -u skyline-relay -f
    ```
