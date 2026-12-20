@@ -1,4 +1,3 @@
-import { flightStats } from "./flightstats";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -125,13 +124,76 @@ async function stealthfox(script: string, args: string[]): Promise<Fetched> {
   }
 }
 
+export interface FlightStatsLegRef {
+  year: string;
+  month: string;
+  day: string;
+  flightId: string;
+}
+
+export function flightStatsLegRefs(otherDaysBody: string, date: string): FlightStatsLegRef[] {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (match === null) return [];
+  const targetYear = Number(match[1]);
+  const targetMonth = Number(match[2]);
+  const targetDay = Number(match[3]);
+  const parsed = JSON.parse(otherDaysBody) as { data?: Array<{ flights?: Array<{ url?: string }> }> };
+  const refs: FlightStatsLegRef[] = [];
+  for (const dayEntry of parsed.data ?? []) {
+    for (const flight of dayEntry.flights ?? []) {
+      if (typeof flight.url !== "string") continue;
+      const params = new URL(flight.url, "https://www.flightstats.com").searchParams;
+      const year = params.get("year");
+      const month = params.get("month");
+      const day = params.get("date");
+      const flightId = params.get("flightId");
+      if (year === null || month === null || day === null || flightId === null) continue;
+      if (Number(year) === targetYear && Number(month) === targetMonth && Number(day) === targetDay) {
+        refs.push({ year, month, day, flightId });
+      }
+    }
+  }
+  return refs;
+}
+
+export function trimFlightStatsLeg(leg: Record<string, unknown>): Record<string, unknown> {
+  const positional = leg["positional"];
+  if (typeof positional !== "object" || positional === null) return leg;
+  const flexTrack = (positional as Record<string, unknown>)["flexTrack"];
+  if (typeof flexTrack !== "object" || flexTrack === null) return leg;
+  const positions = (flexTrack as Record<string, unknown>)["positions"];
+  if (!Array.isArray(positions) || positions.length <= 2) return leg;
+  return {
+    ...leg,
+    positional: {
+      ...(positional as Record<string, unknown>),
+      flexTrack: {
+        ...(flexTrack as Record<string, unknown>),
+        positions: [positions[0], positions[positions.length - 1]],
+      },
+    },
+  };
+}
+
 export async function deltaFlightStats(
   request: RelayRequest,
   fetcher: (url: string) => Promise<Fetched> = (url) => curl(url),
 ): Promise<Fetched | null> {
   try {
-    const legs = await flightStats("DL", request.flight_number, request.date, fetcher);
-    if (!legs?.length) return null;
+    const days = await fetcher(`https://www.flightstats.com/v2/api-next/flight-tracker/other-days/DL/${request.flight_number}`);
+    if (days.status !== 200) return null;
+    const refs = flightStatsLegRefs(days.body, request.date);
+    if (refs.length === 0) return null;
+    const legs: Record<string, unknown>[] = [];
+    for (const ref of refs) {
+      const detail = await fetcher(
+        `https://www.flightstats.com/v2/api-next/flight-tracker/DL/${request.flight_number}/${ref.year}/${ref.month}/${ref.day}/${ref.flightId}`,
+      );
+      if (detail.status !== 200) return null;
+      const data = (JSON.parse(detail.body) as { data?: Record<string, unknown> | null }).data;
+      if (data == null || typeof data["flightId"] !== "number") return null;
+      legs.push(trimFlightStatsLeg(data));
+    }
     return { status: 200, body: JSON.stringify({ flightstats_legs: legs }) };
   } catch (error) {
     console.error(`${request.key} FlightStats lookup failed, falling back to Delta`, error);

@@ -551,27 +551,39 @@ describe("relay", () => {
   });
 });
 
-describe("Southwest via FlightStats", () => {
-  const days = /other-days\/WN\/2113$/;
-  const detail = /flight-tracker\/WN\/2113\/2026\/12\/20\/1426069458$/;
-  const index = { data: [{ flights: [{ url: "/flight-tracker/WN/2113?year=2026&month=12&date=20&flightId=1426069458" }] }] };
-
+describe("Southwest via Flightradar24", () => {
+  const list = /list\.json\?query=WN2113&fetchBy=flight&limit=50$/;
   const leg = {
-    data: {
-      flightId: 1426069458,
-      departureAirport: { iata: "HOU", gate: "3" },
-      arrivalAirport: { iata: "LGA" },
-      schedule: { scheduledDepartureUTC: "2026-12-20T19:35:00.000Z", scheduledArrivalUTC: "2026-12-20T22:55:00.000Z" },
+    identification: { number: { default: "WN2113" } },
+    airport: {
+      origin: { code: { iata: "HOU" }, timezone: { offset: -21600 } },
+      destination: { code: { iata: "LGA" } },
     },
+    time: { scheduled: { departure: 1797795300, arrival: 1797807300 }, estimated: { departure: 1797796080 } },
   };
+  const body = (...data: unknown[]) => ({ result: { response: { data } } });
+
+  test("matches the local departure date and keeps runway events separate from gates", async () => {
+    const harness = await Harness.create({ now: "2026-12-21T05:00:00Z" });
+    const night = {
+      ...leg,
+      time: { scheduled: { departure: 1797811200, arrival: 1797823200 }, real: { departure: 1797812000, arrival: 1797823000 } },
+    };
+    harness.network.onJson("GET", list, body(night, { ...night, identification: { number: { default: "WN55" } } }));
+    const flight = await harness.addFlight({ ident: "WN2113", date: "2026-12-20" });
+    expect(flight.status?.times.off.actual).toBe("2026-12-21T00:13:20Z");
+    expect(flight.status?.times.on.actual).toBeTruthy();
+    expect(flight.status?.times.in.actual).toBeNull();
+    expect(flight.status?.progress_percent).toBe(100);
+  });
 
   test("polling resolves an imported flight when its date enters the live window", async () => {
     const harness = await Harness.create({ now: "2026-12-10T16:00:00Z" });
-    harness.network.onJson("GET", days, { data: [] });
+    harness.network.onJson("GET", list, body());
     const saved = await harness.addFlight({ ident: "WN2113", date: "2026-12-20", force: true });
     expect(saved.status).toBeNull();
     harness.advanceTo("2026-12-19T16:00:00Z");
-    harness.network.onJson("GET", days, index).onJson("GET", detail, leg);
+    harness.network.onJson("GET", list, body(leg));
     await harness.tick();
     expect(await harness.listFlights()).toMatchObject([
       { id: saved.id, status: { fa_flight_id: "WN2113:2026-12-20:HOU:LGA" } },
@@ -580,21 +592,23 @@ describe("Southwest via FlightStats", () => {
 
   test("SWA search and WN import use the same Southwest leg", async () => {
     const harness = await Harness.create({ now: "2026-12-20T16:00:00Z" });
-    harness.network.onJson("GET", days, index).onJson("GET", detail, leg);
+    harness.network.onJson("GET", list, body(leg));
     const search = await harness.request("GET", "/v1/flights/search?ident=SWA2113&date=2026-12-20");
     expect(search.status).toBe(200);
     const { matches } = await search.json() as { matches: TrackedFlight["status"][] };
-    expect(matches).toMatchObject([{ ident: "WN2113", ident_icao: "SWA2113", origin: { gate: "3" }, fa_flight_id: "WN2113:2026-12-20:HOU:LGA" }]);
+    expect(matches).toMatchObject([{ ident: "WN2113", ident_icao: "SWA2113", times: { out: { estimated: "2026-12-20T19:48:00Z" } }, fa_flight_id: "WN2113:2026-12-20:HOU:LGA" }]);
     const add = await harness.request("POST", "/v1/flights", { ident: "WN2113", date: "2026-12-20", source: "scobot" });
     expect(add.status).toBe(201);
     expect((await add.json() as { flight: TrackedFlight }).flight.status).toEqual(matches[0]!);
   });
 
-  test("an unpublished date has no match and a failed detail request is an upstream error", async () => {
+  test("an unpublished date has no match and a failed lookup is an upstream error", async () => {
     const harness = await Harness.create({ now: "2026-12-20T16:00:00Z" });
-    harness.network.onJson("GET", days, index).onJson("GET", detail, {}, 503);
+    harness.network.onJson("GET", list, body(leg));
     const future = await harness.request("GET", "/v1/flights/search?ident=WN2113&date=2027-02-01");
     expect(await future.json()).toEqual({ matches: [] });
+    harness.advanceTo("2026-12-20T16:02:00Z");
+    harness.network.onJson("GET", list, {}, 503);
     expect((await harness.request("GET", "/v1/flights/search?ident=WN2113&date=2026-12-20")).status).toBe(502);
   });
 });
