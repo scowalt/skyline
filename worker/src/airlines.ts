@@ -615,10 +615,12 @@ function southwestSchedule(query: RouteQuery, body: unknown): Leg | null {
   const departure = stringField(flight, "departureScheduledTime");
   const arrival = stringField(flight, "arrivalScheduledTime");
   if (stringField(stop, "departureDate") !== query.date || departure === null || arrival === null) return null;
-  const arrivalDate = booleanField(stop, "overnight") === true ? shiftDate(query.date, 1) : query.date;
   const scheduledOut = zonedInstant(query.date, departure, origin.timezone);
-  const scheduledIn = zonedInstant(arrivalDate, arrival, destination.timezone);
-  if (scheduledOut === null || scheduledIn === null) return null;
+  const sameDayIn = zonedInstant(query.date, arrival, destination.timezone);
+  if (scheduledOut === null || sameDayIn === null) return null;
+  // Nonstops are under a day, and Southwest's `overnight` flag is false on red-eyes.
+  const scheduledIn = sameDayIn > scheduledOut ? sameDayIn : zonedInstant(shiftDate(query.date, 1), arrival, destination.timezone);
+  if (scheduledIn === null) return null;
   const equipment = stringField(stop, "aircraftEquipmentType");
   return {
     query,
