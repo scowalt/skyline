@@ -602,6 +602,40 @@ describe("Southwest via Flightradar24", () => {
     expect((await add.json() as { flight: TrackedFlight }).flight.status).toEqual(matches[0]!);
   });
 
+  test("a date Flightradar24 doesn't list yet comes from Southwest's schedule for the route the flight flies", async () => {
+    const harness = await Harness.create({ now: "2026-12-20T16:00:00Z" });
+    harness.network.onJson("GET", list, body(leg));
+    harness.schedules.set("WN2113:2027-01-05:HOU:LGA", workerFixture("southwest-schedule-wn2113.json"));
+    const search = await harness.request("GET", "/v1/flights/search?ident=WN2113&date=2027-01-05");
+    expect(await search.json()).toMatchObject({
+      matches: [
+        {
+          fa_flight_id: "WN2113:2027-01-05:HOU:LGA",
+          schedule_only: true,
+          aircraft_type: "Boeing 737-800",
+          origin: { code: "HOU" },
+          destination: { code: "LGA" },
+          times: { out: { scheduled: "2027-01-05T19:35:00Z" }, in: { scheduled: "2027-01-05T22:55:00Z" } },
+        },
+      ],
+    });
+  });
+
+  test("a flight saved from the schedule switches to Flightradar24 once its date is listed", async () => {
+    const harness = await Harness.create({ now: "2026-12-20T16:00:00Z" });
+    harness.network.onJson("GET", list, body(leg));
+    harness.schedules.set("WN2113:2027-01-05:HOU:LGA", workerFixture("southwest-schedule-wn2113.json"));
+    const saved = await harness.addFlight({ ident: "WN2113", date: "2027-01-05" });
+    expect(saved.status).toMatchObject({ fa_flight_id: "WN2113:2027-01-05:HOU:LGA", schedule_only: true });
+    harness.advanceTo("2027-01-04T16:00:00Z");
+    const listed = { ...leg, time: { scheduled: { departure: 1799177700, arrival: 1799189700 }, estimated: { departure: 1799178000 } } };
+    harness.network.onJson("GET", list, body(leg, listed));
+    await harness.tick();
+    expect(await harness.listFlights()).toMatchObject([
+      { id: saved.id, status: { fa_flight_id: "WN2113:2027-01-05:HOU:LGA", schedule_only: false, times: { out: { estimated: "2027-01-05T19:40:00Z" } } } },
+    ]);
+  });
+
   test("an unpublished date has no match and a failed lookup is an upstream error", async () => {
     const harness = await Harness.create({ now: "2026-12-20T16:00:00Z" });
     harness.network.onJson("GET", list, body(leg));

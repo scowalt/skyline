@@ -45,8 +45,13 @@ position. Airport names, coordinates and timezones are bundled in
 For Southwest (WN or SWA), the relay reads the Flightradar24 flight list.
 The Worker matches the number and local departure date, and reuses the list
 for 60 seconds. It treats actual times as takeoff and touchdown. This feed
-does not supply gate assignments. A booking saved with `force` stays
-unresolved until the poller finds its date in the list.
+does not supply gate assignments. The list covers about a week ahead. For a
+later date, the Worker takes the routes the flight number flies on the days
+the list shows, and the relay reads each route's schedule for that date from
+southwest.com's flight-status page in `stealthfox`
+([`relay/southwest_schedule.py`](relay/southwest_schedule.py)). Schedules are
+reused for six hours. Once the list shows the date, its data replaces the
+schedule.
 
 ## Develop
 
@@ -105,7 +110,7 @@ database that applies `migrations/*.sql`, with a fake relay, adsb.lol and APNs.
    `~/.config/skyline/relay.env`:
 
    ```bash
-   cp relay/relay.ts relay/delta.py relay/united_schedule.py ~/.local/share/skyline-relay/
+   cp relay/relay.ts relay/delta.py relay/united_schedule.py relay/southwest_schedule.py ~/.local/share/skyline-relay/
    systemctl --user restart skyline-relay
    journalctl --user -u skyline-relay -f
    ```

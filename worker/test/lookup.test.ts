@@ -273,6 +273,25 @@ describe("flight lookup", () => {
     expect(feed.asked).toEqual(["UA2380:2026-11-28"]);
   });
 
+  test("a Southwest red-eye from the schedule lands the next morning", async () => {
+    // WN2014 HNL 22:15 → LAS 06:05 on southwest.com, whose `overnight` flag is false for it.
+    const wn2014 = {
+      flight: {
+        originationAirportCode: "HNL",
+        destinationAirportCode: "LAS",
+        departureScheduledTime: "22:15",
+        arrivalScheduledTime: "06:05",
+        flightNumber: "2014",
+        flightStatusStopDetail: { departureDate: "2027-01-05", operatingCarrierCode: "WN", aircraftEquipmentType: "7M8", overnight: false },
+      },
+    };
+    const feed = feedOf({ "WN2014:2027-01-05:HNL:LAS": wn2014 });
+    const lookup = createFlightLookup(feed, createAdsbSources(new FakeNetwork().fetch, NOW), NOW);
+    const leg = await lookup.refresh("WN2014:2027-01-05:HNL:LAS");
+    expect(leg?.times.out.scheduled).toBe("2027-01-06T08:15:00Z");
+    expect(leg?.times.in.scheduled).toBe("2027-01-06T14:05:00Z");
+  });
+
   test("other airlines have no schedule fallback", async () => {
     const feed = feedOf({});
     const lookup = createFlightLookup(feed, createAdsbSources(new FakeNetwork().fetch, NOW), NOW);

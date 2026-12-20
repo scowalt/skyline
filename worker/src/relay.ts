@@ -68,7 +68,7 @@ export async function relayIsAlive(db: D1Database, now: UnixSeconds): Promise<bo
 export function createAirlineFeed(db: D1Database, now: UnixSeconds, sleep: Sleep): AirlineFeed {
   return {
     async status(query, { maxAge, waitMs, unappliedSince }) {
-      if (query.airline === "WN") {
+      if (query.airline === "WN" && !("route" in query)) {
         const fetch = createRelayedFetch(db, now, sleep, { maxAge, waitMs });
         const url = `${FR24_LIST_BASE}?query=WN${query.number}&fetchBy=flight&limit=50`;
         const response = await fetch(url, {}).catch(() => null);
