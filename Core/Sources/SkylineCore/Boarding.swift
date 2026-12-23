@@ -13,4 +13,11 @@ public struct Boarding: Hashable, Sendable {
         start = airline ?? departure.addingTimeInterval(-Self.usualLead)
         isApproximate = airline == nil
     }
+
+    /// What to say once `start` has passed. No airline feed reports that boarding has begun, so it is
+    /// only due, or delayed while the `plane` that will fly the flight has yet to land.
+    public static func overdueLabel(plane: InboundReadiness?, time: String? = nil) -> String {
+        if plane?.isYetToLand == true { return "Boarding delayed" }
+        return time.map { "Boarding due \($0)" } ?? "Boarding due"
+    }
 }

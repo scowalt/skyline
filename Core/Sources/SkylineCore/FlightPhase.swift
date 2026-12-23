@@ -2,6 +2,7 @@ import Foundation
 
 public enum FlightPhase: String, Codable, Hashable, Sendable, CaseIterable {
     case scheduled
+    /// The posted boarding time has passed. Boarding may not have started: see `Boarding.overdueLabel`.
     case boarding
     case taxiing
     case enRoute
@@ -49,7 +50,7 @@ public enum FlightPhase: String, Codable, Hashable, Sendable, CaseIterable {
     public var label: String {
         switch self {
         case .scheduled: "Scheduled"
-        case .boarding: "Boarding"
+        case .boarding: "Boarding due"
         case .taxiing: "Departed gate"
         case .enRoute: "In flight"
         case .landed: "Landed"

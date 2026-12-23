@@ -101,16 +101,17 @@ private struct ActivityStatusLine: View {
     let state: FlightActivityContent
 
     var body: some View {
+        let postedBoarding = (state.boarding.isApproximate ? "~" : "") + attributes.originTime(state.boarding.start)
         switch state.phase {
         case .scheduled:
             HStack {
-                Text("Boards \(state.boarding.isApproximate ? "~" : "")\(attributes.originTime(state.boarding.start)) · in \(Text(timerInterval: Date.now...max(state.boarding.start, .now), countsDown: true))")
+                Text("Boards \(postedBoarding) · in \(Text(timerInterval: Date.now...max(state.boarding.start, .now), countsDown: true))")
                 Spacer()
                 Text(state.departureGate.map { "Gate \($0)" } ?? "Gate TBA").bold()
             }
         case .boarding:
             HStack {
-                Text("Boarding · departs \(attributes.originTime(state.departureDate))")
+                Text("\(Boarding.overdueLabel(plane: state.inboundReadiness, time: postedBoarding)) · departs \(attributes.originTime(state.departureDate))")
                 Spacer()
                 Text(state.departureGate.map { "Gate \($0)" } ?? "Gate TBA").bold()
             }

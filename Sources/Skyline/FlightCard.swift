@@ -20,6 +20,7 @@ struct FlightHeroCard: View {
                     .font(.system(size: 12, weight: .semibold).monospacedDigit())
                     .foregroundStyle(headlineTint)
                     .lineLimit(1)
+                    .layoutPriority(1)
             }
 
             if let status = flight.status {

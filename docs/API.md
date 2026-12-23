@@ -122,6 +122,10 @@ boarding start, it uses `boarding_time`, or 40 minutes before
 fallback as approximate. Statuses stored before this field existed read as
 `null`.
 
+It is an estimate, not a report that boarding began. United moves its estimate
+only when it moves the departure estimate, and neither airline's feed says when
+boarding actually starts, so the app never says it has.
+
 ### `TrackedFlight`
 
 ```json
@@ -180,6 +184,9 @@ from a `FlightStatus` and the current time, checking these rules in order:
 7. `now >=` the boarding start → `boarding`: `boarding_time`, or
    `out.estimated ?? out.scheduled` minus 40 minutes when it is `null`
 8. otherwise → `scheduled`
+
+Phase `boarding` means that boarding is due. The app shows "Boarding delayed"
+instead while the inbound flight is known and has not landed.
 
 ## Adaptive polling
 

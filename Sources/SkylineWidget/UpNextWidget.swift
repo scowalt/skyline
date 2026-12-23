@@ -136,7 +136,7 @@ private struct RectangularFlightView: View {
                 Text(flight.displayIdent).font(.headline)
                 Text("\(status.origin.code)→\(status.destination.code)").font(.caption).monospaced()
             }
-            Text(flight.headline(at: now)).font(.caption).lineLimit(1)
+            Text(flight.headline(at: now)).font(.caption).lineLimit(1).minimumScaleFactor(0.8)
             if phase.isInProgress, phase != .boarding {
                 ProgressView(value: status.progress(at: now))
             } else {
