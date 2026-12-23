@@ -17,7 +17,7 @@ async function trackedFlight(options: { apns?: boolean; startToken?: boolean } =
   const harness = await Harness.create({ now: ADDED_AT, ...(options.apns === undefined ? {} : { apns: options.apns }) });
   harness.setLeg(ua123());
   harness.setLeg(ua456());
-  const flight = await harness.addFlight();
+  const flight = await harness.addFlight({ seat: "14C" });
   await harness.request("POST", "/v1/devices", {
     device_id: "phone",
     apns_token: "phone-alerts",
@@ -234,6 +234,7 @@ describe("live activities", () => {
           arrivalGate: "C71",
           arrivalTerminal: "C",
           baggageClaim: "4",
+          seat: "14C",
           scheduledDeparture: at("2026-12-01T18:00:00Z"),
           departure: at("2026-12-01T18:00:00Z"),
           airlineBoarding: null,

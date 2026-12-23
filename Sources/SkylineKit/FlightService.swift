@@ -124,6 +124,7 @@ public actor DemoFlightService: FlightService {
         flight.movedFrom.append(PreviousFlight(ident: flight.ident, flightDate: flight.flightDate))
         flight.ident = match.ident
         flight.flightDate = request.date
+        flight.seat = nil
         flight.status = match
         flight.inbound = nil
         flight.updatedAt = .now

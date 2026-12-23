@@ -15,7 +15,8 @@ private func makeContent(
     baggageClaim: String? = "6",
     departureDelayMinutes: Int = 0,
     arrivalDelayMinutes: Int = 0,
-    airlineBoardingTime: Date? = publishedBoarding
+    airlineBoardingTime: Date? = publishedBoarding,
+    seat: String? = nil
 ) -> FlightActivityContent {
     let depDate = scheduledDeparture.addingTimeInterval(TimeInterval(departureDelayMinutes * 60))
     let arrDate = scheduledArrival.addingTimeInterval(TimeInterval(arrivalDelayMinutes * 60))
@@ -75,7 +76,7 @@ private func makeContent(
         airlineBoardingTime: airlineBoardingTime
     )
 
-    let content = FlightActivityContent(status: status, inbound: nil, at: now)
+    let content = FlightActivityContent(status: status, inbound: nil, seat: seat, at: now)
     precondition(content.phase == phase, "Fixture produced \(content.phase) instead of \(phase)")
     return content
 }
@@ -147,6 +148,17 @@ private func present(
 
     let approximate = present(makeContent(phase: .boarding, airlineBoardingTime: nil), boardingTime: "5:05 PM")
     #expect(approximate.left.label == "Boarding due ~5:05 PM · departs")
+}
+
+@Test func bannerNamesYourSeatOnlyWhileBoarding() {
+    for gate in ["B10", nil] {
+        let banner = present(makeContent(phase: .boarding, departureGate: gate)).bannerLeading
+        #expect(present(makeContent(phase: .boarding, departureGate: gate, seat: " 3E ")).bannerLeading == "\(banner) · Seat 3E")
+        #expect(present(makeContent(phase: .boarding, departureGate: gate, seat: "  ")).bannerLeading == banner)
+    }
+    for phase in FlightPhase.allCases where phase != .boarding {
+        #expect(present(makeContent(phase: phase, seat: "3E")) == present(makeContent(phase: phase)))
+    }
 }
 
 @Test func taxiingEnRouteAndDivertedPointAtTheArrivalGate() {
@@ -321,13 +333,13 @@ private func present(
         )
     )
 
-    let before = FlightActivityContent(status: flight, inbound: inbound, at: scheduledDeparture.addingTimeInterval(-2 * 60 * 60))
+    let before = FlightActivityContent(status: flight, inbound: inbound, seat: nil, at: scheduledDeparture.addingTimeInterval(-2 * 60 * 60))
     #expect(before.inbound == .init(phase: .enRoute, arrival: Int(scheduledDeparture.addingTimeInterval(-60 * 60).timeIntervalSince1970)))
     #expect(before.inboundReadiness?.verdict == .onTrack(slackMinutes: 25))
 
     var departed = flight
     departed.times.gateDeparture.actual = scheduledDeparture
-    let after = FlightActivityContent(status: departed, inbound: inbound, at: scheduledDeparture.addingTimeInterval(5 * 60))
+    let after = FlightActivityContent(status: departed, inbound: inbound, seat: nil, at: scheduledDeparture.addingTimeInterval(5 * 60))
     #expect(after.inbound == nil)
 }
 
@@ -383,6 +395,7 @@ private func present(
     let arrTerminal = "West"
     let arrGate = "E27"
     let bags = "9"
+    let seat = "31K"
     let schedDepTime = "5:25 PM"
     let depTime = "5:45 PM"
     let arrTime = "8:30 PM"
@@ -419,7 +432,8 @@ private func present(
             departureGate: depGate,
             arrivalTerminal: "Terminal \(arrTerminal), Concourse E",
             arrivalGate: arrGate,
-            baggageClaim: scenario.bags
+            baggageClaim: scenario.bags,
+            seat: seat
         )
         let presentation = present(
             content,
@@ -434,6 +448,7 @@ private func present(
         #expect(occurrences(of: depTerminal, in: strings) <= 1, "\(context)")
         #expect(occurrences(of: depGate, in: strings) <= 1, "\(context)")
         #expect(occurrences(of: arrTerminal, in: strings) <= 1, "\(context)")
+        #expect(occurrences(of: seat, in: strings) <= 1, "\(context)")
         #expect(occurrences(of: arrGate, in: strings) <= 1, "\(context)")
         #expect(occurrences(of: "Claim \(bags)", in: strings) + occurrences(of: "Bags \(bags)", in: strings) <= 1, "\(context)")
         #expect(occurrences(of: schedDepTime, in: strings) <= 1, "\(context)")

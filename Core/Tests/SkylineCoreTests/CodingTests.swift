@@ -41,10 +41,11 @@ import Testing
     struct Fixture: Decodable {
         var now: Date
         var status: FlightStatus
+        var seat: String
         var content: FlightActivityContent
     }
     let fixture = try Fixtures.decode(Fixture.self, "live-activity-content.json")
-    #expect(FlightActivityContent(status: fixture.status, inbound: nil, at: fixture.now) == fixture.content)
+    #expect(FlightActivityContent(status: fixture.status, inbound: nil, seat: fixture.seat, at: fixture.now) == fixture.content)
 }
 
 @Test func liveActivityContentCarriesTheInboundPlaneFromTheSharedFixture() throws {
@@ -52,10 +53,11 @@ import Testing
         var now: Date
         var status: FlightStatus
         var inbound: FlightStatus
+        var seat: String
         var content: FlightActivityContent
     }
     let fixture = try Fixtures.decode(Fixture.self, "live-activity-inbound.json")
-    let content = FlightActivityContent(status: fixture.status, inbound: fixture.inbound, at: fixture.now)
+    let content = FlightActivityContent(status: fixture.status, inbound: fixture.inbound, seat: fixture.seat, at: fixture.now)
     #expect(content == fixture.content)
     #expect(content.inboundReadiness?.verdict == .onTrack(slackMinutes: 25))
 }
@@ -72,14 +74,16 @@ import Testing
     #expect(!content.boarding.isApproximate)
 }
 
-@Test func liveActivityContentFromBeforeBoardingTimeExistedFallsBack() throws {
+@Test func liveActivityContentFromBeforeBoardingTimeAndSeatExistedFallsBack() throws {
     let data = try Fixtures.data("live-activity-content.json")
     let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
     var content = try #require(object["content"] as? [String: Any])
     content.removeValue(forKey: "airlineBoarding")
+    content.removeValue(forKey: "seat")
     let decoded = try JSONDecoder().decode(FlightActivityContent.self, from: JSONSerialization.data(withJSONObject: content))
     #expect(decoded.boarding.start == .iso("2026-12-01T17:25:00Z"))
     #expect(decoded.boarding.isApproximate)
+    #expect(decoded.seat == nil)
 }
 
 @Test func trackedFlightRoundTripsThroughTheAPICoders() throws {

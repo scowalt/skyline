@@ -220,7 +220,7 @@ export async function saveMovedFlight(db: D1Database, flight: StoredFlight): Pro
     db.prepare("DELETE FROM sent_alerts WHERE flight_id = ?").bind(flight.id),
     db
       .prepare(
-        `UPDATE OR IGNORE flights SET fa_flight_id = ?, ident = ?, flight_date = ?, status_json = ?, inbound_json = NULL,
+        `UPDATE OR IGNORE flights SET fa_flight_id = ?, ident = ?, flight_date = ?, seat = ?, status_json = ?, inbound_json = NULL,
           next_poll_at = ?, archived = ?, last_polled_at = ?, alerted_departure = NULL, alerted_arrival = NULL,
           alerted_inbound_projection = NULL, moved_from_json = ?, updated_at = ? WHERE id = ?`,
       )
@@ -228,6 +228,7 @@ export async function saveMovedFlight(db: D1Database, flight: StoredFlight): Pro
         flight.faFlightId,
         flight.ident,
         flight.flightDate,
+        flight.seat,
         serializeStatus(flight.status),
         flight.nextPollAt,
         flight.archived ? 1 : 0,

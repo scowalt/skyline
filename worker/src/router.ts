@@ -29,7 +29,7 @@ import {
 } from "./requests";
 import { SUPPORTED_AIRLINE_NAMES, UnsupportedAirlineError } from "./lookup";
 import { parseRelayResults, recordRelayResults, waitForRelayRequests } from "./relay";
-import { activityContent, endPayload } from "./liveActivity";
+import { activityContent, endPayload, updatePayload } from "./liveActivity";
 import { createNotifier } from "./notifier";
 import { pollNow } from "./poller";
 import { resolvedPollDecision, unresolvedPollDecision } from "./schedule";
@@ -140,6 +140,10 @@ async function existingFlight(context: Context, request: AddFlightRequest): Prom
 async function mergedResponse(context: Context, flight: StoredFlight, request: AddFlightRequest): Promise<Response> {
   await mergeFlightDetails(context.env.DB, flight.id, request.details, context.now);
   const merged = (await findFlight(context.env.DB, flight.id)) ?? flight;
+  if (merged.status !== null && merged.seat !== flight.seat) {
+    const content = activityContent(merged.status, merged.inbound, merged.seat, context.now);
+    await createNotifier(context).updateActivity(merged.id, updatePayload(content, context.now));
+  }
   return json({ flight: toTrackedFlight(merged) }, 200);
 }
 
@@ -247,8 +251,8 @@ async function addFlight(context: Context, request: Request): Promise<Response> 
 
 /**
  * Points a tracked flight at the flight the user was rebooked onto, keeping its ID, booking details
- * and a record of where it was. Alerts start over, and any Live Activity for the old flight ends;
- * the usual start window brings one back for the new flight.
+ * and a record of where it was. The seat was on the old flight, so it is cleared. Alerts start over,
+ * and any Live Activity for the old flight ends; the usual start window brings one back for the new flight.
  */
 async function moveFlight(context: Context, request: Request, _url: URL, id: string): Promise<Response> {
   const parsed = await parsedBody(request, parseMoveFlight);
@@ -272,13 +276,15 @@ async function moveFlight(context: Context, request: Request, _url: URL, id: str
   if (taken !== null && taken.id !== flight.id) return alreadyTracked(move);
 
   if (flight.status !== null) {
-    await createNotifier(context).endActivity(flight.id, endPayload(activityContent(flight.status, flight.inbound, context.now), context.now));
+    const content = activityContent(flight.status, flight.inbound, flight.seat, context.now);
+    await createNotifier(context).endActivity(flight.id, endPayload(content, context.now));
   }
   const moved: StoredFlight = {
     ...flight,
     faFlightId,
     ident: move.ident.normalized,
     flightDate: move.date,
+    seat: null,
     status,
     inbound: null,
     ...pollState(context, move.date, status),

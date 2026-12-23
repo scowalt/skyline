@@ -86,6 +86,23 @@ describe("POST /v1/flights", () => {
     expect(harness.row<{ count: number }>("SELECT COUNT(*) AS count FROM flights")?.count).toBe(1);
   });
 
+  test("a new seat updates the running Live Activity, and the same seat sends nothing", async () => {
+    const harness = await harnessWithFlight();
+    const flight = await harness.addFlight({ seat: "2B" });
+    await harness.request("POST", "/v1/devices", { device_id: "phone", apns_token: "aa", environment: "sandbox" });
+    await harness.request("POST", `/v1/flights/${flight.id}/live-activity`, { device_id: "phone", push_token: "la" });
+    const reseat = () => harness.request("POST", "/v1/flights", { ident: "UA123", date: "2026-12-01", source: "scobot", seat: "3E" });
+
+    expect((await reseat()).status).toBe(200);
+    const pushes = harness.pushes();
+    expect(pushes.map((push) => push.url.pathname)).toEqual(["/3/device/la"]);
+    expect(pushBody(pushes[0]!)).toMatchObject({ aps: { event: "update", "content-state": { seat: "3E" } } });
+
+    harness.network.clear();
+    expect((await reseat()).status).toBe(200);
+    expect(harness.pushes()).toEqual([]);
+  });
+
   test("a matching fa_flight_id under another ident reuses the existing row", async () => {
     const harness = await harnessWithFlight();
     const first = await harness.addFlight();
@@ -276,7 +293,7 @@ describe("PATCH /v1/flights/:id", () => {
     return { status: response.status, body: (await response.json()) as { flight: TrackedFlight; error?: string } };
   }
 
-  test("moves a flight to another one under the same ID, keeping booking details and history", async () => {
+  test("moves a flight to another one under the same ID, keeping booking details and history but not the old seat", async () => {
     const harness = await harnessWithFlight();
     harness.setLeg(ua123({ number: "1659", date: "2026-12-04", origin: "ORD", out: "2026-12-05T00:29:00Z", in: "2026-12-05T02:56:00Z" }));
     const flight = await harness.addFlight({ seat: "28E", confirmation_code: "P0JR71" });
@@ -288,7 +305,7 @@ describe("PATCH /v1/flights/:id", () => {
       id: flight.id,
       ident: "UA1659",
       flight_date: "2026-12-04",
-      seat: "28E",
+      seat: null,
       confirmation_code: "P0JR71",
       moved_from: [{ ident: "UA123", flight_date: "2026-12-01" }],
     });
@@ -319,13 +336,14 @@ describe("PATCH /v1/flights/:id", () => {
 
   test("moving to the same flight fetches it from the airline again", async () => {
     const harness = await harnessWithFlight();
-    const flight = await harness.addFlight();
+    const flight = await harness.addFlight({ seat: "28E" });
     harness.setLeg(ua123({ gateOrigin: "F9", boarding: "2026-12-01T17:15:00Z" }));
     harness.advanceTo("2026-11-30T12:05:00Z");
     const same = await move(harness, flight.id, { ident: "UA123", date: "2026-12-01" });
     expect(same.status).toBe(200);
     expect(same.body.flight.id).toBe(flight.id);
     expect(same.body.flight.moved_from).toEqual([]);
+    expect(same.body.flight.seat).toBe("28E");
     expect(same.body.flight.status?.origin.gate).toBe("F9");
     expect(same.body.flight.status?.boarding_time).toBe("2026-12-01T17:15:00Z");
     expect(same.body.flight.last_polled_at).toBe("2026-11-30T12:05:00Z");

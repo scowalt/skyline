@@ -70,6 +70,7 @@
       "timestamp": "2026-12-01T19:10:00Z"
     }
   },
+  "seat": "14C",
   "content": {
     "phase": "enRoute",
     "departureGate": "F12",
@@ -77,6 +78,7 @@
     "arrivalGate": "C71",
     "arrivalTerminal": "C",
     "baggageClaim": "4",
+    "seat": "14C",
     "scheduledDeparture": 1796148000,
     "departure": 1796148300,
     "airlineBoarding": 1796145600,
