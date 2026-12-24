@@ -177,7 +177,7 @@ private func present(
 
 @Test func landedAndArrivedSendYouToBaggageClaim() {
     let landed = present(makeContent(phase: .landed))
-    #expect(landed.left == .init(label: "Landed", value: .text("Taxiing")))
+    #expect(landed.left == .init(label: "Taxiing · arrives", value: .text("8:30 PM")))
     #expect(landed.right == .init(label: "Terminal 4", value: .text("Gate B32")))
     #expect(landed.bannerSymbol == .baggage)
     #expect(landed.bannerLeading == "Bags at Claim 6")
@@ -271,10 +271,11 @@ private func present(
         ("Terminal 4", "B32", .init(label: "Terminal 4", value: .text("Gate B32")), .init(label: "Terminal 4", value: .text("Gate B32"))),
         (nil, "B32", .init(label: "Arrival", value: .text("Gate B32")), .init(label: "Arrival", value: .text("Gate B32"))),
         ("Terminal 4", nil, .init(label: "Arrival", value: .text("Terminal 4")), .init(label: "Arrival", value: .text("Terminal 4"))),
-        (nil, nil, .init(label: "Arrives", value: .text("8:30 PM")), .init(label: "Arrival", value: .text("At gate"))),
+        (nil, nil, .init(label: "Arrival gate", value: .text("Not posted")), .init(label: "Arrival", value: .text("At gate"))),
     ]
     for entry in cases {
         let landed = present(makeContent(phase: .landed, arrivalTerminal: entry.terminal, arrivalGate: entry.gate))
+        #expect(landed.left == .init(label: "Taxiing · arrives", value: .text("8:30 PM")))
         #expect(landed.right == entry.landed)
         let arrived = present(makeContent(phase: .arrived, arrivalTerminal: entry.terminal, arrivalGate: entry.gate))
         #expect(arrived.right == entry.arrived)

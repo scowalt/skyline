@@ -111,8 +111,9 @@ public struct LockScreenPresentation: Equatable, Sendable {
             bannerDirection = .arrival
 
         case .landed:
-            left = Metric(label: "Landed", value: .text("Taxiing"))
-            right = Self.arrivalLocationMetric(terminal: arrTerminal, gate: arrGate, fallback: Metric(label: "Arrives", value: .text(arrivalTime)))
+            // A clock time, not a countdown: half of flights reach the gate after the airline's last estimate, so a countdown would sit at 0:00.
+            left = Metric(label: "Taxiing · arrives", value: .text(arrivalTime))
+            right = Self.arrivalLocationMetric(terminal: arrTerminal, gate: arrGate, fallback: Metric(label: "Arrival gate", value: .text("Not posted")))
             (bannerSymbol, bannerLeading) = Self.baggageStep(bags)
             bannerDirection = .arrival
 
