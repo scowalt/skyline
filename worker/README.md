@@ -144,7 +144,8 @@ reported like any other.
 
 ScoBot adds flights with the same endpoint the app uses. `source` records who
 added it. A second call for the same flight returns `200` with the existing
-flight and merges any new `seat`, `confirmation_code` or `notes`.
+flight and merges any new `seat`, `confirmation_code` or `notes`. An empty
+`seat` clears the stored one.
 
 ```bash
 curl -X POST "https://skyline-worker.<your-subdomain>.workers.dev/v1/flights" \

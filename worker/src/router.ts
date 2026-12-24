@@ -215,7 +215,7 @@ function newFlight(context: Context, request: AddFlightRequest, status: FlightSt
     flightDate: request.date,
     source: request.source,
     confirmationCode: request.details.confirmationCode,
-    seat: request.details.seat,
+    seat: request.details.seat || null,
     notes: request.details.notes,
     status,
     inbound: null,

@@ -84,7 +84,7 @@ export function parseAddFlight(raw: unknown): Parsed<AddFlightRequest> {
       source: requiredString(body, "source"),
       details: {
         confirmationCode: optionalString(body, "confirmation_code"),
-        seat: optionalString(body, "seat"),
+        seat: body["seat"] === "" ? "" : optionalString(body, "seat"),
         notes: optionalString(body, "notes"),
       },
     };

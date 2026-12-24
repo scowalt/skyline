@@ -156,6 +156,7 @@ export async function insertFlight(db: D1Database, flight: StoredFlight): Promis
 
 export interface FlightDetails {
   confirmationCode: string | null;
+  /** Null keeps the stored seat, and an empty string clears it. */
   seat: string | null;
   notes: string | null;
 }
@@ -169,7 +170,7 @@ export async function mergeFlightDetails(
   if (details.confirmationCode === null && details.seat === null && details.notes === null) return;
   await db
     .prepare(
-      `UPDATE flights SET confirmation_code = COALESCE(?, confirmation_code), seat = COALESCE(?, seat),
+      `UPDATE flights SET confirmation_code = COALESCE(?, confirmation_code), seat = NULLIF(COALESCE(?, seat), ''),
         notes = COALESCE(?, notes), updated_at = ? WHERE id = ?`,
     )
     .bind(details.confirmationCode, details.seat, details.notes, now, id)

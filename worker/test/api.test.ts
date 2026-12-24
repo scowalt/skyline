@@ -86,21 +86,23 @@ describe("POST /v1/flights", () => {
     expect(harness.row<{ count: number }>("SELECT COUNT(*) AS count FROM flights")?.count).toBe(1);
   });
 
-  test("a new seat updates the running Live Activity, and the same seat sends nothing", async () => {
+  test("a new or cleared seat updates the running Live Activity, and the same seat sends nothing", async () => {
     const harness = await harnessWithFlight();
     const flight = await harness.addFlight({ seat: "2B" });
     await harness.request("POST", "/v1/devices", { device_id: "phone", apns_token: "aa", environment: "sandbox" });
     await harness.request("POST", `/v1/flights/${flight.id}/live-activity`, { device_id: "phone", push_token: "la" });
-    const reseat = () => harness.request("POST", "/v1/flights", { ident: "UA123", date: "2026-12-01", source: "scobot", seat: "3E" });
+    const reseat = async (seat: string | null) => {
+      harness.network.clear();
+      const response = await harness.request("POST", "/v1/flights", { ident: "UA123", date: "2026-12-01", source: "scobot", seat });
+      expect(response.status).toBe(200);
+      const pushed = harness.pushes().map((push) => (pushBody(push) as { aps: { event: string; "content-state": { seat: string | null } } }).aps);
+      return { seat: (await harness.listFlights())[0]?.seat, pushed: pushed.map((aps) => [aps.event, aps["content-state"].seat]) };
+    };
 
-    expect((await reseat()).status).toBe(200);
-    const pushes = harness.pushes();
-    expect(pushes.map((push) => push.url.pathname)).toEqual(["/3/device/la"]);
-    expect(pushBody(pushes[0]!)).toMatchObject({ aps: { event: "update", "content-state": { seat: "3E" } } });
-
-    harness.network.clear();
-    expect((await reseat()).status).toBe(200);
-    expect(harness.pushes()).toEqual([]);
+    expect(await reseat("3E")).toEqual({ seat: "3E", pushed: [["update", "3E"]] });
+    expect(await reseat("3E")).toEqual({ seat: "3E", pushed: [] });
+    expect(await reseat(null)).toEqual({ seat: "3E", pushed: [] });
+    expect(await reseat("")).toEqual({ seat: null, pushed: [["update", null]] });
   });
 
   test("a matching fa_flight_id under another ident reuses the existing row", async () => {
@@ -130,10 +132,12 @@ describe("POST /v1/flights", () => {
       ident: "UA999",
       date: "2026-12-01",
       source: "scobot",
+      seat: "",
       force: true,
     });
     expect(forced.status).toBe(201);
     const { flight } = (await forced.json()) as { flight: TrackedFlight };
+    expect(flight.seat).toBeNull();
     expect(flight.status).toBeNull();
     expect(flight.last_polled_at).toBeNull();
   });
