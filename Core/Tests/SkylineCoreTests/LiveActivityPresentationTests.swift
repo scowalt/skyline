@@ -153,7 +153,7 @@ private func present(
         #expect(p.left == .init(label: label, value: .countdown(target: content.arrivalDate, prefix: "in ")))
         #expect(p.right == .init(label: "Arr Terminal 4", value: .text("8:30 PM")))
         #expect(p.bannerSymbol == .arrival)
-        #expect(p.bannerLeading == "Gate B32 · Bags 6")
+        #expect(p.bannerLeading == "Arrives Gate B32")
         #expect(p.bannerDirection == .arrival)
         #expect(p.bannerStatus == "ON TIME")
         #expect(p.bannerTone == tone)
@@ -226,13 +226,13 @@ private func present(
     }
 }
 
-@Test func inFlightBannerCoversEveryGateAndBaggageCombination() {
+@Test func inFlightBannerNamesTheGateAndNeverTheBaggageClaim() {
     let cases: [(terminal: String?, gate: String?, bags: String?, right: String, banner: String)] = [
-        ("Terminal 4", "B32", "6", "Arr Terminal 4", "Gate B32 · Bags 6"),
+        ("Terminal 4", "B32", "6", "Arr Terminal 4", "Arrives Gate B32"),
         ("Terminal 4", "B32", nil, "Arr Terminal 4", "Arrives Gate B32"),
-        (nil, nil, "6", "Arrives", "Bags at Claim 6"),
+        (nil, nil, "6", "Arrives", "Arrival gate not posted yet"),
         (nil, nil, nil, "Arrives", "Arrival gate not posted yet"),
-        (" Terminal 2, North ", " ", " 12 ", "Arr Terminal 2", "Bags at Claim 12"),
+        (" Terminal 2, North ", " ", " 12 ", "Arr Terminal 2", "Arrival gate not posted yet"),
     ]
     for entry in cases {
         let p = present(makeContent(phase: .enRoute, arrivalTerminal: entry.terminal, arrivalGate: entry.gate, baggageClaim: entry.bags))
@@ -242,8 +242,8 @@ private func present(
 }
 
 @Test func normalizesUnitedBaggageClaimStrings() {
-    let enRoute = present(makeContent(phase: .enRoute, arrivalTerminal: "Terminal 2", arrivalGate: "E4", baggageClaim: "Carousel 31"))
-    #expect(enRoute.bannerLeading == "Gate E4 · Bags 31")
+    let landed = present(makeContent(phase: .landed, arrivalTerminal: "Terminal 2", arrivalGate: "E4", baggageClaim: "Carousel 31"))
+    #expect(landed.bannerLeading == "Bags at Claim 31")
 
     let arrivedAlphanumeric = present(makeContent(phase: .arrived, arrivalTerminal: "Terminal 2", arrivalGate: "E4", baggageClaim: "Carousel D4"))
     #expect(arrivedAlphanumeric.bannerLeading == "Bags at Claim D4")
