@@ -294,6 +294,23 @@ describe("live activities", () => {
     expect(aps["content-state"].departureGate).toBe("F14");
   });
 
+  test("a seat posted while the airline answers is the one the poll pushes", async () => {
+    const { harness, flightId } = await trackedFlight({ startToken: false });
+    await harness.request("POST", `/v1/flights/${flightId}/live-activity`, { device_id: "phone", push_token: "la-token" });
+    harness.network.clear();
+    harness.setLeg(ua123({ gateOrigin: "F14" }));
+    harness.advanceTo(TWO_HOURS_OUT);
+    harness.duringLookup = () =>
+      harness.request("POST", "/v1/flights", { ident: "UA123", date: "2026-12-01", source: "scobot", seat: "11B" });
+    await harness.tick();
+
+    const pushed = activityPushes(harness).map((request) => {
+      const aps = pushBody(request)["aps"] as { "content-state": { departureGate: string; seat: string } };
+      return [aps["content-state"].departureGate, aps["content-state"].seat];
+    });
+    expect(pushed).toEqual([["F12", "11B"], ["F14", "11B"]]);
+  });
+
   test("an unchanged status sends no update", async () => {
     const { harness, flightId } = await trackedFlight({ startToken: false });
     await harness.request("POST", `/v1/flights/${flightId}/live-activity`, { device_id: "phone", push_token: "la-token" });

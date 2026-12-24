@@ -29,6 +29,8 @@ export class Harness {
   readonly apnsReplies = new Map<string, ApnsReply>();
   readonly relayFetches: string[] = [];
   readonly relayFailures = new Map<string, number>();
+  /** Runs once, while the next airline lookup waits for its answer. */
+  duringLookup: (() => Promise<unknown>) | null = null;
   relayFailure: number | null = null;
   relayDown = false;
   now: number;
@@ -85,6 +87,9 @@ export class Harness {
   }
 
   private async serveRelay(): Promise<void> {
+    const during = this.duringLookup;
+    this.duringLookup = null;
+    await during?.();
     if (this.relayDown) return;
     const urls = this.db.sqlite.query<{ url: string }, []>("SELECT url FROM url_fetches WHERE fetched_at IS NULL").all();
     for (const { url } of urls) {

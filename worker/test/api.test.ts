@@ -421,6 +421,17 @@ describe("POST /v1/flights/:id/refresh", () => {
     expect(harness.row<{ count: number }>("SELECT COUNT(*) AS count FROM sent_alerts")?.count).toBe(1);
     expect((await harness.request("POST", "/v1/flights/flt_missing/refresh")).status).toBe(404);
   });
+
+  test("keeps a seat posted while the airline answers", async () => {
+    const harness = await Harness.create({ now: NOW });
+    const flight = await harness.addFlight({ seat: "4D", force: true });
+    harness.setLeg(ua123());
+    harness.advanceTo("2026-11-30T12:05:00Z");
+    harness.duringLookup = () =>
+      harness.request("POST", "/v1/flights", { ident: "UA123", date: "2026-12-01", source: "scobot", seat: "11B" });
+    expect((await harness.request("POST", `/v1/flights/${flight.id}/refresh`)).status).toBe(200);
+    expect((await harness.listFlights())[0]).toMatchObject({ seat: "11B", status: { ident: "UA123" } });
+  });
 });
 
 describe("POST /v1/devices", () => {

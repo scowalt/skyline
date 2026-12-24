@@ -186,7 +186,7 @@ async function pollFlight(
   const archived = decision.kind === "archive";
   const { alerts, baselines } = statusAlerts({ previous, next, inbound, now, baselines: flight.baselines });
 
-  await savePollResult(db, flight.id, {
+  const seat = await savePollResult(db, flight.id, {
     faFlightId: await storableFaFlightId(context, flight, next),
     status: next,
     inbound,
@@ -198,7 +198,7 @@ async function pollFlight(
 
   await sendAlerts(notifier, flight.id, alerts);
 
-  const content = activityContent(next, inbound, flight.seat, now);
+  const content = activityContent(next, inbound, seat, now);
   if (archived) {
     await notifier.endActivity(flight.id, endPayload(content, now));
   } else if (previous !== null && !sameActivityContent(activityContent(previous, flight.inbound, flight.seat, flight.lastPolledAt ?? now), content)) {

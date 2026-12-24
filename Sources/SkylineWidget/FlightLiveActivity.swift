@@ -196,7 +196,7 @@ struct LockScreenActivityView: View {
                         .font(.subheadline.weight(.semibold))
                         .monospacedDigit()
                         .lineLimit(1)
-                        .minimumScaleFactor(0.85)
+                        .minimumScaleFactor(0.7)
                 }
                 Spacer(minLength: 6)
                 if let status = presentation.bannerStatus {
