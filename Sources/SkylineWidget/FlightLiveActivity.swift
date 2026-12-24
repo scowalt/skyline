@@ -197,6 +197,7 @@ struct LockScreenActivityView: View {
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
+                        .truncationMode(.head) // the seat is last, so cut anything else first
                 }
                 Spacer(minLength: 6)
                 if let status = presentation.bannerStatus {
