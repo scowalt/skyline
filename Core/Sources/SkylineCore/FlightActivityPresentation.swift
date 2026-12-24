@@ -104,12 +104,7 @@ public struct LockScreenPresentation: Equatable, Sendable {
             left = Metric(label: label, value: .countdown(target: content.arrivalDate, prefix: "in "))
             right = Metric(label: arrTerminal.map { "Arr Terminal \($0)" } ?? "Arrives", value: .text(arrivalTime))
             bannerSymbol = .arrival
-            bannerLeading = switch (arrGate, bags) {
-            case (let gate?, let bags?): "Gate \(gate) · Bags \(bags)"
-            case (let gate?, nil): "Arrives Gate \(gate)"
-            case (nil, let bags?): "Bags at Claim \(bags)"
-            case (nil, nil): "Arrival gate not posted yet"
-            }
+            bannerLeading = arrGate.map { "Arrives Gate \($0)" } ?? "Arrival gate not posted yet"
             bannerDirection = .arrival
 
         case .landed:
