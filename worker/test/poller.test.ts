@@ -17,7 +17,7 @@ async function trackedFlight(options: { apns?: boolean; startToken?: boolean } =
   const harness = await Harness.create({ now: ADDED_AT, ...(options.apns === undefined ? {} : { apns: options.apns }) });
   harness.setLeg(ua123());
   harness.setLeg(ua456());
-  const flight = await harness.addFlight();
+  const flight = await harness.addFlight({ seat: "14C" });
   await harness.request("POST", "/v1/devices", {
     device_id: "phone",
     apns_token: "phone-alerts",
@@ -234,6 +234,7 @@ describe("live activities", () => {
           arrivalGate: "C71",
           arrivalTerminal: "C",
           baggageClaim: "4",
+          seat: "14C",
           scheduledDeparture: at("2026-12-01T18:00:00Z"),
           departure: at("2026-12-01T18:00:00Z"),
           airlineBoarding: null,
@@ -291,6 +292,23 @@ describe("live activities", () => {
     const aps = pushBody(update)["aps"] as { event: string; "content-state": { departureGate: string } };
     expect(aps.event).toBe("update");
     expect(aps["content-state"].departureGate).toBe("F14");
+  });
+
+  test("a seat posted while the airline answers is the one the poll pushes", async () => {
+    const { harness, flightId } = await trackedFlight({ startToken: false });
+    await harness.request("POST", `/v1/flights/${flightId}/live-activity`, { device_id: "phone", push_token: "la-token" });
+    harness.network.clear();
+    harness.setLeg(ua123({ gateOrigin: "F14" }));
+    harness.advanceTo(TWO_HOURS_OUT);
+    harness.duringLookup = () =>
+      harness.request("POST", "/v1/flights", { ident: "UA123", date: "2026-12-01", source: "scobot", seat: "11B" });
+    await harness.tick();
+
+    const pushed = activityPushes(harness).map((request) => {
+      const aps = pushBody(request)["aps"] as { "content-state": { departureGate: string; seat: string } };
+      return [aps["content-state"].departureGate, aps["content-state"].seat];
+    });
+    expect(pushed).toEqual([["F12", "11B"], ["F14", "11B"]]);
   });
 
   test("an unchanged status sends no update", async () => {

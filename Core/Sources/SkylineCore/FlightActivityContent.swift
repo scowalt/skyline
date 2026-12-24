@@ -17,6 +17,7 @@ public struct FlightActivityContent: Codable, Hashable, Sendable {
     public var arrivalGate: String?
     public var arrivalTerminal: String?
     public var baggageClaim: String?
+    public var seat: String?
     public var scheduledDeparture: Int
     public var departure: Int
     /// `boarding_time` from the airline, or `nil` when it publishes none.
@@ -28,13 +29,14 @@ public struct FlightActivityContent: Codable, Hashable, Sendable {
     public var inbound: Inbound?
     public var updatedAt: Int
 
-    public init(status: FlightStatus, inbound: FlightStatus?, at now: Date) {
+    public init(status: FlightStatus, inbound: FlightStatus?, seat: String?, at now: Date) {
         phase = status.phase(at: now)
         departureGate = status.origin.gate
         departureTerminal = status.origin.terminal
         arrivalGate = status.destination.gate
         arrivalTerminal = status.destination.terminal
         baggageClaim = status.destination.baggageClaim
+        self.seat = seat
         scheduledDeparture = Self.seconds(status.times.gateDeparture.scheduled)
         departure = Self.seconds(status.departure)
         airlineBoarding = status.airlineBoardingTime.map(Self.seconds)

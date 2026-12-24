@@ -96,6 +96,7 @@ public struct LockScreenPresentation: Equatable, Sendable {
             (bannerSymbol, bannerLeading) = Self.gateStep(depGate)
             bannerDirection = .departure
             inbound = plane?.isYetToLand == true ? plane : nil
+            if let seat = Self.trimmed(content.seat) { bannerLeading += " · Seat \(seat)" }
 
         case .taxiing, .enRoute, .diverted:
             let label = switch content.phase {

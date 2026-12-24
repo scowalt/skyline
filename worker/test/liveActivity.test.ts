@@ -14,6 +14,7 @@ import { at, scheduledStatus, sharedFixture } from "./support/fixtures";
 interface LiveActivityVector {
   now: string;
   status: FlightStatus;
+  seat: string;
   content: FlightActivityContent;
 }
 
@@ -22,11 +23,11 @@ const now = at(vector.now);
 
 describe("fixtures/live-activity-content.json", () => {
   test("builds the FlightActivityContent vector", () => {
-    expect(activityContent(vector.status, null, now)).toEqual(vector.content);
+    expect(activityContent(vector.status, null, vector.seat, now)).toEqual(vector.content);
   });
 
   test("encodes keys in camelCase with Unix-second times", () => {
-    expect(JSON.parse(JSON.stringify(activityContent(vector.status, null, now)))).toEqual(vector.content);
+    expect(JSON.parse(JSON.stringify(activityContent(vector.status, null, vector.seat, now)))).toEqual(vector.content);
   });
 });
 
@@ -38,11 +39,11 @@ const inboundVector = sharedFixture<LiveActivityInboundVector>("live-activity-in
 
 describe("fixtures/live-activity-inbound.json", () => {
   test("carries the inbound plane before departure", () => {
-    expect(activityContent(inboundVector.status, inboundVector.inbound, at(inboundVector.now))).toEqual(inboundVector.content);
+    expect(activityContent(inboundVector.status, inboundVector.inbound, inboundVector.seat, at(inboundVector.now))).toEqual(inboundVector.content);
   });
 
   test("drops the inbound plane once the flight leaves the gate", () => {
-    expect(activityContent(vector.status, inboundVector.inbound, now).inbound).toBeNull();
+    expect(activityContent(vector.status, inboundVector.inbound, null, now).inbound).toBeNull();
   });
 
   test("a change to the inbound plane counts as new content", () => {
@@ -50,7 +51,7 @@ describe("fixtures/live-activity-inbound.json", () => {
     const inbound = inboundVector.inbound;
     const landed = { ...inbound, times: { ...inbound.times, on: { ...inbound.times.on, actual: "2026-12-01T16:55:00Z" } } };
     const nowAt = at(inboundVector.now);
-    expect(sameActivityContent(activityContent(status, inbound, nowAt), activityContent(status, landed, nowAt))).toBe(false);
+    expect(sameActivityContent(activityContent(status, inbound, null, nowAt), activityContent(status, landed, null, nowAt))).toBe(false);
   });
 });
 
@@ -87,15 +88,15 @@ describe("live activity payloads", () => {
   });
 
   test("progress is clamped to 0...1 and missing progress is zero", () => {
-    expect(activityContent({ ...vector.status, progress_percent: 140 }, null, now).progress).toBe(1);
-    expect(activityContent({ ...vector.status, progress_percent: null }, null, now).progress).toBe(0);
+    expect(activityContent({ ...vector.status, progress_percent: 140 }, null, null, now).progress).toBe(1);
+    expect(activityContent({ ...vector.status, progress_percent: null }, null, null, now).progress).toBe(0);
   });
 
   test("content comparison ignores updatedAt but sees phase changes", () => {
     const status = scheduledStatus();
-    const early = activityContent(status, null, at("2026-12-01T16:00:00Z"));
-    const later = activityContent(status, null, at("2026-12-01T16:30:00Z"));
-    const boarding = activityContent(status, null, at("2026-12-01T17:30:00Z"));
+    const early = activityContent(status, null, null, at("2026-12-01T16:00:00Z"));
+    const later = activityContent(status, null, null, at("2026-12-01T16:30:00Z"));
+    const boarding = activityContent(status, null, null, at("2026-12-01T17:30:00Z"));
     expect(sameActivityContent(early, later)).toBe(true);
     expect(sameActivityContent(early, boarding)).toBe(false);
   });

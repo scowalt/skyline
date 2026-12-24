@@ -126,6 +126,7 @@
     "boarding_time": null,
     "position": null
   },
+  "seat": "14C",
   "content": {
     "phase": "scheduled",
     "departureGate": "F12",
@@ -133,6 +134,7 @@
     "arrivalGate": "C71",
     "arrivalTerminal": "C",
     "baggageClaim": "4",
+    "seat": "14C",
     "scheduledDeparture": 1796148000,
     "departure": 1796148300,
     "airlineBoarding": 1796145600,

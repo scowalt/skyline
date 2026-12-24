@@ -186,7 +186,7 @@ async function pollFlight(
   const archived = decision.kind === "archive";
   const { alerts, baselines } = statusAlerts({ previous, next, inbound, now, baselines: flight.baselines });
 
-  await savePollResult(db, flight.id, {
+  const seat = await savePollResult(db, flight.id, {
     faFlightId: await storableFaFlightId(context, flight, next),
     status: next,
     inbound,
@@ -198,10 +198,10 @@ async function pollFlight(
 
   await sendAlerts(notifier, flight.id, alerts);
 
-  const content = activityContent(next, inbound, now);
+  const content = activityContent(next, inbound, seat, now);
   if (archived) {
     await notifier.endActivity(flight.id, endPayload(content, now));
-  } else if (previous !== null && !sameActivityContent(activityContent(previous, flight.inbound, flight.lastPolledAt ?? now), content)) {
+  } else if (previous !== null && !sameActivityContent(activityContent(previous, flight.inbound, flight.seat, flight.lastPolledAt ?? now), content)) {
     await notifier.updateActivity(flight.id, updatePayload(content, now));
   }
 }
@@ -235,7 +235,7 @@ async function sendTimedNotifications(context: Context, notifier: Notifier): Pro
     if ((await liveActivityTokens(db, flight.id)).length > 0) continue;
     if (!(await notifier.claim(flight.id, "la_start"))) continue;
     await notifier.startActivity(
-      startPayload(activityAttributes(flight.id, status), activityContent(status, flight.inbound, now), activityStartAlert(status), now),
+      startPayload(activityAttributes(flight.id, status), activityContent(status, flight.inbound, flight.seat, now), activityStartAlert(status), now),
     );
   }
 }

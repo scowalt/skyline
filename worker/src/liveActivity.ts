@@ -17,6 +17,7 @@ export interface FlightActivityContent {
   arrivalGate: string | null;
   arrivalTerminal: string | null;
   baggageClaim: string | null;
+  seat: string | null;
   scheduledDeparture: UnixSeconds;
   departure: UnixSeconds;
   /** `boarding_time` from the airline, or null when it publishes none. */
@@ -45,6 +46,7 @@ const PRE_DEPARTURE: ReadonlySet<FlightPhase> = new Set(["scheduled", "boarding"
 export function activityContent(
   status: FlightStatus,
   inbound: FlightStatus | null,
+  seat: string | null,
   now: UnixSeconds,
 ): FlightActivityContent {
   const phase = flightPhase(status, now);
@@ -55,6 +57,7 @@ export function activityContent(
     arrivalGate: status.destination.gate,
     arrivalTerminal: status.destination.terminal,
     baggageClaim: status.destination.baggage_claim,
+    seat,
     scheduledDeparture: toSeconds(status.times.out.scheduled),
     departure: departureAt(status),
     airlineBoarding: status.boarding_time === null ? null : toSeconds(status.boarding_time),

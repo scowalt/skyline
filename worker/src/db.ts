@@ -156,6 +156,7 @@ export async function insertFlight(db: D1Database, flight: StoredFlight): Promis
 
 export interface FlightDetails {
   confirmationCode: string | null;
+  /** Null keeps the stored seat, and an empty string clears it. */
   seat: string | null;
   notes: string | null;
 }
@@ -169,7 +170,7 @@ export async function mergeFlightDetails(
   if (details.confirmationCode === null && details.seat === null && details.notes === null) return;
   await db
     .prepare(
-      `UPDATE flights SET confirmation_code = COALESCE(?, confirmation_code), seat = COALESCE(?, seat),
+      `UPDATE flights SET confirmation_code = COALESCE(?, confirmation_code), seat = NULLIF(COALESCE(?, seat), ''),
         notes = COALESCE(?, notes), updated_at = ? WHERE id = ?`,
     )
     .bind(details.confirmationCode, details.seat, details.notes, now, id)
@@ -186,12 +187,13 @@ export interface PollResult {
   polledAt: UnixSeconds;
 }
 
-export async function savePollResult(db: D1Database, id: string, result: PollResult): Promise<void> {
-  await db
+/** Returns the seat stored now, which a POST may have changed while the airline answered. */
+export async function savePollResult(db: D1Database, id: string, result: PollResult): Promise<string | null> {
+  const row = await db
     .prepare(
       `UPDATE flights SET fa_flight_id = ?, status_json = ?, inbound_json = ?, next_poll_at = ?, archived = ?,
         alerted_departure = ?, alerted_arrival = ?, alerted_inbound_projection = ?, last_polled_at = ?, updated_at = ?
-       WHERE id = ?`,
+       WHERE id = ? RETURNING seat`,
     )
     .bind(
       result.faFlightId,
@@ -206,26 +208,30 @@ export async function savePollResult(db: D1Database, id: string, result: PollRes
       result.polledAt,
       id,
     )
-    .run();
+    .first<{ seat: string | null }>();
+  return row?.seat ?? null;
 }
 
 export async function deferPoll(db: D1Database, id: string, nextPollAt: UnixSeconds): Promise<void> {
   await db.prepare("UPDATE flights SET next_poll_at = ? WHERE id = ?").bind(nextPollAt, id).run();
 }
 
-/** Points the row at another flight. Sent alerts and Live Activity tokens belonged to the old one. */
+/** Points the row at another flight. Sent alerts, Live Activity tokens and the seat belonged to the old one. */
 export async function saveMovedFlight(db: D1Database, flight: StoredFlight): Promise<boolean> {
   const [, , updated] = await db.batch([
     db.prepare("DELETE FROM live_activity_tokens WHERE flight_id = ?").bind(flight.id),
     db.prepare("DELETE FROM sent_alerts WHERE flight_id = ?").bind(flight.id),
     db
       .prepare(
-        `UPDATE OR IGNORE flights SET fa_flight_id = ?, ident = ?, flight_date = ?, status_json = ?, inbound_json = NULL,
+        `UPDATE OR IGNORE flights SET fa_flight_id = ?, ident = ?, flight_date = ?,
+          seat = CASE WHEN ident = ? AND flight_date = ? THEN seat END, status_json = ?, inbound_json = NULL,
           next_poll_at = ?, archived = ?, last_polled_at = ?, alerted_departure = NULL, alerted_arrival = NULL,
           alerted_inbound_projection = NULL, moved_from_json = ?, updated_at = ? WHERE id = ?`,
       )
       .bind(
         flight.faFlightId,
+        flight.ident,
+        flight.flightDate,
         flight.ident,
         flight.flightDate,
         serializeStatus(flight.status),
