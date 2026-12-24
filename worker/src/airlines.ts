@@ -537,7 +537,8 @@ function southwestLegs(query: AirlineQuery, body: unknown): Leg[] {
     const statusText = stringField(asObject(entry?.["status"]), "text");
     const out = toIso(flight.scheduledDeparture);
     const gateIn = toIso(arrival);
-    // Flightradar24 reports actual runway events, not gate movements.
+    // Flightradar24 times the runway, not the gate, and drops its arrival estimate at touchdown.
+    const runwayIn = instant("real", "arrival") ?? instant("estimated", "arrival");
     legs.push({
       query,
       origin: endpoint(flight.origin, {}),
@@ -546,7 +547,7 @@ function southwestLegs(query: AirlineQuery, body: unknown): Leg[] {
         out: event(out, instant("estimated", "departure"), null),
         off: event(shifted(out, 15), null, instant("real", "departure")),
         on: event(shifted(gateIn, -10), instant("other", "eta"), instant("real", "arrival")),
-        in: event(gateIn, instant("estimated", "arrival"), null),
+        in: event(gateIn, runwayIn === null ? null : shifted(runwayIn, 10), null),
       },
       boarding: null,
       aircraftType: stringField(asObject(aircraft?.["model"]), "text"),
