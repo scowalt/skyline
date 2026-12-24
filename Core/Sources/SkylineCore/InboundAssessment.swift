@@ -32,13 +32,22 @@ public struct InboundReadiness: Hashable, Sendable {
         }
     }
 
+    /// The plane hasn't landed, so nobody can be boarding the flight it will operate.
+    /// Landing decides it because Flightradar24, Southwest's source, never reports a gate arrival.
+    public var isYetToLand: Bool {
+        switch phase {
+        case .scheduled, .boarding, .taxiing, .enRoute: true
+        case .landed, .arrived, .cancelled, .diverted: false
+        }
+    }
+
     public var headline: String {
         switch verdict {
         case .atGate: "Your plane is at the gate"
         case .onTrack:
             switch phase {
             case .scheduled: "Inbound plane scheduled"
-            case .boarding: "Your plane is boarding"
+            case .boarding: "Your plane is due to board"
             case .taxiing, .enRoute: "Your plane is on its way"
             case .landed: "Your plane has landed"
             case .diverted: "Inbound flight diverted"

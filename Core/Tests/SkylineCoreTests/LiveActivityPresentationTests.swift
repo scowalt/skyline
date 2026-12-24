@@ -134,16 +134,19 @@ private func present(
     #expect(a.bannerLeading == "Go to Gate B10")
 }
 
-@Test func boardingPhaseTellsYouToBoard() {
+@Test func passedBoardingTimeIsDueNotUnderWay() {
     let content = makeContent(phase: .boarding)
     let p = present(content)
-    #expect(p.left == .init(label: "Boarding · departs", value: .countdown(target: content.departureDate, prefix: "in ")))
+    #expect(p.left == .init(label: "Boarding due 5:10 PM · departs", value: .countdown(target: content.departureDate, prefix: "in ")))
     #expect(p.right == .init(label: "Terminal 1 · departs", value: .text("5:45 PM")))
     #expect(p.bannerSymbol == .walk)
-    #expect(p.bannerLeading == "Board now · Gate B10")
+    #expect(p.bannerLeading == "Go to Gate B10")
     #expect(p.bannerDirection == .departure)
     #expect(p.bannerStatus == "ON TIME")
     #expect(p.bannerTone == .green)
+
+    let approximate = present(makeContent(phase: .boarding, airlineBoardingTime: nil), boardingTime: "5:05 PM")
+    #expect(approximate.left.label == "Boarding due ~5:05 PM · departs")
 }
 
 @Test func taxiingEnRouteAndDivertedPointAtTheArrivalGate() {
@@ -209,20 +212,19 @@ private func present(
 }
 
 @Test func departureStepsHandleMissingAndWhitespaceFields() {
-    let cases: [(terminal: String?, gate: String?, right: String, symbol: LockScreenPresentation.BannerSymbol, scheduled: String, boarding: String)] = [
-        (" Terminal 3 ", " F14 ", "Terminal 3 · departs", .walk, "Go to Gate F14", "Board now · Gate F14"),
-        ("   ", "F14", "Departs", .walk, "Go to Gate F14", "Board now · Gate F14"),
-        ("Terminal 3", "  ", "Terminal 3 · departs", .waiting, "Gate not posted yet", "Gate not posted yet"),
-        (nil, nil, "Departs", .waiting, "Gate not posted yet", "Gate not posted yet"),
+    let cases: [(terminal: String?, gate: String?, right: String, symbol: LockScreenPresentation.BannerSymbol, banner: String)] = [
+        (" Terminal 3 ", " F14 ", "Terminal 3 · departs", .walk, "Go to Gate F14"),
+        ("   ", "F14", "Departs", .walk, "Go to Gate F14"),
+        ("Terminal 3", "  ", "Terminal 3 · departs", .waiting, "Gate not posted yet"),
+        (nil, nil, "Departs", .waiting, "Gate not posted yet"),
     ]
     for entry in cases {
-        let scheduled = present(makeContent(phase: .scheduled, departureTerminal: entry.terminal, departureGate: entry.gate))
-        #expect(scheduled.right == .init(label: entry.right, value: .text("5:45 PM")))
-        #expect(scheduled.bannerSymbol == entry.symbol)
-        #expect(scheduled.bannerLeading == entry.scheduled)
-
-        let boarding = present(makeContent(phase: .boarding, departureTerminal: entry.terminal, departureGate: entry.gate))
-        #expect(boarding.bannerLeading == entry.boarding)
+        for phase in [FlightPhase.scheduled, .boarding] {
+            let p = present(makeContent(phase: phase, departureTerminal: entry.terminal, departureGate: entry.gate))
+            #expect(p.right == .init(label: entry.right, value: .text("5:45 PM")))
+            #expect(p.bannerSymbol == entry.symbol)
+            #expect(p.bannerLeading == entry.banner)
+        }
     }
 }
 
@@ -267,7 +269,7 @@ private func present(
     }
 }
 
-@Test func inboundPlaneShowsOnlyBeforeBoarding() {
+@Test func boardingIsDelayedUntilTheInboundPlaneLands() {
     func inbound(phase: FlightPhase, arrivalMinutesBeforeDeparture: Int) -> FlightActivityContent.Inbound {
         let arrival = scheduledDeparture.addingTimeInterval(TimeInterval(-arrivalMinutesBeforeDeparture * 60))
         return .init(phase: phase, arrival: Int(arrival.timeIntervalSince1970))
@@ -284,8 +286,14 @@ private func present(
     #expect(present(content).inbound?.headline == "Your plane is running 30m behind")
 
     var boarding = makeContent(phase: .boarding)
-    boarding.inbound = inbound(phase: .arrived, arrivalMinutesBeforeDeparture: 60)
-    #expect(present(boarding).inbound == nil)
+    for phase in FlightPhase.allCases {
+        boarding.inbound = inbound(phase: phase, arrivalMinutesBeforeDeparture: 10)
+        let p = present(boarding)
+        let yetToLand = [.scheduled, .boarding, .taxiing, .enRoute].contains(phase)
+        #expect(p.left.label == (yetToLand ? "Boarding delayed · departs" : "Boarding due 5:10 PM · departs"), "\(phase)")
+        #expect(p.inbound?.headline == (yetToLand ? "Your plane is running 25m behind" : nil), "\(phase)")
+        #expect(p.bannerLeading == "Go to Gate B10")
+    }
 }
 
 @Test func contentCarriesTheInboundPlaneOnlyBeforeDeparture() {

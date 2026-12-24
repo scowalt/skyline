@@ -66,8 +66,9 @@ extension TrackedFlight {
             let boarding = status.boarding
             return "Boards in \(boarding.isApproximate ? "~" : "")\(DurationText.compact(boarding.start.timeIntervalSince(now)))"
         case .boarding:
+            let boarding = Boarding.overdueLabel(plane: inboundAssessment(at: now)?.readiness)
             let until = status.departure.timeIntervalSince(now)
-            return until > 0 ? "Boarding · departs in \(DurationText.compact(until))" : "Boarding"
+            return until > 0 ? "\(boarding) · departs in \(DurationText.compact(until))" : boarding
         case .taxiing:
             return "Taxiing · \(status.destination.code) at \(status.destination.time(status.arrival))"
         case .enRoute, .diverted:

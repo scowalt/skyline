@@ -136,7 +136,7 @@ private struct RectangularFlightView: View {
                 Text(flight.displayIdent).font(.headline)
                 Text("\(status.origin.code)→\(status.destination.code)").font(.caption).monospaced()
             }
-            Text(flight.headline(at: now)).font(.caption).lineLimit(1)
+            Text(headline(phase)).font(.caption).lineLimit(1).minimumScaleFactor(0.8)
             if phase.isInProgress, phase != .boarding {
                 ProgressView(value: status.progress(at: now))
             } else {
@@ -144,6 +144,12 @@ private struct RectangularFlightView: View {
             }
         }
         .widgetAccentable()
+    }
+
+    /// Boarding names the posted time, because "Boarding due · departs in 36m" is wider than this widget.
+    private func headline(_ phase: FlightPhase) -> String {
+        guard phase == .boarding else { return flight.headline(at: now) }
+        return Boarding.overdueLabel(plane: flight.inboundAssessment(at: now)?.readiness, time: status.boardingClock)
     }
 
     private func detail(_ phase: FlightPhase) -> String {

@@ -46,7 +46,7 @@ public struct LockScreenPresentation: Equatable, Sendable {
     public var bannerStatus: String?
     public var bannerDirection: BannerDirection
     public var bannerTone: BannerTone
-    /// Whether the plane for this flight will be ready in time. Shown only before boarding.
+    /// Whether the plane for this flight will be ready in time. Once boarding is due, shown only if the plane has yet to land.
     public var inbound: InboundReadiness?
 
     public init(
@@ -73,27 +73,29 @@ public struct LockScreenPresentation: Equatable, Sendable {
         bannerTone = Self.tone(for: content.phase, delay: activeDelay)
         bannerStatus = activeDelay.label.uppercased()
         inbound = nil
+        let postedBoarding = (content.boarding.isApproximate ? "~" : "") + boardingTime
 
         switch content.phase {
         case .scheduled:
-            let boarding = content.boarding
             left = Metric(
-                label: "Boards \(boarding.isApproximate ? "~" : "")\(boardingTime)",
-                value: .countdown(target: boarding.start, prefix: "in ")
+                label: "Boards \(postedBoarding)",
+                value: .countdown(target: content.boarding.start, prefix: "in ")
             )
             right = Self.departureMetric(terminal: depTerminal, departureTime: departureTime)
-            (bannerSymbol, bannerLeading) = depGate.map { (.walk, "Go to Gate \($0)") } ?? Self.gateNotPosted
+            (bannerSymbol, bannerLeading) = Self.gateStep(depGate)
             bannerDirection = .departure
             inbound = content.inboundReadiness
 
         case .boarding:
+            let plane = content.inboundReadiness
             left = Metric(
-                label: "Boarding · departs",
+                label: "\(Boarding.overdueLabel(plane: plane, time: postedBoarding)) · departs",
                 value: .countdown(target: content.departureDate, prefix: "in ")
             )
             right = Self.departureMetric(terminal: depTerminal, departureTime: departureTime)
-            (bannerSymbol, bannerLeading) = depGate.map { (.walk, "Board now · Gate \($0)") } ?? Self.gateNotPosted
+            (bannerSymbol, bannerLeading) = Self.gateStep(depGate)
             bannerDirection = .departure
+            inbound = plane?.isYetToLand == true ? plane : nil
 
         case .taxiing, .enRoute, .diverted:
             let label = switch content.phase {
@@ -130,7 +132,9 @@ public struct LockScreenPresentation: Equatable, Sendable {
         }
     }
 
-    private static let gateNotPosted: (BannerSymbol, String) = (.waiting, "Gate not posted yet")
+    private static func gateStep(_ gate: String?) -> (BannerSymbol, String) {
+        gate.map { (.walk, "Go to Gate \($0)") } ?? (.waiting, "Gate not posted yet")
+    }
 
     private static func baggageStep(_ bags: String?) -> (BannerSymbol, String) {
         (.baggage, bags.map { "Bags at Claim \($0)" } ?? "Bag claim not posted yet")

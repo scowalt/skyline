@@ -112,7 +112,7 @@ private let now = Date.iso("2026-12-01T18:00:00Z")
     inbound.times.gateDeparture.scheduled = now.addingTimeInterval(20 * 60)
     let boarding = InboundAssessment(flight: flight.status!, inbound: inbound, at: now)
     #expect(boarding.readiness.phase == .boarding)
-    #expect(boarding.readiness.headline == "Your plane is boarding")
+    #expect(boarding.readiness.headline == "Your plane is due to board")
 
     // En route
     inbound.times.gateDeparture.actual = now.addingTimeInterval(-30 * 60)
