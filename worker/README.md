@@ -44,7 +44,8 @@ position. Airport names, coordinates and timezones are bundled in
 
 For Southwest (WN or SWA), the relay reads the Flightradar24 flight list.
 The Worker matches the number and local departure date, and reuses the list
-for 60 seconds. It treats actual times as takeoff and touchdown. This feed
+for 60 seconds. It treats actual times as takeoff and touchdown, and puts the
+gate arrival 10 minutes after the actual or estimated touchdown. This feed
 does not supply gate assignments. The list covers about a week ahead. For a
 later date, the Worker takes the routes the flight number flies on the days
 the list shows, and the relay reads each route's schedule for that date from

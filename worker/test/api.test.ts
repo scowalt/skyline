@@ -605,9 +605,22 @@ describe("Southwest via Flightradar24", () => {
     harness.network.onJson("GET", list, body(night, { ...night, identification: { number: { default: "WN55" } } }));
     const flight = await harness.addFlight({ ident: "WN2113", date: "2026-12-20" });
     expect(flight.status?.times.off.actual).toBe("2026-12-21T00:13:20Z");
-    expect(flight.status?.times.on.actual).toBeTruthy();
-    expect(flight.status?.times.in.actual).toBeNull();
+    expect(flight.status?.times.on.actual).toBe("2026-12-21T03:16:40Z");
+    expect(flight.status?.times.in).toEqual({ scheduled: "2026-12-21T03:20:00Z", estimated: "2026-12-21T03:26:40Z", actual: null });
     expect(flight.status?.progress_percent).toBe(100);
+  });
+
+  test("a late flight reaches the gate a taxi after its expected touchdown", async () => {
+    const harness = await Harness.create({ now: "2026-12-20T21:00:00Z" });
+    const eta = 1797810180;
+    const airborne = {
+      ...leg,
+      time: { ...leg.time, real: { departure: 1797798000 }, estimated: { arrival: eta }, other: { eta } },
+    };
+    harness.network.onJson("GET", list, body(airborne));
+    const flight = await harness.addFlight({ ident: "WN2113", date: "2026-12-20" });
+    expect(flight.status?.times.on.estimated).toBe("2026-12-20T23:43:00Z");
+    expect(flight.status?.times.in.estimated).toBe("2026-12-20T23:53:00Z");
   });
 
   test("polling resolves an imported flight when its date enters the live window", async () => {
