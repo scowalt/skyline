@@ -348,6 +348,25 @@ describe("live activities", () => {
     const listed = await harness.listFlights();
     expect(listed.map((flight) => [flight.id, flight.archived])).toEqual([[flightId, true]]);
   });
+
+  test("a long taxi keeps polling until the airline reports the gate arrival", async () => {
+    const { harness, flightId } = await trackedFlight({ startToken: false });
+    const landed = {
+      actualOut: "2026-12-01T18:05:00Z",
+      actualOff: "2026-12-01T18:20:00Z",
+      actualOn: "2026-12-01T20:17:00Z",
+    };
+    harness.setLeg(ua123(landed));
+    harness.advanceTo("2026-12-01T20:51:00Z");
+    await harness.tick();
+    expect(storedFlight(harness, flightId)?.archived).toBe(0);
+
+    harness.setLeg(ua123({ ...landed, actualIn: "2026-12-01T20:51:00Z" }));
+    harness.advanceTo("2026-12-01T20:56:00Z");
+    await harness.tick();
+    const [flight] = await harness.listFlights();
+    expect(flight?.status?.times.in.actual).toBe("2026-12-01T20:51:00Z");
+  });
 });
 
 describe("polling", () => {

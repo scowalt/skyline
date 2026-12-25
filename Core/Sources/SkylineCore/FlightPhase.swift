@@ -19,8 +19,8 @@ public enum FlightPhase: String, Codable, Hashable, Sendable, CaseIterable {
             self = .diverted
         } else if times.gateArrival.actual != nil {
             self = .arrived
-        } else if times.landing.actual != nil {
-            self = .landed
+        } else if let presumedGateArrival = times.presumedGateArrival {
+            self = now >= presumedGateArrival ? .arrived : .landed
         } else if times.takeoff.actual != nil {
             self = .enRoute
         } else if times.gateDeparture.actual != nil {

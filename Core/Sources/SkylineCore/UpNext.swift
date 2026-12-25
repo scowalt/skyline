@@ -22,16 +22,17 @@ public enum UpNext {
 
     public static func entryDates(for flights: [TrackedFlight], from now: Date, horizon: TimeInterval = 24 * 60 * 60) -> [Date] {
         let end = now.addingTimeInterval(horizon)
-        let transitions = flights.compactMap(\.status).flatMap { status -> [Date] in
+        let transitions = flights.compactMap(\.status).flatMap { status -> [Date?] in
             [
                 status.boarding.start,
                 status.departure,
                 status.times.takeoff.best,
                 status.arrival,
                 (status.times.arrivalActual ?? status.arrival).addingTimeInterval(recentArrivalWindow),
+                status.times.presumedGateArrival,
             ]
         }
-        let upcoming = transitions.filter { $0 > now && $0 <= end }
+        let upcoming = transitions.compactMap(\.self).filter { $0 > now && $0 <= end }
         return [now] + Array(Set(upcoming)).sorted()
     }
 

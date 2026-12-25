@@ -1,4 +1,4 @@
-import { MINUTE, toSeconds } from "./time";
+import { HOUR, MINUTE, toSeconds } from "./time";
 import type { EventTimes, FlightStatus, UnixSeconds } from "./types";
 
 export function bestTime(event: EventTimes): UnixSeconds {
@@ -32,9 +32,15 @@ export function arrivalAt(status: FlightStatus): UnixSeconds {
   return bestTime(status.times.in);
 }
 
-export function arrivedAt(status: FlightStatus): UnixSeconds | null {
-  const arrival = status.times.in.actual ?? status.times.on.actual;
-  return arrival === null ? null : toSeconds(arrival);
+const GATE_ARRIVAL_GRACE = HOUR;
+
+/**
+ * When a landed flight counts as at the gate even if the airline never reports it: an hour after
+ * the gate arrival was due. Null before touchdown. Matches `FlightTimes.presumedGateArrival` in Core.
+ */
+export function presumedGateArrival(status: FlightStatus): UnixSeconds | null {
+  const touchdown = status.times.on.actual;
+  return touchdown === null ? null : Math.max(toSeconds(touchdown), arrivalAt(status)) + GATE_ARRIVAL_GRACE;
 }
 
 export function isAirborne(status: FlightStatus): boolean {

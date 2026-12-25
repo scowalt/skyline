@@ -579,7 +579,7 @@
     }
   },
   {
-    "name": "landed with no gate arrival archives after thirty minutes",
+    "name": "landed fifty minutes with no gate arrival keeps polling",
     "now": "2026-12-01T21:30:00Z",
     "flight_date": "2026-12-01",
     "cancelled": false,
@@ -610,7 +610,115 @@
     "inbound": null,
     "phase": "landed",
     "poll": {
+      "after_seconds": 300,
+      "include_inbound": false
+    }
+  },
+  {
+    "name": "landed with no gate arrival counts as arrived an hour after it was due",
+    "now": "2026-12-01T22:00:00Z",
+    "flight_date": "2026-12-01",
+    "cancelled": false,
+    "diverted": false,
+    "times": {
+      "out": {
+        "scheduled": "2026-12-01T18:00:00Z",
+        "estimated": null,
+        "actual": "2026-12-01T18:05:00Z"
+      },
+      "off": {
+        "scheduled": "2026-12-01T18:15:00Z",
+        "estimated": null,
+        "actual": "2026-12-01T18:20:00Z"
+      },
+      "on": {
+        "scheduled": "2026-12-01T20:45:00Z",
+        "estimated": null,
+        "actual": "2026-12-01T20:40:00Z"
+      },
+      "in": {
+        "scheduled": "2026-12-01T21:00:00Z",
+        "estimated": null,
+        "actual": null
+      }
+    },
+    "boarding": null,
+    "inbound": null,
+    "phase": "arrived",
+    "poll": {
       "archive": true
+    }
+  },
+  {
+    "name": "landed and still taxiing toward a later estimate keeps polling",
+    "now": "2026-12-01T22:30:00Z",
+    "flight_date": "2026-12-01",
+    "cancelled": false,
+    "diverted": false,
+    "times": {
+      "out": {
+        "scheduled": "2026-12-01T18:00:00Z",
+        "estimated": null,
+        "actual": "2026-12-01T18:05:00Z"
+      },
+      "off": {
+        "scheduled": "2026-12-01T18:15:00Z",
+        "estimated": null,
+        "actual": "2026-12-01T18:20:00Z"
+      },
+      "on": {
+        "scheduled": "2026-12-01T20:45:00Z",
+        "estimated": null,
+        "actual": "2026-12-01T20:40:00Z"
+      },
+      "in": {
+        "scheduled": "2026-12-01T21:00:00Z",
+        "estimated": "2026-12-01T21:55:00Z",
+        "actual": null
+      }
+    },
+    "boarding": null,
+    "inbound": null,
+    "phase": "landed",
+    "poll": {
+      "after_seconds": 300,
+      "include_inbound": false
+    }
+  },
+  {
+    "name": "landed after its last gate estimate keeps polling",
+    "now": "2026-12-01T22:45:00Z",
+    "flight_date": "2026-12-01",
+    "cancelled": false,
+    "diverted": false,
+    "times": {
+      "out": {
+        "scheduled": "2026-12-01T18:00:00Z",
+        "estimated": null,
+        "actual": "2026-12-01T18:05:00Z"
+      },
+      "off": {
+        "scheduled": "2026-12-01T18:15:00Z",
+        "estimated": null,
+        "actual": "2026-12-01T18:20:00Z"
+      },
+      "on": {
+        "scheduled": "2026-12-01T20:45:00Z",
+        "estimated": null,
+        "actual": "2026-12-01T22:30:00Z"
+      },
+      "in": {
+        "scheduled": "2026-12-01T21:00:00Z",
+        "estimated": null,
+        "actual": null
+      }
+    },
+    "boarding": null,
+    "inbound": null,
+    "phase": "landed",
+    "poll": {
+      "after_seconds": 300,
+      "include_inbound": false
     }
   },
   {
