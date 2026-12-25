@@ -226,6 +226,17 @@ private let now = Date.iso("2026-12-01T18:00:00Z")
     #expect(Set(dates).count == dates.count)
 }
 
+@Test func aLandedFlightWithNoGateArrivalMovesToPast() {
+    var flight = SampleFlights.landed(now: now)
+    flight.status!.times.landing.actual = now
+    flight.status!.times.gateArrival = EventTimes(scheduled: now.addingTimeInterval(10 * 60), estimated: now.addingTimeInterval(38 * 60))
+    let done = now.addingTimeInterval(98 * 60)
+
+    #expect(UpNext.sections([flight], at: done.addingTimeInterval(-1)).active.map(\.ident) == ["WN1402"])
+    #expect(UpNext.sections([flight], at: done).past.map(\.ident) == ["WN1402"])
+    #expect(UpNext.entryDates(for: [flight], from: now).contains(done))
+}
+
 @Test func phaseFlagsGroupInProgressAndFinished() {
     #expect(FlightPhase.allCases.filter(\.isInProgress) == [.boarding, .taxiing, .enRoute, .landed, .diverted])
     #expect(FlightPhase.allCases.filter(\.isFinished) == [.arrived, .cancelled])
