@@ -1,4 +1,4 @@
-import { boardingStart } from "./status";
+import { boardingStart, presumedGateArrival } from "./status";
 import type { FlightStatus, UnixSeconds } from "./types";
 
 export type FlightPhase =
@@ -16,7 +16,8 @@ export function flightPhase(status: FlightStatus, now: UnixSeconds): FlightPhase
   if (status.cancelled) return "cancelled";
   if (status.diverted) return "diverted";
   if (times.in.actual !== null) return "arrived";
-  if (times.on.actual !== null) return "landed";
+  const presumedIn = presumedGateArrival(status);
+  if (presumedIn !== null) return now >= presumedIn ? "arrived" : "landed";
   if (times.off.actual !== null) return "enRoute";
   if (times.out.actual !== null) return "taxiing";
   if (now >= boardingStart(status).at) return "boarding";

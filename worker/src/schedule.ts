@@ -1,6 +1,6 @@
 import { matchesFlightKeyId } from "./airlines";
 import { DAY, HOUR, MINUTE, startOfDate, toSeconds } from "./time";
-import { arrivedAt, departureAt } from "./status";
+import { departureAt, presumedGateArrival } from "./status";
 import type { FlightStatus, UnixSeconds } from "./types";
 
 export type PollDecision =
@@ -28,10 +28,10 @@ export function resolvedPollDecision(
   now: UnixSeconds,
 ): PollDecision {
   if (status.cancelled) return { kind: "archive" };
-  const arrival = arrivedAt(status);
-  if (arrival !== null) {
-    return now >= arrival + ARCHIVE_AFTER_ARRIVAL ? { kind: "archive" } : poll(FAST_POLL);
-  }
+  const gateArrival = status.times.in.actual;
+  const archiveAt =
+    gateArrival === null ? presumedGateArrival(status) : toSeconds(gateArrival) + ARCHIVE_AFTER_ARRIVAL;
+  if (archiveAt !== null) return now >= archiveAt ? { kind: "archive" } : poll(FAST_POLL);
   if (now >= toSeconds(status.times.in.scheduled) + STALE_AFTER_SCHEDULED_ARRIVAL) return { kind: "archive" };
   const untilDeparture = departureAt(status) - now;
   if (untilDeparture > GATE_WATCH_WINDOW) return poll(Math.min(6 * HOUR, untilDeparture - GATE_WATCH_WINDOW));

@@ -43,8 +43,8 @@ iOS App (Skyline) ◄────► Cloudflare Worker ◄──── relay on 
 To keep airline traffic low, the Worker cron runs every 5 minutes and only polls flights whose `next_poll_at <= now`:
 - `> 24h` before scheduled departure: every **6 hours**
 - `3h – 24h` before scheduled departure: every **30 minutes**
-- `< 3h` before departure through touchdown: every **5 minutes** (and polls the inbound leg when `inbound_fa_flight_id` is present and not yet landed)
-- `> 30m` after actual arrival (or cancelled): stop polling (`archived`)
+- `< 3h` before departure through gate arrival: every **5 minutes** (and polls the inbound leg when `inbound_fa_flight_id` is present and not yet landed)
+- `> 30m` after gate arrival, an hour after a landed flight was due at the gate, or cancelled: stop polling (`archived`)
 
 ## 3. Worker REST API (ScoBot & iOS)
 

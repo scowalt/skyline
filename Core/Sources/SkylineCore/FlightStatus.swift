@@ -40,6 +40,13 @@ public struct FlightTimes: Codable, Hashable, Sendable {
     }
 
     public var arrivalActual: Date? { gateArrival.actual ?? landing.actual }
+
+    /// When a landed flight counts as at the gate even if the airline never reports it: an hour after
+    /// the gate arrival was due. `nil` before touchdown. Matches `presumedGateArrival` in worker/src/status.ts.
+    public var presumedGateArrival: Date? {
+        landing.actual.map { max($0, gateArrival.best).addingTimeInterval(60 * 60) }
+    }
+
     public var isAirborne: Bool { takeoff.actual != nil && landing.actual == nil }
 }
 

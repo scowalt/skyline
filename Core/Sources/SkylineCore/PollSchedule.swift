@@ -20,8 +20,8 @@ public enum PollSchedule {
     public static func decision(status: FlightStatus?, inbound: FlightStatus?, flightDate: FlightDate, now: Date) -> PollDecision {
         guard let status else { return unresolved(flightDate: flightDate, now: now) }
         if status.cancelled { return .archive }
-        if let arrived = status.times.arrivalActual {
-            return now.timeIntervalSince(arrived) >= archiveAfterArrival ? .archive : .poll(after: activeInterval, includeInbound: false)
+        if let archiveAt = status.times.gateArrival.actual?.addingTimeInterval(archiveAfterArrival) ?? status.times.presumedGateArrival {
+            return now >= archiveAt ? .archive : .poll(after: activeInterval, includeInbound: false)
         }
         if now.timeIntervalSince(status.times.gateArrival.scheduled) >= staleAfterScheduledArrival { return .archive }
         let untilDeparture = status.departure.timeIntervalSince(now)

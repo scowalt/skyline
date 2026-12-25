@@ -178,7 +178,9 @@ from a `FlightStatus` and the current time, checking these rules in order:
 1. `cancelled` → `cancelled`
 2. `diverted` → `diverted`
 3. `in.actual` → `arrived`
-4. `on.actual` → `landed`
+4. `on.actual` → `landed`, or `arrived` from `presumed_in`, an hour after the
+   later of `on.actual` and `in.estimated ?? in.scheduled`, for a flight whose
+   airline never reports `in.actual`
 5. `off.actual` → `enRoute`
 6. `out.actual` → `taxiing`
 7. `now >=` the boarding start → `boarding`: `boarding_time`, or
@@ -195,8 +197,9 @@ The poller sets `next_poll_at` from this decision.
 Resolved flights, with `departure = out.actual ?? out.estimated ?? out.scheduled`:
 
 1. `cancelled` → archive.
-2. If there is an arrival (`in.actual ?? on.actual`): archive at or after
-   arrival + 30 min. Before that, poll every 5 min.
+2. If there is an `in.actual`: archive at or after `in.actual` + 30 min. If
+   there is only an `on.actual`: archive at or after `presumed_in` (see
+   [Flight phase](#flight-phase)). Before that, poll every 5 min.
 3. If `now >= in.scheduled + 12 h` and nothing has arrived → archive.
 4. More than 72 h before departure: poll after `min(6 h, departure − 72 h − now)`.
    24 h to 72 h before departure: poll after `min(1 h, departure − 24 h − now)`,
