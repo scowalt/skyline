@@ -42,18 +42,23 @@ function endpoint(host: string | undefined): string | null {
   }
 }
 
-export async function sendException(context: ReportingContext, properties: (key: string) => Record<string, unknown>): Promise<void> {
+export async function sendException(
+  context: ReportingContext,
+  properties: (key: string) => Record<string, unknown>,
+  distinctId: typeof ERROR_TRACKING_LIB | "skyline-native" = ERROR_TRACKING_LIB,
+): Promise<void> {
   try {
     const target = endpoint(context.env.ERROR_TRACKING_HOST);
     const key = context.env.ERROR_TRACKING_KEY?.trim();
     if (target === null || key === undefined || key === "") return;
     const response = await context.fetch(target, {
       method: "POST",
+      ...(distinctId === "skyline-native" ? { redirect: "manual" } : {}),
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         api_key: key,
         event: "$exception",
-        distinct_id: ERROR_TRACKING_LIB,
+        distinct_id: distinctId,
         timestamp: new Date(context.now * 1000).toISOString(),
         properties: { $exception_level: "error", $process_person_profile: false, $lib: ERROR_TRACKING_LIB, ...properties(key) },
       }),

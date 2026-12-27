@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+work=$(mktemp -d "${TMPDIR:-/tmp}/skyline-replay.XXXXXX")
+sim=
+cleanup() {
+  if [[ -n $sim ]]; then
+    xcrun simctl shutdown "$sim" || true
+    xcrun simctl delete "$sim"
+  fi
+  rm -rf "$work"
+}
+trap cleanup EXIT
+app=$work/Skyline.app
+mkdir "$app"
+compiler=(xcrun --sdk iphonesimulator swiftc -j 2 -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" -target arm64-apple-ios26.0-simulator
+  -swift-version 6 -enable-upcoming-feature NonisolatedNonsendingByDefault -enable-upcoming-feature InferIsolatedConformances
+  -I "$work" -L "$work" -parse-as-library)
+for module in SkylineCore SkylineKit; do
+  root=Sources
+  if [[ $module == SkylineCore ]]; then root=Core/Sources; fi
+  "${compiler[@]}" -module-name "$module" -emit-module -emit-library -static -emit-module-path "$work/$module.swiftmodule" \
+    -o "$work/lib$module.a" "$root/$module"/*.swift
+done
+"${compiler[@]}" -default-isolation MainActor -lSkylineKit -lSkylineCore -o "$app/Skyline" \
+  Sources/Skyline/{AppModel,AirportLocationManager}.swift Tests/NativeErrors.swift
+cp Support/Skyline-Info.plist "$app/Info.plist"
+cp fixtures/native-error.json "$app/"
+plutil -replace CFBundleIdentifier -string com.scowalt.skyline "$app/Info.plist"
+plutil -replace CFBundleVersion -string 202611300400.38.1 "$app/Info.plist"
+plutil -replace CFBundleExecutable -string Skyline "$app/Info.plist"
+plutil -replace CFBundlePackageType -string APPL "$app/Info.plist"
+plutil -replace SkylineServerURL -string https://skyline.invalid "$app/Info.plist"
+plutil -replace SkylineServerToken -string fixture "$app/Info.plist"
+cp Support/Skyline.entitlements "$work/entitlements.plist"
+plutil -remove aps-environment "$work/entitlements.plist"
+codesign --force --sign - --entitlements "$work/entitlements.plist" "$app"
+sim=$(xcrun simctl create "Skyline reports $$" com.apple.CoreSimulator.SimDeviceType.iPhone-17)
+xcrun simctl bootstatus "$sim" -b >/dev/null
+xcrun simctl install "$sim" "$app"
+xcrun simctl launch --console "$sim" com.scowalt.skyline | tee "$work/result"
+grep -qx 'PASS Skyline native error replay' "$work/result"

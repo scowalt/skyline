@@ -66,7 +66,11 @@ final class AppModel {
             serverFlights = SampleFlights.all(now: .now)
             fetchedAt = .now.addingTimeInterval(-25 * 60)
         }
-        if connection != .demo, let store = SnapshotStore.shared {
+        if connection != .demo {
+            guard let store = SnapshotStore.shared else {
+                NativeFailure.outboxRead.report()
+                return
+            }
             outbox = store.outbox()
             if let cached = store.latest() {
                 serverFlights = cached.flights
@@ -183,8 +187,16 @@ final class AppModel {
 
     private func saveOutbox() {
         guard !isDemo else { return }
-        try? SnapshotStore.shared?.save(outbox)
-        WidgetCenter.shared.reloadAllTimelines()
+        defer { WidgetCenter.shared.reloadAllTimelines() }
+        guard let store = SnapshotStore.shared else {
+            NativeFailure.outboxWrite.report()
+            return
+        }
+        do {
+            try store.save(outbox)
+        } catch {
+            NativeFailure.outboxWrite.report(unlessExpected: error)
+        }
     }
 
     func search(ident: String, date: FlightDate) async throws(SkylineAPIError) -> [FlightStatus] {
@@ -309,7 +321,13 @@ final class AppModel {
 
     private func requestNotifications() async {
         let center = UNUserNotificationCenter.current()
-        let allowed = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+        let allowed: Bool
+        do {
+            allowed = try await center.requestAuthorization(options: [.alert, .sound, .badge])
+        } catch {
+            NativeFailure.pushRegistration.report(unlessExpected: error)
+            allowed = false
+        }
         notificationsAllowed = allowed
         if allowed, !isDemo {
             UIApplication.shared.registerForRemoteNotifications()
@@ -369,7 +387,7 @@ final class AppModel {
                 )
                 observe(activity, flight: flight.id)
             } catch {
-                continue
+                if !isDemo { NativeFailure.activityStart.report(unlessExpected: error) }
             }
         }
     }

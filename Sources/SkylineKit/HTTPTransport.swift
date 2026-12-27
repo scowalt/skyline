@@ -8,7 +8,7 @@ public struct HTTPTransport: Sendable {
         return URLSession(configuration: configuration)
     }()
 
-    private static let offlineCodes: Set<URLError.Code> = [
+    static let offlineCodes: Set<URLError.Code> = [
         .notConnectedToInternet,
         .networkConnectionLost,
         .timedOut,
@@ -26,7 +26,7 @@ public struct HTTPTransport: Sendable {
         userAgent = version.map { "Skyline/\($0)" } ?? "Skyline"
     }
 
-    public func send(_ request: HTTPRequest) async throws(SkylineAPIError) -> HTTPResponse {
+    public func send(_ request: HTTPRequest, registrationFailure: NativeFailure? = nil) async throws(SkylineAPIError) -> HTTPResponse {
         var urlRequest = URLRequest(url: request.url)
         urlRequest.httpMethod = request.method.rawValue
         urlRequest.httpBody = request.body
@@ -37,10 +37,16 @@ public struct HTTPTransport: Sendable {
         do {
             let (data, response) = try await Self.session.data(for: urlRequest)
             guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-            return HTTPResponse(status: response.statusCode, body: data)
+            let status = response.statusCode
+            if let registrationFailure, (400..<500).contains(status), ![401, 403, 408, 429].contains(status),
+               !(status == 404 && registrationFailure == .activityRegistration) {
+                registrationFailure.report()
+            }
+            return HTTPResponse(status: status, body: data)
         } catch let error as URLError where Self.offlineCodes.contains(error.code) {
             throw .offline
         } catch {
+            registrationFailure?.report(unlessExpected: error)
             throw .transport(error.localizedDescription)
         }
     }

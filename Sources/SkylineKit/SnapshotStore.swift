@@ -44,8 +44,21 @@ public struct SnapshotStore: Sendable {
     }
 
     public func outbox() -> Outbox {
-        guard let data = try? Data(contentsOf: outboxURL) else { return Outbox() }
-        return (try? SkylineAPI.decoder.decode(Outbox.self, from: data)) ?? Outbox()
+        let data: Data
+        do {
+            data = try Data(contentsOf: outboxURL)
+        } catch CocoaError.fileReadNoSuchFile {
+            return Outbox()
+        } catch {
+            NativeFailure.outboxRead.report(unlessExpected: error)
+            return Outbox()
+        }
+        do {
+            return try SkylineAPI.decoder.decode(Outbox.self, from: data)
+        } catch {
+            NativeFailure.outboxDecode.report()
+            return Outbox()
+        }
     }
 
     public func save(_ outbox: Outbox) throws {
@@ -64,7 +77,12 @@ public struct SnapshotStore: Sendable {
 
     private func stored(by writer: Writer) -> FlightSnapshot? {
         guard let data = try? Data(contentsOf: url(for: writer)) else { return nil }
-        return try? SkylineAPI.decoder.decode(FlightSnapshot.self, from: data)
+        do {
+            return try SkylineAPI.decoder.decode(FlightSnapshot.self, from: data)
+        } catch {
+            NativeFailure.snapshotDecode.report()
+            return nil
+        }
     }
 
     private func url(for writer: Writer) -> URL {

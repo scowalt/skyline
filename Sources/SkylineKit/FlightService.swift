@@ -21,24 +21,34 @@ public struct LiveFlightService: FlightService {
         self.transport = transport
     }
 
+    private func decode<T: Decodable>(_ type: T.Type, from request: HTTPRequest) async throws(SkylineAPIError) -> T {
+        let response = try await transport.send(request)
+        do throws(SkylineAPIError) {
+            return try SkylineAPI.decode(type, from: response)
+        } catch {
+            if error == .undecodable { NativeFailure.responseDecode.report() }
+            throw error
+        }
+    }
+
     public func flights() async throws(SkylineAPIError) -> [TrackedFlight] {
-        try SkylineAPI.decode(FlightsResponse.self, from: await transport.send(api.listFlights())).flights
+        try await decode(FlightsResponse.self, from: api.listFlights()).flights
     }
 
     public func search(ident: String, date: FlightDate) async throws(SkylineAPIError) -> [FlightStatus] {
-        try SkylineAPI.decode(SearchResponse.self, from: await transport.send(api.search(ident: ident, date: date))).matches
+        try await decode(SearchResponse.self, from: api.search(ident: ident, date: date)).matches
     }
 
     public func add(_ request: AddFlightRequest) async throws(SkylineAPIError) -> TrackedFlight {
-        try SkylineAPI.decode(FlightResponse.self, from: await transport.send(api.addFlight(request))).flight
+        try await decode(FlightResponse.self, from: api.addFlight(request)).flight
     }
 
     public func move(_ id: FlightID, to request: MoveFlightRequest) async throws(SkylineAPIError) -> TrackedFlight {
-        try SkylineAPI.decode(FlightResponse.self, from: await transport.send(api.moveFlight(id, to: request))).flight
+        try await decode(FlightResponse.self, from: api.moveFlight(id, to: request)).flight
     }
 
     public func refreshFlight(_ id: FlightID) async throws(SkylineAPIError) -> TrackedFlight {
-        try SkylineAPI.decode(FlightResponse.self, from: await transport.send(api.refreshFlight(id))).flight
+        try await decode(FlightResponse.self, from: api.refreshFlight(id)).flight
     }
 
     public func delete(_ id: FlightID) async throws(SkylineAPIError) {
@@ -46,11 +56,12 @@ public struct LiveFlightService: FlightService {
     }
 
     public func registerDevice(_ registration: DeviceRegistration) async throws(SkylineAPIError) {
-        try SkylineAPI.check(await transport.send(api.registerDevice(registration)))
+        try SkylineAPI.check(await transport.send(api.registerDevice(registration), registrationFailure: .deviceRegistration))
     }
 
     public func registerLiveActivity(flight: FlightID, deviceID: String, pushToken: String) async throws(SkylineAPIError) {
-        try SkylineAPI.check(await transport.send(api.registerLiveActivity(flight: flight, deviceID: deviceID, pushToken: pushToken)))
+        let request = api.registerLiveActivity(flight: flight, deviceID: deviceID, pushToken: pushToken)
+        try SkylineAPI.check(await transport.send(request, registrationFailure: .activityRegistration))
     }
 
     public static func refreshIfStale(maxAge: TimeInterval, writer: SnapshotStore.Writer) async -> FlightSnapshot? {
