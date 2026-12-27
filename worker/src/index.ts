@@ -16,8 +16,10 @@ function contextFor(env: Env, nowMillis: number): Context {
 export type { Env };
 
 export default {
-  fetch(request, env) {
-    return handleRequest(request, contextFor(env, Date.now()));
+  fetch(request, env, executionContext?: ExecutionContext) {
+    const context = contextFor(env, Date.now());
+    if (executionContext) context.waitUntil = (work) => executionContext.waitUntil(work);
+    return handleRequest(request, context);
   },
   scheduled(controller, env, executionContext) {
     executionContext.waitUntil(runCronTick(contextFor(env, controller.scheduledTime), controller.cron));

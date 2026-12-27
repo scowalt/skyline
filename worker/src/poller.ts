@@ -12,6 +12,7 @@ import {
   savePollResult,
   type StoredFlight,
 } from "./db";
+import { reportIncident } from "./errorTracking";
 import { parseIdent } from "./ident";
 import {
   activityAttributes,
@@ -21,7 +22,7 @@ import {
   startPayload,
   updatePayload,
 } from "./liveActivity";
-import type { FlightLookup } from "./lookup";
+import { UnsupportedAirlineError, type FlightLookup } from "./lookup";
 import { createNotifier, type Notifier } from "./notifier";
 import { flightPhase, type FlightPhase } from "./phase";
 import { dueReminders } from "./reminders";
@@ -54,12 +55,14 @@ export async function runPollerTick(context: Context): Promise<void> {
     try {
       await pollFlight(context, lookup, notifier, flight, true);
     } catch (error) {
-      console.error(`Polling ${flight.id} failed`, error);
-      const retry =
-        error instanceof UpstreamError && error.transient
-          ? transientRetrySeconds(flight, context.now)
-          : FAILED_RETRY;
+      const transient = error instanceof UpstreamError && error.transient;
+      const retry = transient ? transientRetrySeconds(flight, context.now) : FAILED_RETRY;
+      console.error("Polling a flight failed; retrying in seconds:", retry);
       await deferPoll(context.env.DB, flight.id, context.now + retry);
+      if (!transient && !(error instanceof UnsupportedAirlineError)) {
+        const database = error instanceof Error && error.message.startsWith("D1_ERROR:");
+        await reportIncident(context, "FlightPollFailed", database ? "database" : "unexpected");
+      }
     }
   }
   await sendTimedNotifications(context, notifier);

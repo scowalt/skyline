@@ -21,4 +21,5 @@ export interface Context {
   fetch: FetchFn;
   now: UnixSeconds;
   sleep: Sleep;
+  waitUntil?: ExecutionContext["waitUntil"];
 }

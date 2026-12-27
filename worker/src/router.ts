@@ -15,7 +15,7 @@ import {
   upsertLiveActivityToken,
   type StoredFlight,
 } from "./db";
-import { reportError } from "./errorTracking";
+import { reportError, reportIncident } from "./errorTracking";
 import { errorResponse, json, noContent } from "./http";
 import {
   parseAddFlight,
@@ -91,6 +91,9 @@ async function routeRequest(request: Request, context: Context): Promise<Respons
     return await route.handler(context, request, url, id);
   } catch (error) {
     if (error instanceof UpstreamError) {
+      const report = reportIncident(context, "FlightLookupUnavailable", error.status === 0 ? "unavailable" : "upstream_response");
+      if (context.waitUntil) context.waitUntil(report);
+      else await report;
       return errorResponse(502, "upstream_unavailable", "The airline did not answer. Try again shortly.");
     }
     if (error instanceof UnsupportedAirlineError) {

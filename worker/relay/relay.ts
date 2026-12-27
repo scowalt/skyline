@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { reportIncident } from "./reporting";
 
 const WORKER_URL = process.env.SKYLINE_WORKER_URL ?? "https://skyline-worker.scowalt.workers.dev";
 const API_TOKEN = process.env.SKYLINE_API_TOKEN ?? "";
@@ -253,13 +254,33 @@ async function fetchOne(request: RelayRequest): Promise<RelayResult> {
   }
 }
 
+class WorkerError extends Error {
+  constructor(readonly status: number, readonly reported: boolean) {
+    super(`Worker returned ${status}`);
+  }
+}
+
+function relayFailure(type: "RelayPollFailed" | "RelayDeliveryFailed", error: unknown): void {
+  console.error(type, error instanceof WorkerError ? error.status : "no valid response");
+  // The Worker already reports its own 500s. A cancelled poll is not an outage.
+  if (error instanceof WorkerError && error.reported) return;
+  if (error instanceof DOMException && error.name === "AbortError") return;
+  const { ERROR_TRACKING_HOST, ERROR_TRACKING_KEY } = process.env;
+  const failure = error instanceof WorkerError ? "upstream_response" : error instanceof SyntaxError ? "invalid_response" : "unavailable";
+  void reportIncident({ env: { ERROR_TRACKING_HOST, ERROR_TRACKING_KEY }, fetch, now: Math.floor(Date.now() / 1000) }, type, failure);
+}
+
 async function worker(path: string, init: RequestInit = {}): Promise<Response> {
   const response = await fetch(`${WORKER_URL}${path}`, {
     signal: AbortSignal.timeout((LONG_POLL_SECONDS + 15) * 1000),
     ...init,
     headers: { authorization: `Bearer ${API_TOKEN}`, "content-type": "application/json", ...init.headers },
   });
-  if (!response.ok) throw new Error(`Worker ${path} returned ${response.status}`);
+  if (!response.ok) {
+    const body: unknown = response.status === 500 ? await response.json().catch(() => null) : null;
+    const reported = typeof body === "object" && body !== null && "error" in body && body.error === "internal_error";
+    throw new WorkerError(response.status, reported);
+  }
   return response;
 }
 
@@ -285,7 +306,7 @@ async function deliver(request: RelayRequest): Promise<void> {
     const result = await fetchOne(request);
     await worker("/v1/relay/results", { method: "POST", body: JSON.stringify({ results: [result] }) });
   } catch (error) {
-    console.error(`${request.key} not delivered`, error);
+    relayFailure("RelayDeliveryFailed", error);
   } finally {
     inFlight.delete(request.key);
   }
@@ -296,7 +317,7 @@ async function deliverFetch(request: UrlFetch): Promise<void> {
     const { status, body } = await fetchUrl(request);
     await worker("/v1/relay/results", { method: "POST", body: JSON.stringify({ fetches: [{ url: request.url, status, body }] }) });
   } catch (error) {
-    console.error(`${request.url} not delivered`, error);
+    relayFailure("RelayDeliveryFailed", error);
   } finally {
     inFlight.delete(request.url);
   }
@@ -327,7 +348,7 @@ if (import.meta.main) {
     try {
       await cycle();
     } catch (error) {
-      console.error("Relay cycle failed", error);
+      relayFailure("RelayPollFailed", error);
       await Bun.sleep(ERROR_BACKOFF_MS);
     }
   }

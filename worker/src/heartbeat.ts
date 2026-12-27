@@ -1,5 +1,5 @@
 import type { Context } from "./context";
-import { reportError } from "./errorTracking";
+import { reportError, reportIncident } from "./errorTracking";
 import { runPollerTick } from "./poller";
 import { relayIsAlive } from "./relay";
 
@@ -34,7 +34,11 @@ export async function sendHeartbeats(context: Context): Promise<void> {
   const { ALERTS_URL: alertsUrl, ALERTS_HEARTBEAT_TOKEN: token } = context.env;
   if (alertsUrl === undefined || alertsUrl === "" || token === undefined || token === "") return;
   await beat(context, alertsUrl, token, "poller");
-  if (await relayIsAlive(context.env.DB, context.now)) await beat(context, alertsUrl, token, "relay");
+  const alive = await relayIsAlive(context.env.DB, context.now).catch(async (error: unknown) => {
+    await reportIncident(context, "RelayHeartbeatCheckFailed", "database");
+    throw error;
+  });
+  if (alive) await beat(context, alertsUrl, token, "relay");
 }
 
 export async function runCronTick(context: Context, cron: string): Promise<void> {
