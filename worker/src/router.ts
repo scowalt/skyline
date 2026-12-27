@@ -30,6 +30,7 @@ import {
 import { SUPPORTED_AIRLINE_NAMES, UnsupportedAirlineError } from "./lookup";
 import { parseRelayResults, recordRelayResults, waitForRelayRequests } from "./relay";
 import { activityContent, endPayload, updatePayload } from "./liveActivity";
+import { nativeError } from "./nativeErrors";
 import { createNotifier } from "./notifier";
 import { pollNow } from "./poller";
 import { resolvedPollDecision, unresolvedPollDecision } from "./schedule";
@@ -57,6 +58,7 @@ const routes: Route[] = [
   { method: "POST", pattern: new RegExp(`^/v1/flights/${FLIGHT_ID}/refresh$`), handler: refreshFlight },
   { method: "DELETE", pattern: new RegExp(`^/v1/flights/${FLIGHT_ID}$`), handler: removeFlight },
   { method: "POST", pattern: /^\/v1\/devices$/, handler: registerDevice },
+  { method: "POST", pattern: /^\/v1\/native-errors$/, handler: nativeError },
   { method: "POST", pattern: new RegExp(`^/v1/flights/${FLIGHT_ID}/live-activity$`), handler: registerLiveActivity },
   { method: "DELETE", pattern: new RegExp(`^/v1/flights/${FLIGHT_ID}/live-activity$`), handler: removeLiveActivity },
   { method: "GET", pattern: /^\/v1\/relay\/requests$/, handler: relayRequests },

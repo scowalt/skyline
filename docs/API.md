@@ -14,6 +14,23 @@ Every `/v1/*` request needs `Authorization: Bearer <SKYLINE_API_TOKEN>`.
 Missing or wrong tokens get `401 {"error":"unauthorized"}`. Errors always look
 like `{"error": "<code>", "message": "<human text>"}` (`message` optional).
 
+## Native error reports
+
+The iPhone app and widget use the public Worker while away from home. Like other
+`/v1` routes, `POST /v1/native-errors` accepts the existing shared bearer token.
+The token identifies Skyline clients as a group. Revoking one client requires
+rotating the token for all clients. This route cannot read or write flight data.
+
+Send `application/json` with exactly the fields in [this example](../fixtures/native-error.json),
+at most 256 bytes. `platform` is `ios`. `build` is the app's `CFBundleVersion`,
+one to three dot-separated numbers with up to 12 digits in the first and 10 in
+each of the others. The [accepted codes](../worker/src/nativeErrors.ts) select
+fixed messages. An invalid report returns `400 invalid_request`.
+
+`204` acknowledges receipt, not delivery. The app and Worker each suppress repeats
+of a code for 15 minutes in memory, per process or Worker instance. The Worker sends
+no request details to PostHog and skips delivery if error tracking is off.
+
 ## Types
 
 ### `EventTimes`
