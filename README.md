@@ -26,6 +26,10 @@ cd worker && bun install && bun run typecheck && bun test
 `docs/API.md` is the contract between the app and the Worker. Both test suites
 load the vectors in `fixtures/`.
 
+On an Apple silicon Mac with Xcode 27, run `scripts/test-native-errors` to replay
+pending edit, registration, and decode failures. It creates a disposable iPhone
+simulator, uses a fake server, and intercepts requests before they leave the app.
+
 ## Simulator
 
 `scripts/sim` builds on Linux and runs the app in a simulator on a Mac over SSH

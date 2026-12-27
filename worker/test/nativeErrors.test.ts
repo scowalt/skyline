@@ -22,9 +22,20 @@ test("an authenticated iPhone report sends only the fixed exception and two buil
     body: JSON.stringify(report),
   });
   const pending: Promise<unknown>[] = [];
-  const response = await handleRequest(request, { ...harness.context(), waitUntil: (work) => pending.push(work) });
+  const outbound: RequestInit[] = [];
+  const response = await handleRequest(request, {
+    ...harness.context(),
+    fetch: (url, init) => {
+      outbound.push(init);
+      return harness.network.fetch(url, init);
+    },
+    waitUntil: (work) => pending.push(work),
+  });
   expect(response.status).toBe(204);
+  expect(pending).toHaveLength(1);
   await Promise.all(pending);
+  expect(outbound[0]?.redirect).toBe("manual");
+  expect(outbound[0]?.signal).toBeDefined();
   expect(harness.network.requests).toHaveLength(1);
   const [event] = harness.network.requests;
   expect(event?.url.href).toBe("https://posthog.test/i/v0/e/");
