@@ -115,6 +115,14 @@ describe("while D1 exports the database for its daily backup", () => {
 });
 
 describe("a D1 failure that is not an export", () => {
+  test("a failed relay heartbeat check reports once and rejects the background tick after the poller beat", async () => {
+    const db = new D1Shim();
+    db.sqlite.run("ALTER TABLE relay_heartbeat RENAME TO relay_heartbeat_gone");
+    await expect(cronTick(db)).rejects.toThrow("no such table: relay_heartbeat");
+    expect(heartbeats()).toEqual(["/heartbeat/skyline/poller?every=15m"]);
+    expect(errorReports()).toEqual(["Could not check the relay heartbeat"]);
+  });
+
   test("is reported at once", async () => {
     const db = new D1Shim();
     db.sqlite.run("ALTER TABLE relay_heartbeat RENAME TO relay_heartbeat_gone");

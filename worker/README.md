@@ -111,11 +111,13 @@ database that applies `migrations/*.sql`, with a fake relay, adsb.lol and APNs.
    `~/.config/skyline/relay.env`:
 
    ```bash
-   cp relay/relay.ts relay/delta.py relay/united_schedule.py relay/southwest_schedule.py ~/.local/share/skyline-relay/
+   cp relay/relay.ts relay/reporting.ts relay/delta.py relay/united_schedule.py relay/southwest_schedule.py ~/.local/share/skyline-relay/
    systemctl --user restart skyline-relay
    journalctl --user -u skyline-relay -f
    ```
 
+   To report relay poll and delivery failures, give the relay the same optional
+   `ERROR_TRACKING_HOST` and `ERROR_TRACKING_KEY` as the Worker. It runs without them.
    `SKYLINE_WORKER_URL` overrides the Worker it polls. The unit's `PATH` must
    include `~/.local/bin` (for `stealthfox`) and `uv`, which `stealthfox` runs.
 
@@ -129,6 +131,13 @@ The Worker reports to Scott's alerts router at `ALERTS_URL`
 | --- | --- |
 | `ERROR_TRACKING_HOST`, `ERROR_TRACKING_KEY` | PostHog error tracking. A request that fails with `500` or a cron tick that throws sends a `$exception` event with `$lib` `skyline-worker` to PostHog project 308110, which Skyline shares with Shipline and Steam Value. Its **Error issues to alerts router** destination raises each new issue as a P3 alert keyed `posthog:skyline:<issue id>`. |
 | `ALERTS_HEARTBEAT_TOKEN` | The router token of source `skyline`. After each cron tick that finishes, the Worker posts heartbeat `skyline/poller` (every 15 minutes). When the relay has polled in the last three minutes, it also posts `skyline/relay` (every 30 minutes). A silent job raises `heartbeat:skyline/<job>` at P2 after its interval plus 10 minutes. |
+
+The Worker also reports failed flight polls that it defers, flight lookups that
+return `502`, and failed database checks for the relay heartbeat. The relay
+reports failures getting work or delivering results, except for the Worker's own
+`500` errors. These reports use fixed descriptions without flight or request
+information, at most once per failure type per 15 minutes in each Worker isolate
+or relay process. Ordinary polling retries and unsupported airlines stay quiet.
 
 Without a secret, that report is off and the Worker runs as before. Set them
 with the Cloudflare API or `bunx wrangler secret put <name>`.

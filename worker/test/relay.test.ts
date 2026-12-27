@@ -1,6 +1,35 @@
 import { describe, expect, test } from "bun:test";
 import { deltaFlightStats, flightStatsLegRefs, isAllowedFetchUrl, trimFlightStatsLeg } from "../relay/relay";
 
+test("relay polls and failed deliveries report once each without duplicating Worker errors or changing backoff", () => {
+  const result = Bun.spawnSync([process.execPath, "--preload", "./test/support/relayOffline.ts", "relay/relay.ts"], {
+    cwd: `${import.meta.dir}/..`,
+    env: {
+      SKYLINE_WORKER_URL: "https://worker.test",
+      SKYLINE_API_TOKEN: "private-test-value",
+      ERROR_TRACKING_HOST: "https://capture.test",
+      ERROR_TRACKING_KEY: "example",
+    },
+    timeout: 5000,
+  });
+  expect(result.exitCode).toBe(0);
+  const { reports, delays, deliveries } = JSON.parse(result.stdout.toString());
+  expect(delays).toEqual([15000, 15000, 15000, 15000]);
+  expect(deliveries).toBe(2);
+  expect(reports).toHaveLength(2);
+  expect(reports[0].properties.$exception_list[0].type).toBe("RelayPollFailed");
+  expect(reports[1].properties.$exception_list[0].type).toBe("RelayDeliveryFailed");
+  for (const report of reports) {
+    expect(report.event).toBe("$exception");
+    expect(report.properties.$lib).toBe("skyline-worker");
+    expect(report.properties.handler).toBe("relay");
+    expect(report.properties.$exception_list[0].mechanism.handled).toBe(true);
+  }
+  for (const text of ["private", "WN123", "2026-12-01", "worker.test", "authorization", "/v1/"]) {
+    expect(JSON.stringify(reports)).not.toContain(text);
+  }
+});
+
 describe("FlightStats relay helpers", () => {
   test("extracts every leg matching the requested date, including single-digit months and days", () => {
     const body = JSON.stringify({

@@ -1,6 +1,8 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import type { Env } from "../src/context";
 import { reportError } from "../src/errorTracking";
+import { handleRequest } from "../src/router";
+import { ua123 } from "./support/airline";
 import { API_TOKEN, Harness } from "./support/harness";
 import type { RecordedRequest } from "./support/network";
 
@@ -38,6 +40,7 @@ interface ExceptionEvent {
     $lib: string;
     handler: string;
     transaction: string;
+    failure?: string;
     $exception_list: { type: string; value: string; mechanism: { type: string; handled: boolean; synthetic: boolean } }[];
   };
 }
@@ -91,6 +94,97 @@ describe("poller and relay heartbeats", () => {
     harness.network.on("POST", /^https:\/\/alerts\.test\//, () => new Response("{}", { status: 503 }));
     await harness.cron();
     expect(heartbeats(harness)).toHaveLength(2);
+  });
+});
+
+describe("handled failures", () => {
+  test("a per-flight database failure reports once without changing deferrals or heartbeats", async () => {
+    const harness = await alertingHarness();
+    const flight = await harness.addFlight({ force: true, notes: "private notes" });
+    harness.advanceTo("2026-11-30T12:30:00Z");
+    const prepare = harness.db.prepare.bind(harness.db);
+    spyOn(harness.db, "prepare").mockImplementation((sql) => {
+      if (sql.includes("FROM airline_fetches")) throw new Error(`D1_ERROR: connection lost for ${flight.id} UA123`);
+      return prepare(sql);
+    });
+    await harness.cron();
+    const rows = harness.db.sqlite.query("SELECT next_poll_at FROM flights").all();
+    expect(rows).toEqual([{ next_poll_at: harness.now + 1800 }]);
+    expect(heartbeats(harness)).toHaveLength(2);
+    const reports = exceptions(harness);
+    expect(reports).toHaveLength(1);
+    expect(reports[0]?.properties.failure).toBe("database");
+    expect(reports[0]?.properties.$exception_list).toEqual([
+      {
+        type: "FlightPollFailed",
+        value: "Could not poll a flight; deferred for 30 minutes",
+        mechanism: { type: "scheduled", handled: true, synthetic: true },
+      },
+    ]);
+    expect(reports[0]?.properties.$lib).toBe("skyline-worker");
+    expect(reports[0]?.event).toBe("$exception");
+    for (const value of [flight.id, "UA123", "private notes", "connection lost", "2026-12-01", API_TOKEN, HEARTBEAT_TOKEN]) {
+      expect(JSON.stringify(reports)).not.toContain(value);
+    }
+    harness.db.sqlite.run("UPDATE flights SET next_poll_at = ?", [harness.now]);
+    await harness.cron();
+    expect(exceptions(harness)).toHaveLength(1);
+  });
+
+  test("an offline relay and a forced unsupported flight keep their normal retries without reporting", async () => {
+    const harness = await alertingHarness();
+    harness.setLeg(ua123());
+    await harness.addFlight();
+    await harness.addFlight({ ident: "B6400", force: true });
+    harness.relayDown = true;
+    harness.advanceTo("2026-12-01T16:00:00Z");
+    await harness.cron();
+    expect(harness.db.sqlite.query("SELECT next_poll_at FROM flights ORDER BY ident").all()).toEqual([
+      { next_poll_at: harness.now + 1800 },
+      { next_poll_at: harness.now + 300 },
+    ]);
+    expect(heartbeats(harness)).toHaveLength(1);
+    expect(exceptions(harness)).toEqual([]);
+  });
+
+  test("search and refresh still return 502 when reporting is disabled or fails, without leaking either URL", async () => {
+    const harness = await alertingHarness({});
+    harness.setLeg(ua123());
+    const { id } = await harness.addFlight();
+    harness.relayDown = true;
+    harness.advanceTo("2026-11-30T13:00:00Z");
+    const path = "/v1/flights/search?ident=UA123&date=2026-12-01&extra=private";
+    const search = () => harness.request("GET", path);
+    expect((await search()).status).toBe(502);
+    expect(exceptions(harness)).toEqual([]);
+    Object.assign(harness.env, ALERTING);
+    const delivery = Promise.withResolvers<Response>();
+    harness.network.on("POST", /^https:\/\/posthog\.test\//, () => delivery.promise);
+    const pending: Promise<unknown>[] = [];
+    const request = new Request(`https://skyline.test${path}`, {
+      headers: { authorization: `Bearer ${API_TOKEN}` },
+    });
+    const response = await handleRequest(request, { ...harness.context(), waitUntil: (work) => pending.push(work) });
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ error: "upstream_unavailable", message: "The airline did not answer. Try again shortly." });
+    expect(pending).toHaveLength(1);
+    delivery.reject(new Error("offline"));
+    await Promise.all(pending);
+    expect((await search()).status).toBe(502);
+    expect(exceptions(harness)).toHaveLength(1);
+    harness.advanceTo("2026-11-30T13:15:00Z");
+    expect((await harness.request("POST", `/v1/flights/${id}/refresh`)).status).toBe(502);
+    const reports = exceptions(harness);
+    expect(reports).toHaveLength(2);
+    for (const report of reports) {
+      expect(report.properties.$exception_list[0]?.type).toBe("FlightLookupUnavailable");
+      expect(report.properties.$exception_list[0]?.mechanism.handled).toBe(true);
+      expect(report.properties.handler).toBe("fetch");
+      expect(report.properties.$lib).toBe("skyline-worker");
+    }
+    for (const value of [id, "UA123", "private", "2026-12-01", API_TOKEN, "skyline.test", "/v1/", "authorization"]) {
+      expect(JSON.stringify(reports)).not.toContain(value);
+    }
   });
 });
 
