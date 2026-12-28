@@ -169,6 +169,52 @@ private let sampleLayout = AirportLayout(
     #expect(plan.missingKinds.contains(.security))
 }
 
+@Test(arguments: ["3", nil] as [String?])
+func ordK6ExcludesBundledTerminalFiveSecurity(terminal: String?) {
+    let now = Date()
+    var status = SampleFlights.delayedInbound(now: now).status!
+    status.origin = SampleAirports.ord
+    status.origin.gate = "K6"
+    status.origin.terminal = terminal
+
+    let plan = Wayfinding.plan(for: status, userLocation: nil, at: now)!
+    #expect(plan.primary?.poi.title == "Gate K6")
+    #expect(plan.items.filter { $0.poi.kind == .security }.map(\.poi.title) == [])
+    #expect(plan.missingKinds.contains(.security))
+}
+
+@Test(arguments: [
+    ("B14", "Security Checkpoint 2"), ("C10", "Terminal 1 Security"),
+    ("E1", "Security Checkpoint 5"), ("F2", "T2 Security Checkpoint"),
+    ("G2", "Security Checkpoint 6"), ("H4", "Security Checkpoint 7 - Terminal 3"),
+    ("Gate k-6", "Terminal 3 Security Checkpoint"), ("L5", "Security Checkpoint 9"),
+])
+func ordGateOnlyAcceptsMatchingMapKitSecurity(gate: String, title: String) throws {
+    let now = Date()
+    var status = SampleFlights.delayedInbound(now: now).status!
+    status.origin = SampleAirports.ord
+    status.origin.gate = gate
+    let point = try #require(AirportLayoutStore.layout(for: "ORD")?.gate(matching: gate)?.coordinate)
+    let candidates = [
+        "Security Checkpoint", "Security Checkpoint 10", "Terminal 5 Security",
+        "Terminal 3 Security Checkpoint 10", "Terminal 3", title,
+    ].map {
+        AirportPOI(id: $0, kind: .security, title: $0, coordinate: point, source: .mapKit)
+    }
+    let plan = Wayfinding.plan(for: status, userLocation: nil, at: now, extraPOIs: candidates)!
+    #expect(plan.items.filter { $0.poi.kind == .security }.map(\.poi.title) == [title])
+}
+
+@Test func ordMGatesKeepBundledTerminalFiveSecurity() {
+    let now = Date()
+    var status = SampleFlights.delayedInbound(now: now).status!
+    status.origin = SampleAirports.ord
+    status.origin.gate = "M10"
+    let plan = Wayfinding.plan(for: status, userLocation: nil, at: now)!
+    let titles = plan.items.filter { $0.poi.kind == .security }.map(\.poi.title)
+    #expect(Set(titles) == ["Security Checkpoint 10", "Security Checkpoint 11"])
+}
+
 @Test func wayfindingAnchorsSecurityToDepartureGateNotUserLocation() {
     let now = Date()
     var status = SampleFlights.delayedInbound(now: now).status!
