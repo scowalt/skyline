@@ -314,9 +314,12 @@ describe("live activities", () => {
   test("an unchanged status sends no update", async () => {
     const { harness, flightId } = await trackedFlight({ startToken: false });
     await harness.request("POST", `/v1/flights/${flightId}/live-activity`, { device_id: "phone", push_token: "la-token" });
-    harness.network.clear();
     harness.advanceTo("2026-11-30T18:30:00Z");
     await harness.tick();
+    harness.network.clear();
+    harness.advanceTo("2026-11-30T19:00:00Z");
+    await harness.tick();
+    expect(harness.relayFetches).toContain("UA456:2026-12-01");
     expect(activityPushes(harness)).toEqual([]);
   });
 
@@ -468,6 +471,22 @@ describe("polling", () => {
     await harness.tick();
     expect(harness.relayFetches).toEqual([]);
     expect(storedFlight(harness, flightId)?.next_poll_at).toBe(at(TWO_HOURS_OUT) + 300);
+  });
+
+  test("a flight more than three hours out picks up its inbound plane's new times", async () => {
+    const { harness } = await trackedFlight();
+    harness.advanceTo("2026-12-01T13:00:00Z");
+    await harness.tick();
+    expect((await harness.listFlights())[0]?.inbound?.times.in.estimated).toBeNull();
+
+    harness.setLeg(
+      ua456({ actualOut: "2026-12-01T14:15:00Z", actualOff: "2026-12-01T14:25:00Z", estimatedIn: "2026-12-01T16:29:00Z" }),
+    );
+    harness.advanceTo("2026-12-01T14:30:00Z");
+    await harness.tick();
+    const [flight] = await harness.listFlights();
+    expect(flight?.inbound?.times.out.actual).toBe("2026-12-01T14:15:00Z");
+    expect(flight?.inbound?.times.in.estimated).toBe("2026-12-01T16:29:00Z");
   });
 
   test("an airborne flight also fetches its position", async () => {

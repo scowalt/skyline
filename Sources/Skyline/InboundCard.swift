@@ -24,7 +24,7 @@ struct InboundCard: View {
 
             HStack(spacing: 12) {
                 HStack(spacing: 4) {
-                    Text("Lands \(inbound.destination.code)")
+                    Text("At \(inbound.destination.code) gate")
                         .foregroundStyle(CockpitTheme.muted)
                     Text(departure.time(inbound.arrival))
                         .fontWeight(.bold)

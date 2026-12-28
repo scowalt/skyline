@@ -36,8 +36,9 @@ export function resolvedPollDecision(
   const untilDeparture = departureAt(status) - now;
   if (untilDeparture > GATE_WATCH_WINDOW) return poll(Math.min(6 * HOUR, untilDeparture - GATE_WATCH_WINDOW));
   if (untilDeparture > DAY) return poll(Math.min(HOUR, untilDeparture - DAY));
-  if (untilDeparture > 3 * HOUR) return poll(Math.min(30 * MINUTE, untilDeparture - 3 * HOUR));
-  return poll(FAST_POLL, inboundStillFlying(status, inbound));
+  const includeInbound = inboundStillFlying(status, inbound);
+  if (untilDeparture > 3 * HOUR) return poll(Math.min(30 * MINUTE, untilDeparture - 3 * HOUR), includeInbound);
+  return poll(FAST_POLL, includeInbound);
 }
 
 export function unresolvedPollDecision(flightDate: string, now: UnixSeconds): PollDecision {

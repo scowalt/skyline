@@ -31,10 +31,10 @@ public enum PollSchedule {
         if untilDeparture > farWindow {
             return .poll(after: min(watchInterval, untilDeparture - farWindow), includeInbound: false)
         }
-        if untilDeparture > activeWindow {
-            return .poll(after: min(nearInterval, untilDeparture - activeWindow), includeInbound: false)
-        }
         let inboundPending = status.inboundFAFlightID != nil && inbound?.times.gateArrival.actual == nil
+        if untilDeparture > activeWindow {
+            return .poll(after: min(nearInterval, untilDeparture - activeWindow), includeInbound: inboundPending)
+        }
         return .poll(after: activeInterval, includeInbound: inboundPending)
     }
 
