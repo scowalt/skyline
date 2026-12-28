@@ -7,9 +7,16 @@ enum PassengerSecurity: Equatable {
     case terminal(String)
     case unknown
 
+    // Passenger screening serves all gates, including where Apple Maps only
+    // names the entrance “Security Checkpoint” and gives no terminal.
+    private static let sharedScreening: Set<String> = [
+        "AUS", "BNA", "CLT", "CVG", "DAL", "DEN", "IAD", "IND",
+        "JAX", "MCI", "MSY", "PDX", "PIT", "SEA", "SLC", "SNA",
+    ]
+
     init(_ endpoint: Endpoint) {
         let code = endpoint.code.uppercased()
-        if ["AUS", "DEN", "PDX", "SEA"].contains(code) {
+        if Self.sharedScreening.contains(code) {
             self = .shared
             return
         }
