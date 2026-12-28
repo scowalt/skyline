@@ -91,6 +91,25 @@ func sharedSecurityRemainsAvailable(code: String, gate: String) throws {
     #expect(!security(plan).isEmpty)
 }
 
+@Test(arguments: [
+    ("JAX", point(30.492469, -81.687813), point(30.4915848, -81.6852618)),
+    ("CVG", point(39.048801, -84.667801), point(39.054947, -84.6561648)),
+], ["A1", nil] as [String?])
+func sharedPassengerCheckpointNeedsNoTerminalLabel(
+    _ sample: (String, GeoPoint, GeoPoint), gate: String?
+) throws {
+    let (code, airport, entrance) = sample
+    let now = Date()
+    var status = try #require(SampleFlights.delayedInbound(now: now).status)
+    status.origin = Endpoint(code: code, name: code, coordinate: airport, gate: gate)
+    let checkpoint = mapKitSecurity("Security Checkpoint", at: entrance)
+    let plan = try #require(Wayfinding.plan(
+        for: status, userLocation: nil, at: now,
+        extraPOIs: [mapKitSecurity("Security Exit", at: airport), checkpoint]
+    ))
+    #expect(security(plan) == [checkpoint])
+}
+
 @Test func mapKitRanksEligibleCheckpointsByDistance() throws {
     let far = mapKitSecurity("Terminal 4 Security Checkpoint", at: point(33.4358, -111.9998))
     let near = mapKitSecurity("T4 Security", at: phxA24)
