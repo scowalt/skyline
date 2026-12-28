@@ -6280,31 +6280,29 @@
         "name": "Security Checkpoint",
         "lat": 42.36146,
         "lon": -71.01909,
-        "level": 2
+        "level": 2,
+        "terminal": "B"
       },
       {
         "name": "Security Checkpoint",
         "lat": 42.36229,
         "lon": -71.01775,
-        "level": 2
+        "level": 2,
+        "terminal": "B"
       },
       {
         "name": "Security Checkpoint",
         "lat": 42.36427,
         "lon": -71.02094,
-        "level": 2
+        "level": 2,
+        "terminal": "A"
       },
       {
         "name": "Security Checkpoint",
         "lat": 42.36453,
         "lon": -71.02154,
-        "level": 2
-      },
-      {
-        "name": "Security Exit",
-        "lat": 42.36114,
-        "lon": -71.01879,
-        "level": 2
+        "level": 2,
+        "terminal": "A"
       }
     ],
     "lounges": [
@@ -13023,12 +13021,14 @@
       {
         "name": "North Security Checkpoint",
         "lat": 38.85495,
-        "lon": -77.04384
+        "lon": -77.04384,
+        "terminal": "2"
       },
       {
         "name": "South Security Checkpoint",
         "lat": 38.8523,
-        "lon": -77.04275
+        "lon": -77.04275,
+        "terminal": "2"
       }
     ],
     "lounges": [
@@ -21817,13 +21817,15 @@
         "name": "Security Checkpoint E33",
         "lat": 32.88833,
         "lon": -97.03737,
-        "level": 1
+        "level": 1,
+        "terminal": "E"
       },
       {
         "name": "Security Checkpoint E8",
         "lat": 32.89228,
         "lon": -97.03693,
-        "level": 1
+        "level": 1,
+        "terminal": "E"
       }
     ],
     "lounges": [
@@ -26731,13 +26733,15 @@
         "name": "Security Checkpoint",
         "lat": 42.22509,
         "lon": -83.34879,
-        "level": 1
+        "level": 1,
+        "terminal": "EVANS"
       },
       {
         "name": "Security Checkpoint",
         "lat": 42.22648,
         "lon": -83.34776,
-        "level": 1
+        "level": 1,
+        "terminal": "EVANS"
       }
     ],
     "lounges": [
@@ -31204,23 +31208,7 @@
         "level": 0
       }
     ],
-    "security": [
-      {
-        "name": "Security Checkpoint",
-        "lat": 21.32995,
-        "lon": -157.91428
-      },
-      {
-        "name": "Security Checkpoint",
-        "lat": 21.33092,
-        "lon": -157.90986
-      },
-      {
-        "name": "Security Checkpoint",
-        "lat": 21.33153,
-        "lon": -157.91073
-      }
-    ],
+    "security": [],
     "lounges": [
       {
         "name": "USO Lounge",
@@ -49099,7 +49087,8 @@
         "name": "TSA",
         "lat": 33.94301,
         "lon": -118.40911,
-        "level": 4
+        "level": 4,
+        "terminal": "B"
       }
     ],
     "lounges": [
@@ -68134,13 +68123,15 @@
         "name": "Security Checkpoint 10",
         "lat": 41.97474,
         "lon": -87.89098,
-        "level": 1
+        "level": 1,
+        "terminal": "5"
       },
       {
         "name": "Security Checkpoint 11",
         "lat": 41.97416,
         "lon": -87.8894,
-        "level": 1
+        "level": 1,
+        "terminal": "5"
       }
     ],
     "lounges": [
@@ -98918,19 +98909,22 @@
         "name": "TSA Checkpoint",
         "lat": 32.73159,
         "lon": -117.19438,
-        "level": 1
+        "level": 1,
+        "terminal": "1"
       },
       {
         "name": "TSA Checkpoint",
         "lat": 32.73193,
         "lon": -117.20106,
-        "level": 1
+        "level": 1,
+        "terminal": "2"
       },
       {
         "name": "TSA Checkpoint",
         "lat": 32.73197,
         "lon": -117.20442,
-        "level": 1
+        "level": 1,
+        "terminal": "2"
       }
     ],
     "lounges": [
@@ -105521,37 +105515,43 @@
         "name": "Checkpoint A",
         "lat": 37.61437,
         "lon": -122.38873,
-        "level": 2
+        "level": 2,
+        "terminal": "I"
       },
       {
         "name": "Checkpoint B",
         "lat": 37.61429,
         "lon": -122.38572,
-        "level": 1
+        "level": 1,
+        "terminal": "1"
       },
       {
         "name": "Checkpoint D",
         "lat": 37.61702,
         "lon": -122.38315,
-        "level": 1
+        "level": 1,
+        "terminal": "2"
       },
       {
         "name": "Checkpoint F1",
         "lat": 37.61827,
         "lon": -122.38653,
-        "level": 1
+        "level": 1,
+        "terminal": "3"
       },
       {
         "name": "Checkpoint G",
         "lat": 37.6168,
         "lon": -122.3898,
-        "level": 2
+        "level": 2,
+        "terminal": "I"
       },
       {
         "name": "Security Checkpoint",
         "lat": 37.61419,
         "lon": -122.38567,
-        "level": 2
+        "level": 2,
+        "terminal": "1"
       }
     ],
     "lounges": [
@@ -108626,13 +108626,15 @@
       {
         "name": "Terminal A Security Checkpoint",
         "lat": 37.36955,
-        "lon": -121.92948
+        "lon": -121.92948,
+        "terminal": "A"
       },
       {
         "name": "Terminal B checkpoint",
         "lat": 37.36514,
         "lon": -121.92461,
-        "level": 1
+        "level": 1,
+        "terminal": "B"
       }
     ],
     "lounges": [

@@ -2,6 +2,9 @@
 """Fetch airport gates, security, lounges, baggage claims, and indoor corridors
 from OpenStreetMap's /api/0.6/map.json endpoint for the 30 US hubs in Core/lounges.json,
 write Core/airport-wayfinding.json, and generate Core/Sources/SkylineCore/AirportWayfindingData.swift.
+
+Usage: fetch-airport-wayfinding [CODE ...]   refresh all hubs, or only the given ones
+       fetch-airport-wayfinding --offline    rebuild both files from the bundled JSON, no network
 """
 import json
 import math
@@ -19,6 +22,66 @@ OUT_SWIFT = ROOT / "Core/Sources/SkylineCore/AirportWayfindingData.swift"
 # ~1.7 km half-box around airport center (covers terminals/concourses while staying within OSM 0.6 node limit).
 LAT_PAD = 0.015
 LON_PAD = 0.020
+
+# Passenger checkpoints audited by hand: airport -> {(lat, lon): terminal}. OSM tags exit lanes and
+# vehicle gates as security too, so any point not listed here is dropped. The terminal is None where
+# the airport's checkpoints serve every gate.
+VERIFIED_CHECKPOINTS = {
+    "AUS": {
+        (30.20241, -97.66552): None,
+        (30.20213, -97.66651): None,
+        (30.20205, -97.6674): None,
+        (30.20233, -97.66864): None,
+    },
+    "BOS": {
+        (42.36146, -71.01909): "B",
+        (42.36229, -71.01775): "B",
+        (42.36427, -71.02094): "A",
+        (42.36453, -71.02154): "A",
+    },
+    "DCA": {(38.85495, -77.04384): "2", (38.8523, -77.04275): "2"},
+    "DEN": {(39.85176, -104.68129): None},
+    "DFW": {(32.88833, -97.03737): "E", (32.89228, -97.03693): "E"},
+    "DTW": {(42.22509, -83.34879): "EVANS", (42.22648, -83.34776): "EVANS"},
+    "LAX": {(33.94301, -118.40911): "B"},
+    "ORD": {(41.97474, -87.89098): "5", (41.97416, -87.8894): "5"},
+    "PDX": {(45.58871, -122.59482): None, (45.58994, -122.59379): None},
+    "SAN": {
+        (32.73159, -117.19438): "1",
+        (32.73193, -117.20106): "2",
+        (32.73197, -117.20442): "2",
+    },
+    "SEA": {
+        (47.44362, -122.30282): None,
+        (47.44435, -122.30226): None,
+        (47.44512, -122.30098): None,
+    },
+    "SFO": {
+        (37.61437, -122.38873): "I",
+        (37.61429, -122.38572): "1",
+        (37.61702, -122.38315): "2",
+        (37.61827, -122.38653): "3",
+        (37.6168, -122.3898): "I",
+        (37.61419, -122.38567): "1",
+    },
+    "SJC": {(37.36955, -121.92948): "A", (37.36514, -121.92461): "B"},
+}
+
+
+def curate_security(code, points):
+    verified = VERIFIED_CHECKPOINTS.get(code, {})
+    kept = []
+    for point in points:
+        key = (point["lat"], point["lon"])
+        if key not in verified or "exit" in point["name"].lower():
+            print(f"{code}: dropped unverified security point {point['name']!r} at {key}", file=sys.stderr)
+            continue
+        base = {k: v for k, v in point.items() if k != "terminal"}
+        terminal = verified[key]
+        kept.append({**base, "terminal": terminal} if terminal else base)
+    for key in verified.keys() - {(p["lat"], p["lon"]) for p in kept}:
+        print(f"{code}: verified checkpoint at {key} is missing; re-audit it", file=sys.stderr)
+    return kept
 
 
 def load_hub_coords():
@@ -265,7 +328,7 @@ def fetch_airport(code, lat, lon):
     return {
         "code": code,
         "gates": [gates[k] for k in sorted(gates.keys())],
-        "security": dedup(security),
+        "security": dedup(curate_security(code, security)),
         "lounges": dedup(lounges),
         "baggage": dedup(baggage),
         "nodes": graph_nodes,
@@ -286,13 +349,28 @@ def write_swift(airports):
     OUT_SWIFT.write_text(swift)
 
 
+def write_outputs(results):
+    ordered = [results[c] for c in sorted(results)]
+    OUT_JSON.write_text(json.dumps(ordered, indent=2) + "\n")
+    write_swift(ordered)
+    print(f"Wrote {len(ordered)} airports ({OUT_SWIFT.stat().st_size // 1024} KB Swift)")
+
+
+def load_bundled():
+    airports = json.loads(OUT_JSON.read_text())
+    return {a["code"]: {**a, "security": curate_security(a["code"], a["security"])} for a in airports}
+
+
 def main():
+    if sys.argv[1:] == ["--offline"]:
+        write_outputs(load_bundled())
+        return
+
     coords = load_hub_coords()
     existing = {}
     if OUT_JSON.exists():
         try:
-            for item in json.loads(OUT_JSON.read_text()):
-                existing[item["code"]] = item
+            existing = load_bundled()
         except Exception:
             pass
 
@@ -317,10 +395,7 @@ def main():
         except Exception as exc:
             print(f"{code}: FAILED ({exc})", file=sys.stderr, flush=True)
 
-    ordered = [results[c] for c in sorted(results.keys())]
-    OUT_JSON.write_text(json.dumps(ordered, indent=2) + "\n")
-    write_swift(ordered)
-    print(f"Wrote {len(ordered)} airports ({OUT_SWIFT.stat().st_size // 1024} KB Swift)")
+    write_outputs(results)
 
 
 if __name__ == "__main__":
