@@ -216,6 +216,120 @@
     }
   },
   {
+    "name": "twelve hours out polls the inbound leg",
+    "now": "2026-12-01T06:00:00Z",
+    "flight_date": "2026-12-01",
+    "cancelled": false,
+    "diverted": false,
+    "times": {
+      "out": {
+        "scheduled": "2026-12-01T18:00:00Z",
+        "estimated": null,
+        "actual": null
+      },
+      "off": {
+        "scheduled": "2026-12-01T18:15:00Z",
+        "estimated": null,
+        "actual": null
+      },
+      "on": {
+        "scheduled": "2026-12-01T20:45:00Z",
+        "estimated": null,
+        "actual": null
+      },
+      "in": {
+        "scheduled": "2026-12-01T21:00:00Z",
+        "estimated": null,
+        "actual": null
+      }
+    },
+    "boarding": null,
+    "inbound": {
+      "arrived": false
+    },
+    "phase": "scheduled",
+    "poll": {
+      "after_seconds": 1800,
+      "include_inbound": true
+    }
+  },
+  {
+    "name": "four hours out once the inbound has arrived",
+    "now": "2026-12-01T14:00:00Z",
+    "flight_date": "2026-12-01",
+    "cancelled": false,
+    "diverted": false,
+    "times": {
+      "out": {
+        "scheduled": "2026-12-01T18:00:00Z",
+        "estimated": null,
+        "actual": null
+      },
+      "off": {
+        "scheduled": "2026-12-01T18:15:00Z",
+        "estimated": null,
+        "actual": null
+      },
+      "on": {
+        "scheduled": "2026-12-01T20:45:00Z",
+        "estimated": null,
+        "actual": null
+      },
+      "in": {
+        "scheduled": "2026-12-01T21:00:00Z",
+        "estimated": null,
+        "actual": null
+      }
+    },
+    "boarding": null,
+    "inbound": {
+      "arrived": true
+    },
+    "phase": "scheduled",
+    "poll": {
+      "after_seconds": 1800,
+      "include_inbound": false
+    }
+  },
+  {
+    "name": "twenty-five hours out leaves the inbound leg alone",
+    "now": "2026-11-30T17:00:00Z",
+    "flight_date": "2026-12-01",
+    "cancelled": false,
+    "diverted": false,
+    "times": {
+      "out": {
+        "scheduled": "2026-12-01T18:00:00Z",
+        "estimated": null,
+        "actual": null
+      },
+      "off": {
+        "scheduled": "2026-12-01T18:15:00Z",
+        "estimated": null,
+        "actual": null
+      },
+      "on": {
+        "scheduled": "2026-12-01T20:45:00Z",
+        "estimated": null,
+        "actual": null
+      },
+      "in": {
+        "scheduled": "2026-12-01T21:00:00Z",
+        "estimated": null,
+        "actual": null
+      }
+    },
+    "boarding": null,
+    "inbound": {
+      "arrived": false
+    },
+    "phase": "scheduled",
+    "poll": {
+      "after_seconds": 3600,
+      "include_inbound": false
+    }
+  },
+  {
     "name": "two hours out polls the inbound leg",
     "now": "2026-12-01T16:00:00Z",
     "flight_date": "2026-12-01",
