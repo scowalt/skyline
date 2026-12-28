@@ -46,7 +46,7 @@ To keep airline traffic low, the Worker cron runs every 5 minutes and only polls
 - `< 3h` before departure through gate arrival: every **5 minutes**
 - `> 30m` after gate arrival, an hour after a landed flight was due at the gate, or cancelled: stop polling (`archived`)
 
-From 24h before departure, each poll also refreshes the inbound leg when `inbound_fa_flight_id` is present, until the leg has an actual gate arrival. Southwest's source never reports one, so its inbound legs refresh until the flight itself lands or is archived.
+From 24h before departure, each poll also refreshes the inbound leg when `inbound_fa_flight_id` is present, until the leg has an actual gate arrival. Southwest's source never reports one, so its inbound legs refresh until the flight itself takes off or is archived.
 
 ## 3. Worker REST API (ScoBot & iOS)
 
