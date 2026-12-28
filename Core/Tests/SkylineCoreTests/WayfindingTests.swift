@@ -111,7 +111,6 @@ private let sampleLayout = AirportLayout(
 @Test func wayfindingPlanBuildsDepartureAndArrivalItems() {
     let now = Date()
     var departing = SampleFlights.delayedInbound(now: now).status! // SFO -> ORD
-    departing.origin.terminal = "2" // SFO Centurion Lounge is in T2 in lounges.json
     let userAtSFO = GeoPoint(latitude: 37.6165, longitude: -122.3880)
 
     let plan = Wayfinding.plan(for: departing, userLocation: userAtSFO, at: now, layout: sampleLayout)!
@@ -120,8 +119,12 @@ private let sampleLayout = AirportLayout(
     #expect(plan.primary?.poi.title == "Gate F14")
     #expect(plan.primary?.walk?.method == .corridorGraph)
     #expect(plan.items.contains { $0.poi.kind == .security })
-    #expect(plan.items.contains { $0.poi.kind == .lounge && $0.poi.title.contains("Centurion") })
     #expect(plan.items.contains { $0.poi.kind == .gate })
+
+    departing.origin.terminal = "2" // The lounge is in T2, but F14 and its checkpoint are in T3.
+    let conflicting = Wayfinding.plan(for: departing, userLocation: userAtSFO, at: now, layout: sampleLayout)!
+    #expect(conflicting.items.contains { $0.poi.kind == .lounge && $0.poi.title.contains("Centurion") })
+    #expect(!conflicting.items.contains { $0.poi.kind == .security })
 }
 
 @Test func wayfindingMergesMapKitFallbackWhenBundledLacksPOI() {

@@ -12,7 +12,7 @@ actor AirportPOISearch {
         guard !missing.isEmpty, let center = plan.context.endpoint.coordinate else { return [] }
 
         let code = plan.context.endpoint.code
-        let cacheKey = "\(code)-\(plan.context.role)-\(plan.context.endpoint.gate ?? "")-\(plan.context.endpoint.baggageClaim ?? "")-\(missing.map(\.rawValue).sorted().joined(separator: ","))"
+        let cacheKey = "\(code)-\(plan.context.role)-\(plan.context.endpoint.terminalKey ?? "")-\(plan.context.endpoint.gate ?? "")-\(plan.context.endpoint.baggageClaim ?? "")-\(missing.map(\.rawValue).sorted().joined(separator: ","))"
         if let cached = cache[cacheKey] {
             return cached
         }
@@ -48,11 +48,13 @@ actor AirportPOISearch {
             )
             let maxDistance = (gateCoord != nil && plan.context.endpoint.terminalKey != nil) ? 800.0 : 3000.0
             let secQuery = plan.context.endpoint.terminalKey.map { "Terminal \($0) Security Checkpoint \(code)" } ?? "Security Checkpoint \(code)"
-            if let item = await firstMatch(query: secQuery, in: secRegion, near: secAnchor, maxDistance: maxDistance) {
+            let matches = await search(query: secQuery, in: secRegion, near: secAnchor, maxDistance: maxDistance)
+            for (index, item) in matches.enumerated() {
+                guard let name = item.name else { continue }
                 results.append(AirportPOI(
-                    id: "mk-sec-\(code)",
+                    id: "mk-sec-\(code)-\(index)",
                     kind: .security,
-                    title: item.name ?? "Security Checkpoint",
+                    title: name,
                     coordinate: item.coordinate,
                     source: .mapKit
                 ))
@@ -94,21 +96,28 @@ actor AirportPOISearch {
         near center: GeoPoint,
         maxDistance: Double = 3000
     ) async -> (name: String?, coordinate: GeoPoint)? {
+        await search(query: query, in: region, near: center, maxDistance: maxDistance).first
+    }
+
+    private func search(
+        query: String,
+        in region: MKCoordinateRegion,
+        near center: GeoPoint,
+        maxDistance: Double
+    ) async -> [(name: String?, coordinate: GeoPoint)] {
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = query
         request.region = region
         do {
             let response = try await MKLocalSearch(request: request).start()
-            for item in response.mapItems {
+            return response.mapItems.compactMap { item in
                 let coord = item.location.coordinate
                 let point = GeoPoint(latitude: coord.latitude, longitude: coord.longitude)
-                if Geo.distanceMeters(center, point) <= maxDistance {
-                    return (item.name, point)
-                }
+                guard Geo.distanceMeters(center, point) <= maxDistance else { return nil }
+                return (item.name, point)
             }
         } catch {
-            return nil
+            return []
         }
-        return nil
     }
 }
