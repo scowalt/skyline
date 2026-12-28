@@ -232,6 +232,7 @@ public struct AirportNamedPOI: Codable, Hashable, Sendable {
     public var lat: Double
     public var lon: Double
     public var level: Int?
+    public var terminal: String?
 
     public var coordinate: GeoPoint { GeoPoint(latitude: lat, longitude: lon) }
 }
@@ -458,7 +459,6 @@ public enum AirportRouter {
 // MARK: - Wayfinding Planner
 
 public enum Wayfinding {
-    private static let maxGateToSecurityMeters = 800.0
     private static let maxGateToBaggageMeters = 800.0
 
     public static func plan(
@@ -497,16 +497,9 @@ public enum Wayfinding {
         // 2. Security (departure only)
         if context.role == .departure {
             let securityAnchor = gatePOI?.coordinate ?? context.userLocation ?? endpoint.coordinate
-            let isPlausibleSecurity: (String, GeoPoint) -> Bool = { name, coord in
-                if endpoint.code.uppercased() == "ORD" {
-                    guard let terminal = ordDepartureTerminal(endpoint) else { return false }
-                    return ordSecurityTerminal(name) == terminal
-                }
-                guard let gateCoord = gatePOI?.coordinate, endpoint.terminalKey != nil else { return true }
-                return Geo.distanceMeters(gateCoord, coord) <= maxGateToSecurityMeters
-            }
+            let security = PassengerSecurity(endpoint)
             let osmSecurity = (resolvedLayout?.security ?? [])
-                .filter { isPlausibleSecurity($0.name, $0.coordinate) }
+                .filter { security.accepts($0.name, at: endpoint.code, verifiedTerminal: $0.terminal) }
                 .sorted { a, b in
                     guard let refPoint = securityAnchor else { return a.name < b.name }
                     return Geo.distanceMeters(refPoint, a.coordinate) < Geo.distanceMeters(refPoint, b.coordinate)
@@ -523,10 +516,15 @@ public enum Wayfinding {
                         source: .bundledOSM
                     ))
                 }
-            } else if let mkSec = extraPOIs.first(where: {
-                $0.kind == .security && isPlausibleSecurity($0.title, $0.coordinate)
-            }) {
-                pois.append(mkSec)
+            } else if let securityAnchor {
+                let candidates = extraPOIs.filter {
+                    $0.kind == .security && security.accepts($0.title, at: endpoint.code)
+                }
+                if let nearest = candidates.min(by: {
+                    Geo.distanceMeters(securityAnchor, $0.coordinate) < Geo.distanceMeters(securityAnchor, $1.coordinate)
+                }) {
+                    pois.append(nearest)
+                }
             }
         }
 
@@ -636,46 +634,6 @@ public enum Wayfinding {
             items: items,
             hasBundledLayout: resolvedLayout != nil
         )
-    }
-
-    private static func ordDepartureTerminal(_ endpoint: Endpoint) -> String? {
-        let gate = endpoint.gate.map(AirportLayout.normalizeGate)
-        let concourse = gate?.prefixMatch(of: /([A-Z])\d/)?.1
-        let gateTerminal: String? = switch concourse {
-        case "B", "C": "1"
-        case "E", "F": "2"
-        case "G", "H", "K", "L": "3"
-        case "M": "5"
-        default: nil
-        }
-        guard let terminal = endpoint.terminalKey else { return gateTerminal }
-        let key = terminal.hasPrefix("T") ? String(terminal.dropFirst()) : terminal
-        if let gateTerminal, gateTerminal != key { return nil }
-        return key
-    }
-
-    private static func ordSecurityTerminal(_ name: String) -> String? {
-        var title = name.uppercased().trimmingCharacters(in: .whitespacesAndNewlines)
-        let label = title.firstMatch(of: /\bT(?:ERMINAL)?\s*([1235])\b/)
-        let terminal = label.map { String($0.1) }
-        if let label {
-            title.removeSubrange(label.range)
-            title = title.trimmingCharacters(in: CharacterSet(charactersIn: " ,–-()"))
-        }
-        if let match = title.wholeMatch(of: /(?:TSA )?(?:SECURITY )?CHECKPOINT\s*#?\s*(\d+)/) {
-            // FlyChicago's TSA checkpoint list plus the bundled T5 checkpoint 11.
-            let checkpointTerminal: String? = switch match.1 {
-            case "1", "2", "3": "1"
-            case "5": "2"
-            case "6", "7", "8", "9": "3"
-            case "10", "11": "5"
-            default: nil
-            }
-            if let terminal, terminal != checkpointTerminal { return nil }
-            return checkpointTerminal
-        }
-        guard title.wholeMatch(of: /(?:TSA )?SECURITY(?: CHECKPOINT)?|TSA CHECKPOINT/) != nil else { return nil }
-        return terminal
     }
 
     private static func matchLoungeCoordinate(

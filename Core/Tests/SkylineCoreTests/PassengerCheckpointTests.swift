@@ -83,6 +83,21 @@ func phxRejectsUnusableMapKitSecurity(title: String) throws {
     #expect(security(plan) == [correct])
 }
 
+@Test(arguments: [("AUS", "15"), ("DEN", "B15"), ("PDX", "C4"), ("SEA", "B1")])
+func sharedSecurityRemainsAvailable(code: String, gate: String) throws {
+    let layout = try #require(AirportLayoutStore.layout(for: code))
+    let location = try #require(layout.gate(matching: gate)?.coordinate)
+    let plan = try departurePlan(code: code, gate: gate, terminal: nil, at: location)
+    #expect(!security(plan).isEmpty)
+}
+
+@Test func mapKitRanksEligibleCheckpointsByDistance() throws {
+    let far = mapKitSecurity("Terminal 4 Security Checkpoint", at: point(33.4358, -111.9998))
+    let near = mapKitSecurity("T4 Security", at: phxA24)
+    let plan = try departurePlan(code: "PHX", gate: "A24", terminal: nil, at: phxA24, extraPOIs: [far, near])
+    #expect(security(plan) == [near])
+}
+
 @Test(arguments: [true, false])
 func otherAirportsRejectWrongTerminalsAndExits(bundled: Bool) throws {
     let gate = point(40.0010, -74.0010)

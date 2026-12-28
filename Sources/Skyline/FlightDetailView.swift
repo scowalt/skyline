@@ -14,7 +14,7 @@ struct FlightDetailView: View {
     @State private var isMoving = false
     @State private var mapMode: HeroMapMode = .route
     @State private var focusedPOIID: String?
-    @State private var fallbackPOIs: [AirportPOI] = []
+    @State private var fallback: (endpoint: Endpoint, pois: [AirportPOI])?
     @State private var hasAutoSelectedMap = false
     @State private var drawerDetent: MapDrawerDetent = .medium
     @State private var mapFocusTrigger = 0
@@ -36,11 +36,13 @@ struct FlightDetailView: View {
     private func content(_ flight: TrackedFlight) -> some View {
         let now = model.now
         let wayfinding = flight.status.flatMap { status in
-            Wayfinding.plan(
+            let location = model.location.currentLocation
+            let endpoint = AirportContext.resolve(for: status, userLocation: location, at: now)?.endpoint
+            return Wayfinding.plan(
                 for: status,
-                userLocation: model.location.currentLocation,
+                userLocation: location,
                 at: now,
-                extraPOIs: fallbackPOIs
+                extraPOIs: fallback?.endpoint == endpoint ? fallback?.pois ?? [] : []
             )
         }
         return ZStack(alignment: .top) {
@@ -188,16 +190,18 @@ struct FlightDetailView: View {
             model.movingRequest = nil
             if !model.isPending(id), !Outbox.isLocal(id) { isMoving = true }
         }
-        .task(id: wayfinding.map { "\($0.context.endpoint.code)-\($0.context.role)-\($0.context.endpoint.gate ?? "")-\($0.context.endpoint.baggageClaim ?? "")" }) {
+        .task(id: wayfinding?.context.endpoint) {
             model.location.startUpdating()
             if let wayfinding, wayfinding.context.isAtAirport, !hasAutoSelectedMap {
                 mapMode = .airport
                 hasAutoSelectedMap = true
             }
             if let status = flight.status, let wayfinding, !wayfinding.missingKinds.isEmpty {
-                fallbackPOIs = await AirportPOISearch.shared.missingPOIs(for: wayfinding, status: status)
+                let pois = await AirportPOISearch.shared.missingPOIs(for: wayfinding, status: status)
+                guard !Task.isCancelled else { return }
+                fallback = (wayfinding.context.endpoint, pois)
             } else {
-                fallbackPOIs = []
+                fallback = nil
             }
         }
         .onChange(of: model.location.currentLocation) { _, _ in
