@@ -314,9 +314,12 @@ describe("live activities", () => {
   test("an unchanged status sends no update", async () => {
     const { harness, flightId } = await trackedFlight({ startToken: false });
     await harness.request("POST", `/v1/flights/${flightId}/live-activity`, { device_id: "phone", push_token: "la-token" });
-    harness.network.clear();
     harness.advanceTo("2026-11-30T18:30:00Z");
     await harness.tick();
+    harness.network.clear();
+    harness.advanceTo("2026-11-30T19:00:00Z");
+    await harness.tick();
+    expect(harness.relayFetches).toContain("UA456:2026-12-01");
     expect(activityPushes(harness)).toEqual([]);
   });
 

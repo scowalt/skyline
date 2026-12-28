@@ -223,8 +223,9 @@ Resolved flights, with `departure = out.actual ?? out.estimated ?? out.scheduled
    so a newly posted gate is seen within the hour.
 5. 3 h to 24 h before departure: poll after `min(30 min, departure − 3 h − now)`.
 6. Less than 3 h before departure, up to arrival: poll every 5 min.
-   `include_inbound` is true when `inbound_fa_flight_id` is set and the
-   inbound leg has no `in.actual`.
+
+In steps 5 and 6, `include_inbound` is true when `inbound_fa_flight_id` is set
+and the inbound leg has no `in.actual`. Elsewhere it is false.
 
 Unresolved flights (`status == null`), with `day = flight_date at 00:00Z`:
 
