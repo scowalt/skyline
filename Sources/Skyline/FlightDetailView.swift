@@ -33,6 +33,7 @@ struct FlightDetailView: View {
 
     private func content(_ flight: TrackedFlight) -> some View {
         let now = model.now
+        let inbound = flight.inboundAssessment(at: now)
         let wayfinding = flight.status.flatMap { status -> WayfindingPlan? in
             let location = model.location.currentLocation
             let endpoint = AirportContext.resolve(for: status, userLocation: location, at: now)?.endpoint
@@ -70,7 +71,7 @@ struct FlightDetailView: View {
                     } else {
                         RouteMapView(
                             status: status,
-                            inbound: flight.inbound,
+                            inbound: inbound,
                             now: now,
                             visibleMapFraction: visibleMapFraction
                         )
@@ -89,7 +90,7 @@ struct FlightDetailView: View {
                         MapSizeButton(detent: $drawerDetent)
                     }
                 } body: {
-                    flightSheet(flight, status: status, wayfinding: wayfinding)
+                    flightSheet(flight, status: status, inbound: inbound, wayfinding: wayfinding)
                 }
             } else {
                 ScrollView {
@@ -173,7 +174,7 @@ struct FlightDetailView: View {
         .mapToolbar()
     }
 
-    private func flightSheet(_ flight: TrackedFlight, status: FlightStatus, wayfinding: WayfindingPlan?) -> some View {
+    private func flightSheet(_ flight: TrackedFlight, status: FlightStatus, inbound: InboundAssessment?, wayfinding: WayfindingPlan?) -> some View {
         let phase = status.phase(at: model.now)
         return VStack(alignment: .leading, spacing: 20) {
             FlightSummary(flight: flight, now: model.now, context: .detail)
@@ -184,8 +185,8 @@ struct FlightDetailView: View {
                 }
                 .foregroundStyle(CockpitTheme.muted)
             }
-            if let inbound = flight.inboundAssessment(at: model.now) {
-                InboundCard(assessment: inbound, departure: status, showsDetails: true)
+            if let inbound {
+                InboundCard(assessment: inbound, departure: status, showsDetails: true, report: InboundReport(inbound, at: model.now))
             } else if status.inboundFAFlightID != nil, phase.isPreDeparture {
                 Label("Waiting for an update on your inbound plane.", systemImage: "clock")
                     .font(.subheadline)

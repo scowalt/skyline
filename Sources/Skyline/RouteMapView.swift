@@ -4,7 +4,7 @@ import SwiftUI
 
 struct RouteMapView: View {
     let status: FlightStatus
-    var inbound: FlightStatus? = nil
+    let inbound: InboundAssessment?
     let now: Date
     var visibleMapFraction: Double = 1.0
 
@@ -25,24 +25,11 @@ struct RouteMapView: View {
         let showsAircraft = phase == .enRoute || phase == .diverted || phase == .taxiing || phase == .landed
         let fix = AircraftFix(status: status, at: now)
         let flown = Geo.greatCircle(origin, fix.coordinate, segments: 32).map(\.clCoordinate)
-        let inboundPath: [CLLocationCoordinate2D] = {
-            guard phase.isPreDeparture,
-                  let inOrigin = inbound?.origin.coordinate,
-                  let inDest = inbound?.destination.coordinate
-            else { return [] }
-            return Geo.greatCircle(inOrigin, inDest, segments: 24).map(\.clCoordinate)
-        }()
-        let allCoordinates = path + inboundPath
+        let inboundRoute = inbound.map { InboundRoute(assessment: $0) }
+        let report = InboundReport(inbound, at: now)
+        let allCoordinates = path + (inboundRoute?.coordinates ?? [])
         return Map(initialPosition: .rect(Self.rect(for: allCoordinates).framedForUpperViewport(visibleFraction: visibleMapFraction))) {
-            if !inboundPath.isEmpty {
-                MapPolyline(coordinates: inboundPath, contourStyle: .geodesic)
-                    .stroke(CockpitTheme.amber.opacity(0.85), style: StrokeStyle(lineWidth: 2, dash: [4, 4]))
-                if let inOrigin = inbound?.origin.coordinate, let code = inbound?.origin.code {
-                    Annotation(code, coordinate: inOrigin.clCoordinate) {
-                        Circle().fill(CockpitTheme.amber).frame(width: 8, height: 8)
-                    }
-                }
-            }
+            if let inboundRoute { inboundRoute }
             if showsAircraft {
                 MapPolyline(coordinates: flown, contourStyle: .geodesic)
                     .stroke(CockpitTheme.accent, lineWidth: 3)
@@ -61,6 +48,12 @@ struct RouteMapView: View {
                 AirportMarker(code: status.destination.code)
             }
             .annotationTitles(.hidden)
+            if let report {
+                Annotation("", coordinate: report.position.coordinate.clCoordinate) {
+                    report.marker
+                }
+                .annotationTitles(.hidden)
+            }
             if showsAircraft {
                 Annotation(status.ident, coordinate: fix.coordinate.clCoordinate, anchor: .center) {
                     PlaneMarker(heading: fix.heading)
@@ -71,6 +64,7 @@ struct RouteMapView: View {
         }
         .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
         .mapControlVisibility(.hidden)
+        .id(report?.assessment.inbound.ident)
     }
 
     static func rect(for coordinates: [CLLocationCoordinate2D]) -> MKMapRect {
@@ -79,6 +73,30 @@ struct RouteMapView: View {
         let padX = max(rect.size.width * 0.25, 40_000)
         let padY = max(rect.size.height * 0.65, 40_000)
         return rect.insetBy(dx: -padX, dy: -padY)
+    }
+}
+
+struct InboundRoute: MapContent {
+    let assessment: InboundAssessment
+
+    private var path: [CLLocationCoordinate2D] {
+        guard let origin = assessment.inbound.origin.coordinate, let destination = assessment.inbound.destination.coordinate else { return [] }
+        return Geo.greatCircle(origin, destination, segments: 24).map(\.clCoordinate)
+    }
+
+    var coordinates: [CLLocationCoordinate2D] {
+        path + [assessment.reportedPosition?.coordinate.clCoordinate].compactMap { $0 }
+    }
+
+    var body: some MapContent {
+        let path = path
+        if let origin = path.first {
+            MapPolyline(coordinates: path, contourStyle: .geodesic)
+                .stroke(CockpitTheme.amber.opacity(0.85), style: StrokeStyle(lineWidth: 2, dash: [4, 4]))
+            Annotation(assessment.inbound.origin.code, coordinate: origin) {
+                Circle().fill(CockpitTheme.amber).frame(width: 8, height: 8)
+            }
+        }
     }
 }
 

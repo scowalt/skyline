@@ -30,11 +30,12 @@ struct AirportMarker: View {
 struct PlaneMarker: View {
     let heading: Double
     var highlighted = true
+    var tint = CockpitTheme.accent
 
     var body: some View {
         Image(systemName: "airplane")
             .font(.system(size: highlighted ? 26 : 18, weight: .bold))
-            .foregroundStyle(highlighted ? CockpitTheme.accent : CockpitTheme.muted)
+            .foregroundStyle(highlighted ? tint : CockpitTheme.muted)
             .background {
                 Image(systemName: "airplane")
                     .font(.system(size: highlighted ? 29 : 21, weight: .black))

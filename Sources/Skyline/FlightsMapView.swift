@@ -6,10 +6,16 @@ import SwiftUI
 struct FlightsMapView: View {
     let flights: [TrackedFlight]
     @Binding var selection: FlightID?
+    let inbound: InboundReport?
     let now: Date
     var visibleMapFraction: Double = 1.0
 
     @State private var position: MapCameraPosition = .automatic
+
+    private struct Focus: Equatable {
+        let selection: FlightID?
+        let inboundIdent: String?
+    }
 
     private struct Route: Identifiable {
         let flight: TrackedFlight
@@ -45,6 +51,7 @@ struct FlightsMapView: View {
     var body: some View {
         let routes = routes
         let selected = routes.first { $0.id == selection } ?? routes.first
+        let focus = Focus(selection: selection, inboundIdent: inbound?.assessment.inbound.ident)
         Map(position: $position) {
             ForEach(routes) { route in
                 let isSelected = route.id == selected?.id
@@ -54,6 +61,9 @@ struct FlightsMapView: View {
                         style: StrokeStyle(lineWidth: isSelected ? 3 : 1.5, dash: isSelected ? [] : [4, 4])
                     )
             }
+            if let inbound {
+                InboundRoute(assessment: inbound.assessment)
+            }
             ForEach(airports) { airport in
                 let highlighted = selected.map { $0.status.origin.code == airport.code || $0.status.destination.code == airport.code } ?? true
                 Annotation(airport.code, coordinate: airport.coordinate.clCoordinate) {
@@ -62,15 +72,18 @@ struct FlightsMapView: View {
                 .annotationTitles(highlighted ? .hidden : .automatic)
             }
             ForEach(routes) { route in
+                let report = route.id == selection ? inbound : nil
                 let fix = marker(for: route)
-                Annotation(route.flight.displayIdent, coordinate: fix.coordinate.clCoordinate, anchor: .center) {
+                let coordinate = report?.position.coordinate ?? fix.coordinate
+                Annotation(report == nil ? route.flight.displayIdent : "", coordinate: coordinate.clCoordinate, anchor: .center) {
                     Button {
                         withAnimation(.snappy) { selection = selection == route.id ? nil : route.id }
                     } label: {
-                        routeMarker(route, heading: fix.heading, highlighted: route.id == selected?.id)
+                        routeMarker(route, heading: fix.heading, highlighted: route.id == selected?.id, report: report)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Select \(route.flight.displayIdent)")
+                    .accessibilityValue(report?.label ?? "")
                 }
                 .annotationTitles(.hidden)
             }
@@ -78,7 +91,7 @@ struct FlightsMapView: View {
         .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
         .mapControlVisibility(.hidden)
         .onAppear { frame(routes, selection: selection, animated: false) }
-        .onChange(of: selection) { _, new in frame(routes, selection: new, animated: true) }
+        .onChange(of: focus) { frame(routes, selection: selection, animated: true) }
         .onChange(of: flights.map(\.id)) { frame(self.routes, selection: selection, animated: false) }
     }
 
@@ -95,9 +108,11 @@ struct FlightsMapView: View {
         }
     }
 
-    private func routeMarker(_ route: Route, heading: Double, highlighted: Bool) -> some View {
+    private func routeMarker(_ route: Route, heading: Double, highlighted: Bool, report: InboundReport?) -> some View {
         Group {
-            if route.status.phase(at: now).isPreDeparture {
+            if let report {
+                report.marker
+            } else if route.status.phase(at: now).isPreDeparture {
                 Text(route.flight.displayIdent)
                     .font(.caption2.bold())
                     .foregroundStyle(highlighted ? CockpitTheme.accent : CockpitTheme.muted)
@@ -115,7 +130,10 @@ struct FlightsMapView: View {
 
     private func frame(_ routes: [Route], selection: FlightID?, animated: Bool) {
         let shown = routes.filter { selection == nil || $0.id == selection }
-        let coordinates = shown.flatMap(\.path)
+        var coordinates = shown.flatMap(\.path)
+        if let inbound {
+            coordinates += InboundRoute(assessment: inbound.assessment).coordinates
+        }
         guard !coordinates.isEmpty else { return }
         let target = MapCameraPosition.rect(
             RouteMapView.rect(for: coordinates).framedForUpperViewport(visibleFraction: visibleMapFraction)

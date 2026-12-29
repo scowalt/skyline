@@ -75,7 +75,10 @@ struct FlightListView: View {
     private var flights: some View {
         let sections = model.sections
         let mapped = sections.active + sections.upcoming
-        let hero = mapped.first { $0.id == selectedFlightID } ?? mapped.first
+        let selected = mapped.first { $0.id == selectedFlightID }
+        let hero = selected ?? mapped.first
+        let inbound = hero?.inboundAssessment(at: model.now)
+        let report = selected == nil ? nil : InboundReport(inbound, at: model.now)
         let refreshAction: @MainActor () async -> Void = {
             if let hero, let status = hero.status, AppModel.wantsLiveActivity(status, at: .now) {
                 await model.refresh(flight: hero.id)
@@ -95,8 +98,8 @@ struct FlightListView: View {
                     VStack(alignment: .leading, spacing: 18) {
                         FlightSummary(flight: hero, now: model.now, context: .home)
                         if let status = hero.status {
-                            if let inbound = hero.inboundAssessment(at: model.now) {
-                                InboundCard(assessment: inbound, departure: status, showsDetails: false)
+                            if let inbound {
+                                InboundCard(assessment: inbound, departure: status, showsDetails: false, report: report)
                             }
                             gateWalk(for: status)
                         }
@@ -131,6 +134,7 @@ struct FlightListView: View {
                 FlightsMapView(
                     flights: mapped,
                     selection: $selectedFlightID,
+                    inbound: report,
                     now: model.now,
                     visibleMapFraction: visibleMapFraction
                 )

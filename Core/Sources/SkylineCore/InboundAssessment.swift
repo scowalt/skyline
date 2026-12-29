@@ -79,6 +79,11 @@ public struct InboundAssessment: Hashable, Sendable {
     public let inbound: FlightStatus
     public let readiness: InboundReadiness
 
+    public var reportedPosition: AircraftPosition? {
+        guard !inbound.cancelled, inbound.times.isAirborne, inbound.times.gateArrival.actual == nil else { return nil }
+        return inbound.position
+    }
+
     public init(flight: FlightStatus, inbound: FlightStatus, at now: Date) {
         self.inbound = inbound
         readiness = InboundReadiness(

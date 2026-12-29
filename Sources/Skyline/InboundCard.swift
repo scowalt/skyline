@@ -2,10 +2,35 @@ import SkylineCore
 import SkylineKit
 import SwiftUI
 
+extension InboundAssessment {
+    var displayIdent: String { FlightIdent(inbound.ident)?.display ?? inbound.ident }
+}
+
+struct InboundReport {
+    let assessment: InboundAssessment
+    let position: AircraftPosition
+    let timeLabel: String
+
+    init?(_ assessment: InboundAssessment?, at now: Date) {
+        guard let assessment, let position = assessment.reportedPosition else { return nil }
+        self.assessment = assessment
+        self.position = position
+        timeLabel = "Position reported \(position.reportAge(at: now))"
+    }
+
+    var label: String { "Inbound \(assessment.displayIdent) · \(timeLabel)" }
+
+    var marker: some View {
+        PlaneMarker(heading: position.heading(toward: assessment.inbound.destination.coordinate), tint: CockpitTheme.amber)
+            .accessibilityLabel(label)
+    }
+}
+
 struct InboundCard: View {
     let assessment: InboundAssessment
     let departure: FlightStatus
     let showsDetails: Bool
+    let report: InboundReport?
 
     var body: some View {
         let readiness = assessment.readiness
@@ -23,6 +48,11 @@ struct InboundCard: View {
                     Text("Ready \(departure.origin.time(readiness.readyAt)) · \(Int(InboundReadiness.minimumTurn / 60)) min turnaround")
                         .font(.footnote)
                         .foregroundStyle(CockpitTheme.muted)
+                }
+                if let report {
+                    Text(report.timeLabel)
+                        .font(.footnote.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(CockpitTheme.amber)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -44,7 +74,7 @@ struct InboundCard: View {
 
     private var arrival: String {
         let inbound = assessment.inbound
-        let ident = FlightIdent(inbound.ident)?.display ?? inbound.ident
+        let ident = assessment.displayIdent
         let time = departure.origin.time(inbound.arrival)
         switch assessment.readiness.verdict {
         case .cancelled: return "\(ident) from \(inbound.origin.code) to \(inbound.destination.code)"
