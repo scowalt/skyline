@@ -90,6 +90,7 @@ private struct DrawerSheetOverlay<MapOverlay: View, HeaderContent: View, BodyCon
     @ViewBuilder let header: () -> HeaderContent
     @ViewBuilder let bodyContent: () -> BodyContent
 
+    @State private var scrollPosition = ScrollPosition(edge: .top)
     @State private var dragTranslation: CGFloat = 0
     @State private var dragAxis: DragAxis?
     @GestureState private var isDragging = false
@@ -175,6 +176,10 @@ private struct DrawerSheetOverlay<MapOverlay: View, HeaderContent: View, BodyCon
         }
         .scrollDisabled(detent == .collapsed)
         .contentMargins(.bottom, scrollBottomPadding, for: .automatic)
+        .scrollPosition($scrollPosition)
+        .onChange(of: detent) {
+            if detent == .collapsed { scrollPosition.scrollTo(edge: .top) }
+        }
 
         if let onRefresh {
             base.refreshable { await onRefresh() }
