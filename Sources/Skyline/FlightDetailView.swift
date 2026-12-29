@@ -53,14 +53,15 @@ struct FlightDetailView: View {
                     detent: $drawerDetent,
                     mediumTopY: 245,
                     collapsedVisibleHeight: 108,
+                    mapOverlayClearance: wayfinding == nil ? 0 : 44,
                     onRefresh: { await model.refresh(flight: id) }
-                ) { visibleMapFraction in
+                ) { viewport in
                     if mapMode == .airport, let wayfinding {
                         AirportMapView(
                             plan: wayfinding,
                             focusedID: focusedPOIID,
                             isSimulatedLocation: model.location.isSimulated,
-                            visibleMapFraction: visibleMapFraction,
+                            viewport: viewport,
                             focusTrigger: mapFocusTrigger
                         ) { selectedID in
                             focusedPOIID = selectedID
@@ -70,7 +71,7 @@ struct FlightDetailView: View {
                             status: status,
                             inbound: flight.inbound,
                             now: now,
-                            visibleMapFraction: visibleMapFraction
+                            viewport: viewport
                         )
                     }
                 } mapOverlay: {

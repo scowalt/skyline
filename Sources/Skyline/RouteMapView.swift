@@ -6,7 +6,9 @@ struct RouteMapView: View {
     let status: FlightStatus
     var inbound: FlightStatus? = nil
     let now: Date
-    var visibleMapFraction: Double = 1.0
+    let viewport: CGSize
+
+    @State private var position: MapCameraPosition = .automatic
 
     var body: some View {
         if let origin = status.origin.coordinate, let destination = status.destination.coordinate {
@@ -20,22 +22,22 @@ struct RouteMapView: View {
     }
 
     private func map(origin: GeoPoint, destination: GeoPoint) -> some View {
-        let path = Geo.greatCircle(origin, destination).map(\.clCoordinate)
+        let path = Geo.greatCircle(origin, destination)
         let phase = status.phase(at: now)
         let showsAircraft = phase == .enRoute || phase == .diverted || phase == .taxiing || phase == .landed
         let fix = AircraftFix(status: status, at: now)
         let flown = Geo.greatCircle(origin, fix.coordinate, segments: 32).map(\.clCoordinate)
-        let inboundPath: [CLLocationCoordinate2D] = {
+        let inboundPath: [GeoPoint] = {
             guard phase.isPreDeparture,
                   let inOrigin = inbound?.origin.coordinate,
                   let inDest = inbound?.destination.coordinate
             else { return [] }
-            return Geo.greatCircle(inOrigin, inDest, segments: 24).map(\.clCoordinate)
+            return Geo.greatCircle(inOrigin, inDest, segments: 24)
         }()
-        let allCoordinates = path + inboundPath
-        return Map(initialPosition: .rect(Self.rect(for: allCoordinates).framedForUpperViewport(visibleFraction: visibleMapFraction))) {
+        let frame = RouteMapFrame(path: path + inboundPath, viewport: viewport)
+        return Map(position: $position) {
             if !inboundPath.isEmpty {
-                MapPolyline(coordinates: inboundPath, contourStyle: .geodesic)
+                MapPolyline(coordinates: inboundPath.map(\.clCoordinate), contourStyle: .geodesic)
                     .stroke(CockpitTheme.amber.opacity(0.85), style: StrokeStyle(lineWidth: 2, dash: [4, 4]))
                 if let inOrigin = inbound?.origin.coordinate, let code = inbound?.origin.code {
                     Annotation(code, coordinate: inOrigin.clCoordinate) {
@@ -43,7 +45,7 @@ struct RouteMapView: View {
                     }
                 }
             }
-            MapPolyline(coordinates: path, contourStyle: .geodesic)
+            MapPolyline(coordinates: path.map(\.clCoordinate), contourStyle: .geodesic)
                 .stroke(CockpitTheme.accent.opacity(0.35), style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
             if showsAircraft {
                 MapPolyline(coordinates: flown, contourStyle: .geodesic)
@@ -74,38 +76,44 @@ struct RouteMapView: View {
                 }
             }
         }
-        .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
-        .mapControlVisibility(.hidden)
+        .routeMap(position: $position, frame: frame)
     }
+}
 
-    static func rect(for coordinates: [CLLocationCoordinate2D]) -> MKMapRect {
-        let points = coordinates.map(MKMapPoint.init)
+struct RouteMapFrame: Equatable {
+    let path: [GeoPoint]
+    let viewport: CGSize
+    var selection: FlightID? = nil
+
+    var camera: MapCameraPosition {
+        let points = path.map { MKMapPoint($0.clCoordinate) }
         let rect = points.reduce(MKMapRect.null) { $0.union(MKMapRect(origin: $1, size: MKMapSize(width: 0, height: 0))) }
         let padX = max(rect.size.width * 0.25, 40_000)
         let padY = max(rect.size.height * 0.65, 40_000)
-        return rect.insetBy(dx: -padX, dy: -padY)
+        return rect.insetBy(dx: -padX, dy: -padY).camera(fitting: viewport)
+    }
+}
+
+extension View {
+    func routeMap(position: Binding<MapCameraPosition>, frame: RouteMapFrame) -> some View {
+        mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
+            .mapControlVisibility(.hidden)
+            .onChange(of: frame, initial: true) { old, new in
+                guard !new.path.isEmpty else { return }
+                if old.selection != new.selection {
+                    withAnimation(.easeInOut(duration: 0.6)) { position.wrappedValue = new.camera }
+                } else {
+                    position.wrappedValue = new.camera
+                }
+            }
     }
 }
 
 extension MKMapRect {
-    /// Expands and shifts a bounding rect southward so its content centers in the top `visibleFraction`
-    /// of a full-screen map whose lower region sits behind a drawer.
-    func framedForUpperViewport(visibleFraction: Double, viewportAspect: Double = 1.5) -> MKMapRect {
-        guard !isNull, !isEmpty, visibleFraction.isFinite, viewportAspect.isFinite, viewportAspect > 0 else {
-            return self
-        }
-        let fraction = min(max(visibleFraction, 0.18), 1.0)
-        guard fraction < 0.99 else { return self }
-        let world = MKMapRect.world
-        let targetHeight = min(max(size.height / fraction, size.width * viewportAspect), world.size.height)
-        let targetWidth = min(max(size.width, targetHeight / viewportAspect), world.size.width)
-        let originX = midX - targetWidth / 2
-        let rawOriginY = midY - targetHeight * (fraction / 2)
-        let originY = min(max(rawOriginY, world.minY), world.maxY - targetHeight)
-        return MKMapRect(
-            origin: MKMapPoint(x: originX, y: originY),
-            size: MKMapSize(width: targetWidth, height: targetHeight)
-        )
+    func camera(fitting viewport: CGSize) -> MapCameraPosition {
+        let fittingWidth = size.height * viewport.width / viewport.height
+        let extraWidth = max(0, fittingWidth - size.width)
+        return .rect(insetBy(dx: -extraWidth / 2, dy: 0))
     }
 }
 
