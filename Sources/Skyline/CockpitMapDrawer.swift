@@ -62,6 +62,7 @@ struct CockpitMapDrawer<MapContent: View, MapOverlay: View, HeaderContent: View,
                         .safeAreaPadding(.bottom, layout.collapsedBottomInset + extraDepth)
                         .frame(width: fullProxy.size.width, height: totalHeight + extraDepth)
                         .offset(y: -layout.mapLift(for: detent))
+                        .animation(nil, value: detent)
 
                     DrawerSheetOverlay(
                         detent: $detent,
