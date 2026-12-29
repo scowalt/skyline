@@ -54,11 +54,19 @@ def scroll(ui, title):
     return result
 
 
-def check_title(ui, title):
+def check_summary(ui, title, event):
     _, y, _, h = ui["Button", handle]
     _, title_y, _, title_h = ui["Heading", title]
-    if title_y < y + h - 1 or title_y + title_h > ui["Application", "Skyline"][3]:
+    bottom = ui["Application", "Skyline"][3]
+    if title_y < y + h - 1 or title_y + title_h > bottom:
         failures.append(f"Drawer clips {title} after {ui['drawer']} transition")
+    for key, frame in ui.items():
+        if key[0] == "StaticText" and key[1].startswith(event) and ":" in key[1]:
+            _, event_y, _, event_h = frame
+            if event_y < title_y + title_h or event_y + event_h > bottom:
+                failures.append(f"{title} clips {key[1]} at y={event_y}..{event_y+event_h} (screen ends at {bottom})")
+            return
+    failures.append(f"{title} is missing {event} and its clock")
 
 
 def visible(ui, *markers):
@@ -75,22 +83,22 @@ def visible(ui, *markers):
 
 home = launch(("Button", "Select UA 431"))
 home = tap(scroll(home, "New York"), "Expand map", "collapsed")
-check_title(home, "New York")
+check_summary(home, "New York", "At the gate in")
 selected = tap(home, "Select UA 431", "collapsed")
-check_title(selected, "Chicago")
+check_summary(selected, "Chicago", "Boarding in")
 selected = tap(selected, "Restore flight sheet", "medium")
 visible(selected, "Select UA 431", "LAX", "SFO", "ORD")
 if not selected["inbound"].startswith("Inbound UA 1932 · Position reported "):
     failures.append("Selected UA 431 does not identify its inbound plane and report age")
 home = tap(scroll(selected, "Chicago"), "Select UA 431", "medium")
-check_title(home, "New York")
+check_summary(home, "New York", "At the gate in")
 visible(home, "SEA", "JFK", "AUS")
 if home["inbound"] or ("Group", "LAX") in home:
     failures.append("Deselecting UA 431 left its inbound plane or route on Home")
 
 airport = launch(("Button", "F14"), "-open", "flt_demo_ua431")
 airport = tap(scroll(airport, "Chicago"), "Map", "collapsed")
-check_title(airport, "Chicago")
+check_summary(airport, "Chicago", "Boarding in")
 visible(airport, "F14", "You")
 airport = tap(airport, handle, "medium")
 visible(airport, "F14", "You")
@@ -99,6 +107,23 @@ visible(tap(route, handle, "medium"), "LAX", "SFO", "ORD")
 
 visible(launch(("Group", "JFK"), "-open", "flt_demo_dl2410"), "SEA", "JFK")
 visible(launch(("Group", "AUS"), "-open", "flt_demo_aa2299"), "ORD", "AUS")
+
+size_command = 'xcrun simctl ui "$SIM" content_size'
+original_size = subprocess.check_output([sim, "exec", size_command], text=True).strip()
+try:
+    for size in ("large", "extra-extra-extra-large"):
+        subprocess.run([sim, "exec", f"{size_command} {size}"], check=True)
+        offline = launch(("StaticText", "Offline. Showing your last update."), "-offline")
+        check_summary(tap(offline, "Expand map", "collapsed"), "New York", "At the gate in")
+    for flight, title, event in (
+        ("ua431", "Chicago", "Boarding in"), ("dl2410", "New York", "At the gate in"),
+        ("aa2299", "Austin", "Boarding in ~"), ("wn1402", "Oakland", "Arrived at gate"),
+    ):
+        detail = launch(("Heading", title), "-open", f"flt_demo_{flight}")
+        check_summary(tap(detail, handle, "collapsed"), title, event)
+finally:
+    subprocess.run([sim, "exec", f"{size_command} {original_size}"], check=True)
+
 if failures:
     raise SystemExit("\n".join(failures))
-print("PASS Home, airport and route markers clear the toolbar and drawer controls")
+print("PASS Map markers clear the controls and flight summaries show the complete event and clock")
