@@ -71,7 +71,9 @@ public enum SampleFlights {
             ),
             airlineBoardingTime: out.addingTimeInterval(20 * 60 - 45 * 60)
         )
+        let inboundOff = now.addingTimeInterval(-20 * 60)
         let inboundIn = out.addingTimeInterval(-35 * 60 + 50 * 60)
+        let progress = 0.30
         let inbound = FlightStatus(
             faFlightID: "UAL1932-demo",
             ident: "UA1932",
@@ -81,14 +83,19 @@ public enum SampleFlights {
             aircraftType: "B39M",
             registration: "N37522",
             statusText: "En Route / Delayed",
-            progressPercent: 30,
+            progressPercent: Int(progress * 100),
             origin: with(SampleAirports.lax, terminal: "7", gate: "71A"),
             destination: with(SampleAirports.sfo, terminal: "3", gate: "F14"),
             times: FlightTimes(
-                gateDeparture: EventTimes(scheduled: inboundIn.addingTimeInterval(-50 * 60 - 95 * 60), actual: inboundIn.addingTimeInterval(-95 * 60)),
-                takeoff: EventTimes(scheduled: inboundIn.addingTimeInterval(-50 * 60 - 80 * 60), actual: inboundIn.addingTimeInterval(-80 * 60)),
+                gateDeparture: EventTimes(scheduled: inboundOff.addingTimeInterval(-65 * 60), actual: inboundOff.addingTimeInterval(-15 * 60)),
+                takeoff: EventTimes(scheduled: inboundOff.addingTimeInterval(-50 * 60), actual: inboundOff),
                 landing: EventTimes(scheduled: inboundIn.addingTimeInterval(-50 * 60 - 8 * 60), estimated: inboundIn.addingTimeInterval(-8 * 60)),
                 gateArrival: EventTimes(scheduled: inboundIn.addingTimeInterval(-50 * 60), estimated: inboundIn)
+            ),
+            position: AircraftPosition(
+                coordinate: Geo.interpolate(SampleAirports.lax.coordinate!, SampleAirports.sfo.coordinate!, fraction: progress),
+                heading: 319,
+                timestamp: now.addingTimeInterval(-2 * 60)
             )
         )
         var flight = tracked("flt_demo_ua431", status: status, seat: "7A", confirmation: "KD82NP", source: .scobot, now: now)

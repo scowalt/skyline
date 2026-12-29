@@ -50,6 +50,19 @@ public enum Geo {
     private static func degrees(_ radians: Double) -> Double { radians * 180 / .pi }
 }
 
+extension AircraftPosition {
+    public func heading(toward destination: GeoPoint?) -> Double {
+        heading.map(Double.init) ?? destination.map { Geo.bearing(coordinate, $0) } ?? 0
+    }
+
+    public func reportAge(at now: Date) -> String {
+        let minutes = Int(now.timeIntervalSince(timestamp) / 60)
+        guard minutes > 0 else { return "just now" }
+        if minutes < 60 { return "\(minutes) min ago" }
+        return "\(DurationText.compact(minutes: minutes)) ago"
+    }
+}
+
 public struct AircraftFix: Hashable, Sendable {
     public enum Source: Hashable, Sendable {
         case reported(Date)
@@ -65,7 +78,7 @@ public struct AircraftFix: Hashable, Sendable {
         let destination = status.destination.coordinate
         if let position = status.position {
             coordinate = position.coordinate
-            heading = position.heading.map(Double.init) ?? destination.map { Geo.bearing(position.coordinate, $0) } ?? 0
+            heading = position.heading(toward: destination)
             source = .reported(position.timestamp)
             return
         }

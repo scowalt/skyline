@@ -78,6 +78,54 @@ private let now = Date.iso("2026-12-01T18:00:00Z")
     #expect(assessment.readiness.verdict == .likelyDelay(minutes: 30))
     #expect(assessment.readiness.phase == .enRoute)
     #expect(assessment.readiness.headline == "Your plane is running 30m behind")
+    let report = try #require(assessment.reportedPosition)
+    let takeoff = try #require(assessment.inbound.times.takeoff.actual)
+    #expect(takeoff < report.timestamp && report.timestamp <= now)
+    #expect(report.reportAge(at: now) == "2 min ago")
+}
+
+@Test func inboundPositionUsesTheLatestReportAndItsOwnTimestamp() throws {
+    var flight = SampleFlights.delayedInbound(now: now)
+    flight.inbound?.times.gateDeparture.actual = now.addingTimeInterval(-55 * 60)
+    flight.inbound?.times.takeoff.actual = now.addingTimeInterval(-40 * 60)
+    flight.inbound?.position = AircraftPosition(
+        coordinate: GeoPoint(latitude: 35.1, longitude: -119.5),
+        heading: 302,
+        timestamp: now.addingTimeInterval(-20 * 60)
+    )
+    let first = try #require(flight.inboundAssessment(at: now)?.reportedPosition)
+    #expect(first.coordinate == GeoPoint(latitude: 35.1, longitude: -119.5))
+    #expect(first.heading(toward: SampleAirports.sfo.coordinate) == 302)
+    #expect(first.reportAge(at: now) == "20 min ago")
+    #expect(first.reportAge(at: now.addingTimeInterval(45 * 60)) == "1h 5m ago")
+
+    flight.inbound?.position = AircraftPosition(
+        coordinate: GeoPoint(latitude: 36.2, longitude: -120.7),
+        timestamp: now.addingTimeInterval(-30)
+    )
+    let latest = try #require(flight.inboundAssessment(at: now)?.reportedPosition)
+    #expect(latest.coordinate == GeoPoint(latitude: 36.2, longitude: -120.7))
+    #expect(latest.reportAge(at: now) == "just now")
+    #expect(latest.reportAge(at: now.addingTimeInterval(90)) == "2 min ago")
+    #expect((310...320).contains(latest.heading(toward: SampleAirports.sfo.coordinate)))
+}
+
+@Test func inboundPositionRequiresAnAirborneReportButReadinessDoesNot() throws {
+    let flight = SampleFlights.delayedInbound(now: now)
+    func withoutMarker(_ change: (inout FlightStatus) -> Void) throws {
+        var inbound = try #require(flight.inbound)
+        change(&inbound)
+        var copy = flight
+        copy.inbound = inbound
+        let assessment = try #require(copy.inboundAssessment(at: now))
+        #expect(assessment.reportedPosition == nil)
+    }
+
+    try withoutMarker { $0.position = nil }
+    try withoutMarker { $0.times.takeoff.actual = nil }
+    try withoutMarker { $0.times.landing.actual = now }
+    try withoutMarker { $0.times.gateArrival.actual = now }
+    try withoutMarker { $0.cancelled = true }
 }
 
 @Test func inboundAssessmentAtGateAndOnTrack() {
