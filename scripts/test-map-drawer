@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Replay drawer transitions on a booted simulator after scripts/sim install."""
+
+from pathlib import Path
+import subprocess
+import time
+
+sim = Path(__file__).with_name("sim")
+handle = "Map drawer handle"
+failures = []
+
+
+def screen():
+    frames = {}
+    for row in subprocess.check_output([sim, "ui"], text=True).splitlines():
+        kind, label, value, bounds = row.split("\t")
+        x, y, width, height = map(int, bounds.replace(",", " ").replace("x", " ").split())
+        frames[kind, label] = (x, y, width, height)
+        if label == handle:
+            frames["drawer"] = value
+    return frames
+
+
+def launch(ready, *args):
+    subprocess.run([sim, "launch", "-demo", *args], check=True)
+    for _ in range(10):
+        time.sleep(1)
+        ui = screen()
+        if ui.get("drawer") == "medium" and ready in ui:
+            return ui
+    raise RuntimeError(f"Demo did not show {ready}")
+
+
+def tap(ui, button, detent):
+    x, y, width, height = ui["Button", button]
+    command = f'axe tap --udid "$SIM" -x {x + width // 2} -y {y + height // 2} --post-delay 1'
+    subprocess.run([sim, "exec", command], check=True)
+    result = screen()
+    if result.get("drawer") != detent:
+        raise RuntimeError(f"After tapping {button}, expected {detent}, got {result.get('drawer')}")
+    return result
+
+
+def visible(ui, *markers):
+    detail = ("Button", "Route") in ui
+    _, y, _, h = ui["Button", "Back" if detail else "Settings"]
+    top = y + h
+    bottom = ui["Button", "Route" if detail else handle][1]
+    for marker in markers:
+        kind = "Button" if marker in ("Select UA 431", "F14") else "Group"
+        _, y, _, h = ui[kind, marker]
+        if y < top or y + h > bottom:
+            failures.append(f"{marker} at y={y}..{y+h} outside visible map y={top}..{bottom} ({ui['drawer']})")
+
+
+home = launch(("Button", "Select UA 431"))
+_, y, _, h = home["Button", handle]
+start = y + h + 240
+swipe = f'axe swipe --udid "$SIM" --start-x 160 --start-y {start} --end-x 160 --end-y {y + h} --post-delay 1'
+subprocess.run([sim, "exec", swipe], check=True)
+home = tap(screen(), handle, "collapsed")
+selected = tap(home, "Select UA 431", "collapsed")
+_, y, _, h = selected["Button", handle]
+if selected["StaticText", "UA 431 · United · B39M"][1] < y + h:
+    failures.append("Collapsed drawer clips the selected flight heading")
+visible(tap(selected, handle, "medium"), "Select UA 431", "SFO", "ORD")
+
+airport = tap(launch(("Button", "F14"), "-open", "flt_demo_ua431"), "Map", "collapsed")
+visible(airport, "F14", "You")
+airport = tap(airport, handle, "medium")
+visible(airport, "F14", "You")
+route = tap(tap(airport, handle, "collapsed"), "Route", "collapsed")
+visible(tap(route, handle, "medium"), "LAX", "SFO", "ORD")
+
+visible(launch(("Group", "JFK"), "-open", "flt_demo_dl2410"), "SEA", "JFK")
+visible(launch(("Group", "AUS"), "-open", "flt_demo_aa2299"), "ORD", "AUS")
+if failures:
+    raise SystemExit("\n".join(failures))
+print("PASS Home, airport and route markers clear the toolbar and drawer controls")

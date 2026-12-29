@@ -50,18 +50,20 @@ struct FlightDetailView: View {
             CockpitTheme.canvas.ignoresSafeArea()
 
             if let status = flight.status {
+                let switchHeight: Double = wayfinding == nil ? 0 : 44
                 CockpitMapDrawer(
                     detent: $drawerDetent,
-                    mediumTopY: 245,
+                    mediumTopY: 245 + switchHeight,
                     collapsedVisibleHeight: 108,
+                    mapOverlayClearance: switchHeight,
                     onRefresh: { await model.refresh(flight: id) }
-                ) { visibleMapFraction in
+                ) { viewport in
                     if mapMode == .airport, let wayfinding {
                         AirportMapView(
                             plan: wayfinding,
                             focusedID: focusedPOIID,
                             isSimulatedLocation: model.location.isSimulated,
-                            visibleMapFraction: visibleMapFraction,
+                            viewport: viewport,
                             focusTrigger: mapFocusTrigger
                         ) { selectedID in
                             focusedPOIID = selectedID
@@ -71,7 +73,7 @@ struct FlightDetailView: View {
                             status: status,
                             inbound: inbound,
                             now: now,
-                            visibleMapFraction: visibleMapFraction
+                            viewport: viewport
                         )
                     }
                 } mapOverlay: {

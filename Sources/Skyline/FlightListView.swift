@@ -67,14 +67,15 @@ struct FlightListView: View {
                     detent: $drawerDetent,
                     mediumTopY: 340,
                     collapsedVisibleHeight: 148,
+                    scrollResetID: selectedFlightID,
                     onRefresh: refreshAction
-                ) { visibleMapFraction in
+                ) { viewport in
                     FlightsMapView(
                         flights: mapped,
                         selection: $selectedFlightID,
                         inbound: inbound,
                         now: model.now,
-                        visibleMapFraction: visibleMapFraction
+                        viewport: viewport
                     )
                 } body: {
                     drawerCards(

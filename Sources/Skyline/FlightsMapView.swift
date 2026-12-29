@@ -8,22 +8,17 @@ struct FlightsMapView: View {
     @Binding var selection: FlightID?
     let inbound: InboundReport?
     let now: Date
-    var visibleMapFraction: Double = 1.0
+    let viewport: CGSize
 
     @State private var position: MapCameraPosition = .automatic
-
-    private struct Focus: Equatable {
-        let selection: FlightID?
-        let inboundIdent: String?
-    }
 
     private struct Route: Identifiable {
         let flight: TrackedFlight
         let status: FlightStatus
         let origin: GeoPoint
         let destination: GeoPoint
+        let path: [GeoPoint]
         var id: FlightID { flight.id }
-        var path: [CLLocationCoordinate2D] { Geo.greatCircle(origin, destination, segments: 48).map(\.clCoordinate) }
     }
 
     private struct Airport: Identifiable {
@@ -35,11 +30,14 @@ struct FlightsMapView: View {
     private var routes: [Route] {
         flights.compactMap { flight in
             guard let status = flight.status, let origin = status.origin.coordinate, let destination = status.destination.coordinate else { return nil }
-            return Route(flight: flight, status: status, origin: origin, destination: destination)
+            return Route(
+                flight: flight, status: status, origin: origin, destination: destination,
+                path: Geo.greatCircle(origin, destination, segments: 48)
+            )
         }
     }
 
-    private var airports: [Airport] {
+    private func airports(for routes: [Route]) -> [Airport] {
         var seen: [String: Airport] = [:]
         for route in routes {
             seen[route.status.origin.code] = Airport(code: route.status.origin.code, coordinate: route.origin)
@@ -51,20 +49,24 @@ struct FlightsMapView: View {
     var body: some View {
         let routes = routes
         let selected = routes.first { $0.id == selection }
-        let focus = Focus(selection: selection, inboundIdent: inbound?.assessment.inbound.ident)
+        let inboundRoute = inbound.map { InboundRoute(assessment: $0.assessment) }
+        let frame = RouteMapFrame(
+            path: (selected?.path ?? routes.flatMap(\.path)) + (inboundRoute?.path ?? []),
+            viewport: viewport,
+            selection: selection,
+            inboundIdent: inbound?.assessment.inbound.ident
+        )
         Map(position: $position) {
             ForEach(routes) { route in
                 let isSelected = route.id == selection
-                MapPolyline(coordinates: route.path, contourStyle: .geodesic)
+                MapPolyline(coordinates: route.path.map(\.clCoordinate), contourStyle: .geodesic)
                     .stroke(
                         isSelected ? CockpitTheme.accent : CockpitTheme.accent.opacity(selection == nil ? 0.55 : 0.2),
                         style: StrokeStyle(lineWidth: isSelected ? 3 : 2, dash: isSelected ? [] : [5, 4])
                     )
             }
-            if let inbound {
-                InboundRoute(assessment: inbound.assessment)
-            }
-            ForEach(airports) { airport in
+            if let inboundRoute { inboundRoute }
+            ForEach(airports(for: routes)) { airport in
                 let highlighted = selected.map { $0.status.origin.code == airport.code || $0.status.destination.code == airport.code } ?? true
                 Annotation(airport.code, coordinate: airport.coordinate.clCoordinate) {
                     Circle()
@@ -95,11 +97,7 @@ struct FlightsMapView: View {
                 }
             }
         }
-        .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
-        .mapControlVisibility(.hidden)
-        .onAppear { frame(routes, selection: selection, animated: false) }
-        .onChange(of: focus) { frame(routes, selection: selection, animated: true) }
-        .onChange(of: flights.map(\.id)) { frame(self.routes, selection: selection, animated: false) }
+        .routeMap(position: $position, frame: frame, report: inbound)
     }
 
     /// The aircraft's position once it has left the gate, otherwise the route's midpoint.
@@ -126,22 +124,5 @@ struct FlightsMapView: View {
             .opacity(dimmed ? 0.45 : 1)
             .padding(8)
             .contentShape(Circle())
-    }
-
-    private func frame(_ routes: [Route], selection: FlightID?, animated: Bool) {
-        let shown = routes.filter { selection == nil || $0.id == selection }
-        var coordinates = shown.flatMap(\.path)
-        if let inbound {
-            coordinates += InboundRoute(assessment: inbound.assessment).coordinates
-        }
-        guard !coordinates.isEmpty else { return }
-        let target = MapCameraPosition.rect(
-            RouteMapView.rect(for: coordinates).framedForUpperViewport(visibleFraction: visibleMapFraction)
-        )
-        if animated {
-            withAnimation(.easeInOut(duration: 0.6)) { position = target }
-        } else {
-            position = target
-        }
     }
 }
