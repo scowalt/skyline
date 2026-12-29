@@ -4,6 +4,7 @@ import SwiftUI
 struct FlightHeroCard: View {
     let flight: TrackedFlight
     let now: Date
+    let inbound: InboundReport?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -28,6 +29,10 @@ struct FlightHeroCard: View {
                     endpoint(status.origin, times: status.times.gateDeparture, alignment: .leading, boarding: status.phase(at: now) == .scheduled ? status.boardingClock : nil)
                     RouteProgress(progress: status.progress(at: now), tint: progressTint(for: status))
                     endpoint(status.destination, times: status.times.gateArrival, alignment: .trailing)
+                }
+
+                if let inbound {
+                    inbound.caption(includingFlight: true)
                 }
 
                 Rectangle()

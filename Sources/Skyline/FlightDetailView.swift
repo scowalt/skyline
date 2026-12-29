@@ -35,6 +35,7 @@ struct FlightDetailView: View {
 
     private func content(_ flight: TrackedFlight) -> some View {
         let now = model.now
+        let inbound = flight.inboundAssessment(at: now)
         let wayfinding = flight.status.flatMap { status in
             let location = model.location.currentLocation
             let endpoint = AirportContext.resolve(for: status, userLocation: location, at: now)?.endpoint
@@ -70,7 +71,7 @@ struct FlightDetailView: View {
                     } else {
                         RouteMapView(
                             status: status,
-                            inbound: flight.inbound,
+                            inbound: inbound,
                             now: now,
                             viewport: viewport
                         )
@@ -85,8 +86,8 @@ struct FlightDetailView: View {
                         .padding(.bottom, 12)
                 } body: {
                     VStack(spacing: 12) {
-                        if let inbound = flight.inboundAssessment(at: now) {
-                            InboundCard(assessment: inbound, departure: status.origin)
+                        if let inbound {
+                            InboundCard(assessment: inbound, departure: status.origin, now: now)
                         } else if status.inboundFAFlightID != nil, status.phase(at: now).isPreDeparture {
                             HStack(spacing: 8) {
                                 Image(systemName: "clock")

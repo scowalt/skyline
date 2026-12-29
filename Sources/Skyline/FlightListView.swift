@@ -49,6 +49,7 @@ struct FlightListView: View {
         let selected = mapped.first { $0.id == selectedFlightID }
         let hero = selected ?? sections.active.first ?? sections.upcoming.first
         let showsMap = mapped.contains { $0.status?.origin.coordinate != nil && $0.status?.destination.coordinate != nil }
+        let inbound = InboundReport(selected?.inboundAssessment(at: model.now), at: model.now)
         let remainingActive = sections.active.filter { $0.id != hero?.id }
         let remainingUpcoming = sections.upcoming.filter { $0.id != hero?.id }
 
@@ -72,12 +73,14 @@ struct FlightListView: View {
                     FlightsMapView(
                         flights: mapped,
                         selection: $selectedFlightID,
+                        inbound: inbound,
                         now: model.now,
                         viewport: viewport
                     )
                 } body: {
                     drawerCards(
                         hero: hero,
+                        inbound: inbound,
                         remainingActive: remainingActive,
                         remainingUpcoming: remainingUpcoming,
                         past: sections.past
@@ -119,6 +122,7 @@ struct FlightListView: View {
 
     private func drawerCards(
         hero: TrackedFlight?,
+        inbound: InboundReport? = nil,
         remainingActive: [TrackedFlight],
         remainingUpcoming: [TrackedFlight],
         past: [TrackedFlight]
@@ -140,7 +144,7 @@ struct FlightListView: View {
 
             if let hero {
                 NavigationLink(value: hero.id) {
-                    FlightHeroCard(flight: hero, now: model.now)
+                    FlightHeroCard(flight: hero, now: model.now, inbound: inbound)
                 }
                 .buttonStyle(.plain)
                 .contextMenu { deleteMenu(for: hero) }

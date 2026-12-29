@@ -4,7 +4,7 @@ import SwiftUI
 
 struct RouteMapView: View {
     let status: FlightStatus
-    var inbound: FlightStatus? = nil
+    let inbound: InboundAssessment?
     let now: Date
     let viewport: CGSize
 
@@ -27,24 +27,15 @@ struct RouteMapView: View {
         let showsAircraft = phase == .enRoute || phase == .diverted || phase == .taxiing || phase == .landed
         let fix = AircraftFix(status: status, at: now)
         let flown = Geo.greatCircle(origin, fix.coordinate, segments: 32).map(\.clCoordinate)
-        let inboundPath: [GeoPoint] = {
-            guard phase.isPreDeparture,
-                  let inOrigin = inbound?.origin.coordinate,
-                  let inDest = inbound?.destination.coordinate
-            else { return [] }
-            return Geo.greatCircle(inOrigin, inDest, segments: 24)
-        }()
-        let frame = RouteMapFrame(path: path + inboundPath, viewport: viewport)
+        let inboundRoute = inbound.map { InboundRoute(assessment: $0) }
+        let report = InboundReport(inbound, at: now)
+        let frame = RouteMapFrame(
+            path: path + (inboundRoute?.path ?? []),
+            viewport: viewport,
+            inboundIdent: report?.assessment.inbound.ident
+        )
         return Map(position: $position) {
-            if !inboundPath.isEmpty {
-                MapPolyline(coordinates: inboundPath.map(\.clCoordinate), contourStyle: .geodesic)
-                    .stroke(CockpitTheme.amber.opacity(0.85), style: StrokeStyle(lineWidth: 2, dash: [4, 4]))
-                if let inOrigin = inbound?.origin.coordinate, let code = inbound?.origin.code {
-                    Annotation(code, coordinate: inOrigin.clCoordinate) {
-                        Circle().fill(CockpitTheme.amber).frame(width: 8, height: 8)
-                    }
-                }
-            }
+            if let inboundRoute { inboundRoute }
             MapPolyline(coordinates: path.map(\.clCoordinate), contourStyle: .geodesic)
                 .stroke(CockpitTheme.accent.opacity(0.35), style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
             if showsAircraft {
@@ -63,6 +54,12 @@ struct RouteMapView: View {
                     .stroke(CockpitTheme.muted, lineWidth: 2.5)
                     .frame(width: 10, height: 10)
             }
+            if let report {
+                Annotation("", coordinate: report.position.coordinate.clCoordinate) {
+                    report.marker
+                }
+                .annotationTitles(.hidden)
+            }
             if showsAircraft {
                 Annotation(status.ident, coordinate: fix.coordinate.clCoordinate, anchor: .center) {
                     Image(systemName: "airplane")
@@ -76,7 +73,7 @@ struct RouteMapView: View {
                 }
             }
         }
-        .routeMap(position: $position, frame: frame)
+        .routeMap(position: $position, frame: frame, report: report)
     }
 }
 
@@ -84,9 +81,11 @@ struct RouteMapFrame: Equatable {
     let path: [GeoPoint]
     let viewport: CGSize
     var selection: FlightID? = nil
+    var inboundIdent: String? = nil
 
-    var camera: MapCameraPosition {
-        let points = path.map { MKMapPoint($0.clCoordinate) }
+    func camera(including report: InboundReport?) -> MapCameraPosition {
+        var points = path.map { MKMapPoint($0.clCoordinate) }
+        if let report { points.append(MKMapPoint(report.position.coordinate.clCoordinate)) }
         let rect = points.reduce(MKMapRect.null) { $0.union(MKMapRect(origin: $1, size: MKMapSize(width: 0, height: 0))) }
         let padX = max(rect.size.width * 0.25, 40_000)
         let padY = max(rect.size.height * 0.65, 40_000)
@@ -95,17 +94,38 @@ struct RouteMapFrame: Equatable {
 }
 
 extension View {
-    func routeMap(position: Binding<MapCameraPosition>, frame: RouteMapFrame) -> some View {
+    func routeMap(position: Binding<MapCameraPosition>, frame: RouteMapFrame, report: InboundReport?) -> some View {
         mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
             .mapControlVisibility(.hidden)
             .onChange(of: frame, initial: true) { old, new in
                 guard !new.path.isEmpty else { return }
-                if old.selection != new.selection {
-                    withAnimation(.easeInOut(duration: 0.6)) { position.wrappedValue = new.camera }
+                let target = new.camera(including: report)
+                if old.selection != new.selection || old.inboundIdent != new.inboundIdent {
+                    withAnimation(.easeInOut(duration: 0.6)) { position.wrappedValue = target }
                 } else {
-                    position.wrappedValue = new.camera
+                    position.wrappedValue = target
                 }
             }
+    }
+}
+
+struct InboundRoute: MapContent {
+    let assessment: InboundAssessment
+
+    var path: [GeoPoint] {
+        guard let origin = assessment.inbound.origin.coordinate, let destination = assessment.inbound.destination.coordinate else { return [] }
+        return Geo.greatCircle(origin, destination, segments: 24)
+    }
+
+    var body: some MapContent {
+        let path = path.map(\.clCoordinate)
+        if let origin = path.first {
+            MapPolyline(coordinates: path, contourStyle: .geodesic)
+                .stroke(CockpitTheme.amber.opacity(0.85), style: StrokeStyle(lineWidth: 2, dash: [4, 4]))
+            Annotation(assessment.inbound.origin.code, coordinate: origin) {
+                Circle().fill(CockpitTheme.amber).frame(width: 8, height: 8)
+            }
+        }
     }
 }
 

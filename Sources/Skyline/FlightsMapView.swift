@@ -6,6 +6,7 @@ import SwiftUI
 struct FlightsMapView: View {
     let flights: [TrackedFlight]
     @Binding var selection: FlightID?
+    let inbound: InboundReport?
     let now: Date
     let viewport: CGSize
 
@@ -48,10 +49,12 @@ struct FlightsMapView: View {
     var body: some View {
         let routes = routes
         let selected = routes.first { $0.id == selection }
+        let inboundRoute = inbound.map { InboundRoute(assessment: $0.assessment) }
         let frame = RouteMapFrame(
-            path: selected?.path ?? routes.flatMap(\.path),
+            path: (selected?.path ?? routes.flatMap(\.path)) + (inboundRoute?.path ?? []),
             viewport: viewport,
-            selection: selection
+            selection: selection,
+            inboundIdent: inbound?.assessment.inbound.ident
         )
         Map(position: $position) {
             ForEach(routes) { route in
@@ -62,6 +65,7 @@ struct FlightsMapView: View {
                         style: StrokeStyle(lineWidth: isSelected ? 3 : 2, dash: isSelected ? [] : [5, 4])
                     )
             }
+            if let inboundRoute { inboundRoute }
             ForEach(airports(for: routes)) { airport in
                 let highlighted = selected.map { $0.status.origin.code == airport.code || $0.status.destination.code == airport.code } ?? true
                 Annotation(airport.code, coordinate: airport.coordinate.clCoordinate) {
@@ -72,19 +76,28 @@ struct FlightsMapView: View {
                 }
             }
             ForEach(routes) { route in
+                let report = route.id == selection ? inbound : nil
                 let fix = marker(for: route)
-                Annotation(route.flight.displayIdent, coordinate: fix.coordinate.clCoordinate, anchor: .center) {
+                let coordinate = report?.position.coordinate ?? fix.coordinate
+                Annotation(report == nil ? route.flight.displayIdent : "", coordinate: coordinate.clCoordinate, anchor: .center) {
                     Button {
                         withAnimation(.snappy) { selection = selection == route.id ? nil : route.id }
                     } label: {
-                        planeMarker(heading: fix.heading, isSelected: route.id == selection, dimmed: selection != nil && route.id != selection)
+                        if let report {
+                            report.marker
+                                .frame(width: 44, height: 44)
+                                .contentShape(Circle())
+                        } else {
+                            planeMarker(heading: fix.heading, isSelected: route.id == selection, dimmed: selection != nil && route.id != selection)
+                        }
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Select \(route.flight.displayIdent)")
+                    .accessibilityValue(report?.label ?? "")
                 }
             }
         }
-        .routeMap(position: $position, frame: frame)
+        .routeMap(position: $position, frame: frame, report: inbound)
     }
 
     /// The aircraft's position once it has left the gate, otherwise the route's midpoint.
