@@ -1,61 +1,67 @@
 import SkylineCore
+import SkylineKit
 import SwiftUI
 
 struct InboundCard: View {
     let assessment: InboundAssessment
-    let departure: Endpoint
+    let departure: FlightStatus
+    let showsDetails: Bool
 
     var body: some View {
-        let inbound = assessment.inbound
         let readiness = assessment.readiness
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Image(systemName: readiness.symbolName)
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(tint)
-                Text(readiness.headline)
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(tint)
-                Spacer(minLength: 6)
-                Text("\(FlightIdent(inbound.ident)?.display ?? inbound.ident) · \(inbound.origin.code) → \(inbound.destination.code)")
-                    .font(.system(size: 12, weight: .bold, design: .monospaced))
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: boardingRisk ? "exclamationmark.triangle.fill" : readiness.symbolName)
+                .font(.subheadline)
+                .padding(.top, 3)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(boardingRisk && !showsDetails ? "Boarding may be delayed" : readiness.headline)
+                    .font(.headline)
+                Text(arrival)
+                    .font(.subheadline)
                     .foregroundStyle(CockpitTheme.ink)
-            }
-
-            HStack(spacing: 12) {
-                HStack(spacing: 4) {
-                    Text("At \(inbound.destination.code) gate")
+                if showsDetails, readiness.verdict != .cancelled, readiness.verdict != .atGate {
+                    Text("Ready \(departure.origin.time(readiness.readyAt)) · \(Int(InboundReadiness.minimumTurn / 60)) min turnaround")
+                        .font(.footnote)
                         .foregroundStyle(CockpitTheme.muted)
-                    Text(departure.time(inbound.arrival))
-                        .fontWeight(.bold)
-                        .foregroundStyle(tint)
-                }
-                Spacer()
-                HStack(spacing: 4) {
-                    Text("Ready")
-                        .foregroundStyle(CockpitTheme.muted)
-                    Text(departure.time(readiness.readyAt))
-                        .fontWeight(.bold)
-                        .foregroundStyle(CockpitTheme.ink)
-                    Text("(+\(Int(InboundReadiness.minimumTurn / 60))m)")
-                        .foregroundStyle(CockpitTheme.dim)
                 }
             }
-            .font(.system(size: 12).monospacedDigit())
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if !showsDetails {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .frame(maxHeight: .infinity)
+            }
         }
-        .padding(12)
-        .background(tint.opacity(0.11), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(tint.opacity(0.35), lineWidth: 1)
-        )
+        .foregroundStyle(tint)
+        .padding(14)
+        .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var boardingRisk: Bool {
+        assessment.readiness.isYetToLand && assessment.inbound.arrival > departure.boarding.start
+    }
+
+    private var arrival: String {
+        let inbound = assessment.inbound
+        let ident = FlightIdent(inbound.ident)?.display ?? inbound.ident
+        let time = departure.origin.time(inbound.arrival)
+        switch assessment.readiness.verdict {
+        case .cancelled: return "\(ident) from \(inbound.origin.code) to \(inbound.destination.code)"
+        case .atGate: return "\(ident) arrived at \(inbound.destination.code) at \(time)."
+        default:
+            if boardingRisk && !showsDetails {
+                let boarding = departure.boarding.isApproximate ? "estimated" : "posted"
+                return "\(ident) is due at \(inbound.destination.code) at \(time), after the \(boarding) boarding time."
+            }
+            return "\(ident) from \(inbound.origin.code) · \(inbound.destination.code) gate ETA \(time)"
+        }
     }
 
     private var tint: Color {
         switch assessment.readiness.verdict {
-        case .atGate, .onTrack: CockpitTheme.green
-        case .likelyDelay: CockpitTheme.amber
-        case .cancelled: CockpitTheme.red
+        case .atGate, .onTrack: boardingRisk ? CockpitTheme.amber : CockpitTheme.green
+        case .likelyDelay, .cancelled: CockpitTheme.red
         }
     }
 }

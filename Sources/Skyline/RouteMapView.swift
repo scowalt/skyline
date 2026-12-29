@@ -43,35 +43,30 @@ struct RouteMapView: View {
                     }
                 }
             }
-            MapPolyline(coordinates: path, contourStyle: .geodesic)
-                .stroke(CockpitTheme.accent.opacity(0.35), style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
             if showsAircraft {
                 MapPolyline(coordinates: flown, contourStyle: .geodesic)
                     .stroke(CockpitTheme.accent, lineWidth: 3)
+                let remaining = Geo.greatCircle(fix.coordinate, destination, segments: 32).map(\.clCoordinate)
+                MapPolyline(coordinates: remaining, contourStyle: .geodesic)
+                    .stroke(CockpitTheme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+            } else {
+                MapPolyline(coordinates: path, contourStyle: .geodesic)
+                    .stroke(CockpitTheme.accent, lineWidth: 3)
             }
             Annotation(status.origin.code, coordinate: origin.clCoordinate) {
-                Circle()
-                    .fill(CockpitTheme.canvas)
-                    .stroke(CockpitTheme.accent, lineWidth: 3)
-                    .frame(width: 10, height: 10)
+                AirportMarker(code: status.origin.code)
             }
+            .annotationTitles(.hidden)
             Annotation(status.destination.code, coordinate: destination.clCoordinate) {
-                Circle()
-                    .fill(CockpitTheme.canvas)
-                    .stroke(CockpitTheme.muted, lineWidth: 2.5)
-                    .frame(width: 10, height: 10)
+                AirportMarker(code: status.destination.code)
             }
+            .annotationTitles(.hidden)
             if showsAircraft {
                 Annotation(status.ident, coordinate: fix.coordinate.clCoordinate, anchor: .center) {
-                    Image(systemName: "airplane")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(CockpitTheme.canvas)
-                        .padding(6)
-                        .background(CockpitTheme.accent, in: Circle())
-                        .overlay(Circle().stroke(CockpitTheme.accent.opacity(0.35), lineWidth: 4))
-                        .rotationEffect(.degrees(fix.heading - 90))
+                    PlaneMarker(heading: fix.heading)
                         .accessibilityLabel(fix.source == .estimated ? "Estimated aircraft position" : "Reported aircraft position")
                 }
+                .annotationTitles(.hidden)
             }
         }
         .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))

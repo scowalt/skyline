@@ -99,7 +99,7 @@ private struct DrawerSheetOverlay<MapOverlay: View, HeaderContent: View, BodyCon
         let currentTopY = layout.draggedTopY(from: detent, translation: Double(dragTranslation))
         let overlayOpacity = layout.mapOverlayOpacity(currentTopY: currentTopY)
         let scrollBottomPadding = max(0, layout.topY(for: .medium) - expandedTopY) + layout.bottomInset
-        let shape = UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28)
         let drawerHeight = max(0, layout.containerHeight - expandedTopY)
         let drag = dragGesture
 
@@ -143,9 +143,8 @@ private struct DrawerSheetOverlay<MapOverlay: View, HeaderContent: View, BodyCon
         .background(
             shape
                 .fill(CockpitTheme.sheet)
-                .overlay(shape.stroke(CockpitTheme.hairline, lineWidth: 1))
                 .padding(.bottom, -80)
-                .shadow(color: Color.black.opacity(0.35), radius: 14, y: -4)
+                .shadow(color: CockpitTheme.ink.opacity(0.10), radius: 12, y: -2)
         )
         .overlay(alignment: .topTrailing) {
             mapOverlay()

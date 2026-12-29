@@ -44,24 +44,22 @@ struct FlightsMapView: View {
 
     var body: some View {
         let routes = routes
-        let selected = routes.first { $0.id == selection }
+        let selected = routes.first { $0.id == selection } ?? routes.first
         Map(position: $position) {
             ForEach(routes) { route in
-                let isSelected = route.id == selection
+                let isSelected = route.id == selected?.id
                 MapPolyline(coordinates: route.path, contourStyle: .geodesic)
                     .stroke(
-                        isSelected ? CockpitTheme.accent : CockpitTheme.accent.opacity(selection == nil ? 0.55 : 0.2),
-                        style: StrokeStyle(lineWidth: isSelected ? 3 : 2, dash: isSelected ? [] : [5, 4])
+                        isSelected ? CockpitTheme.accent : CockpitTheme.muted.opacity(0.7),
+                        style: StrokeStyle(lineWidth: isSelected ? 3 : 1.5, dash: isSelected ? [] : [4, 4])
                     )
             }
             ForEach(airports) { airport in
                 let highlighted = selected.map { $0.status.origin.code == airport.code || $0.status.destination.code == airport.code } ?? true
                 Annotation(airport.code, coordinate: airport.coordinate.clCoordinate) {
-                    Circle()
-                        .fill(CockpitTheme.canvas)
-                        .stroke(highlighted ? CockpitTheme.accent : CockpitTheme.muted, lineWidth: 2.5)
-                        .frame(width: 9, height: 9)
+                    AirportMarker(code: airport.code, highlighted: highlighted)
                 }
+                .annotationTitles(highlighted ? .hidden : .automatic)
             }
             ForEach(routes) { route in
                 let fix = marker(for: route)
@@ -69,11 +67,12 @@ struct FlightsMapView: View {
                     Button {
                         withAnimation(.snappy) { selection = selection == route.id ? nil : route.id }
                     } label: {
-                        planeMarker(heading: fix.heading, isSelected: route.id == selection, dimmed: selection != nil && route.id != selection)
+                        routeMarker(route, heading: fix.heading, highlighted: route.id == selected?.id)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Select \(route.flight.displayIdent)")
                 }
+                .annotationTitles(.hidden)
             }
         }
         .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
@@ -96,17 +95,22 @@ struct FlightsMapView: View {
         }
     }
 
-    private func planeMarker(heading: Double, isSelected: Bool, dimmed: Bool) -> some View {
-        Image(systemName: "airplane")
-            .font(.system(size: isSelected ? 14 : 11, weight: .bold))
-            .foregroundStyle(CockpitTheme.canvas)
-            .padding(isSelected ? 7 : 5)
-            .background(CockpitTheme.accent, in: Circle())
-            .overlay(Circle().stroke(CockpitTheme.accent.opacity(isSelected ? 0.35 : 0), lineWidth: 5))
-            .rotationEffect(.degrees(heading - 90))
-            .opacity(dimmed ? 0.45 : 1)
-            .padding(8)
-            .contentShape(Circle())
+    private func routeMarker(_ route: Route, heading: Double, highlighted: Bool) -> some View {
+        Group {
+            if route.status.phase(at: now).isPreDeparture {
+                Text(route.flight.displayIdent)
+                    .font(.caption2.bold())
+                    .foregroundStyle(highlighted ? CockpitTheme.accent : CockpitTheme.muted)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 4)
+                    .background(CockpitTheme.sheet, in: Capsule())
+                    .fixedSize()
+            } else {
+                PlaneMarker(heading: heading, highlighted: highlighted)
+            }
+        }
+        .frame(minWidth: 44, minHeight: 44)
+        .contentShape(Rectangle())
     }
 
     private func frame(_ routes: [Route], selection: FlightID?, animated: Bool) {

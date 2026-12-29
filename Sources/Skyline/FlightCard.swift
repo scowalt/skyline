@@ -263,39 +263,6 @@ private extension DelayStatus {
     }
 }
 
-struct FlightHeroCard: View {
-    let flight: TrackedFlight
-    let now: Date
-
-    var body: some View {
-        FlightSummary(flight: flight, now: now, context: .home)
-    }
-}
-
-struct RouteProgress: View {
-    let progress: Double
-    let tint: Color
-
-    var body: some View {
-        GeometryReader { proxy in
-            let width = proxy.size.width
-            let clamped = min(max(progress, 0), 1)
-            ZStack(alignment: .leading) {
-                Capsule().fill(CockpitTheme.hairline).frame(height: 3)
-                Capsule().fill(tint).frame(width: max(width * clamped, 0), height: 3)
-                Image(systemName: "airplane")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(tint)
-                    .offset(x: min(max(width * clamped - 7, 0), max(width - 14, 0)))
-            }
-            .frame(maxHeight: .infinity)
-        }
-        .frame(height: 16)
-        .accessibilityElement()
-        .accessibilityLabel("\(Int(progress * 100)) percent of the route flown")
-    }
-}
-
 struct AirlineLogo: View {
     let code: String?
     let size: CGFloat

@@ -1,19 +1,33 @@
+import SkylineCore
 import SwiftUI
+import UIKit
 
 enum CockpitTheme {
-    static let canvas = Color(red: 10 / 255, green: 13 / 255, blue: 18 / 255)
-    static let sheet = Color(red: 16 / 255, green: 21 / 255, blue: 31 / 255)
-    static let surface = Color(red: 20 / 255, green: 26 / 255, blue: 38 / 255)
-    static let elevated = Color(red: 23 / 255, green: 30 / 255, blue: 44 / 255)
-    static let hairline = Color.white.opacity(0.09)
-    static let subtleHairline = Color.white.opacity(0.06)
-    static let ink = Color(red: 242 / 255, green: 245 / 255, blue: 250 / 255)
-    static let muted = Color(red: 140 / 255, green: 152 / 255, blue: 173 / 255)
-    static let dim = Color(red: 126 / 255, green: 138 / 255, blue: 160 / 255)
-    static let accent = Color(red: 56 / 255, green: 189 / 255, blue: 248 / 255)
-    static let green = Color(red: 52 / 255, green: 211 / 255, blue: 153 / 255)
-    static let amber = Color(red: 251 / 255, green: 191 / 255, blue: 36 / 255)
-    static let red = Color(red: 248 / 255, green: 113 / 255, blue: 113 / 255)
+    static let canvas = color(0xF0F5F9, dark: 0x0A0D12)
+    static let sheet = color(0xFFFFFF, dark: 0x10151F)
+    static let surface = color(0xF5F8FB, dark: 0x141A26)
+    static let elevated = color(0xFFFFFF, dark: 0x171E2C)
+    static let hairline = color(0xD4DFE8, dark: 0x303847)
+    static let subtleHairline = hairline.opacity(0.7)
+    static let ink = color(0x0B1F36, dark: 0xF2F5FA)
+    static let muted = color(0x53667B, dark: 0x9CA8BC)
+    static let dim = color(0x5C7085, dark: 0x8C98AD)
+    static let accent = color(0x154DDE, dark: 0x38BDF8)
+    static let green = color(0x087453, dark: 0x34D399)
+    static let amber = color(0x985000, dark: 0xFBBF24)
+    static let red = color(0xB4371A, dark: 0xF87171)
+
+    private static func color(_ light: Int, dark: Int) -> Color {
+        Color(uiColor: UIColor { @Sendable traits in
+            let rgb = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(
+                red: CGFloat((rgb >> 16) & 255) / 255,
+                green: CGFloat((rgb >> 8) & 255) / 255,
+                blue: CGFloat(rgb & 255) / 255,
+                alpha: 1
+            )
+        })
+    }
 }
 
 struct CockpitIconButton: View {
@@ -26,11 +40,9 @@ struct CockpitIconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(disabled ? CockpitTheme.dim : tint)
-                .frame(width: 36, height: 36)
-                .background(CockpitTheme.canvas.opacity(0.78), in: Circle())
-                .overlay(Circle().stroke(CockpitTheme.hairline, lineWidth: 1))
+                .mapButtonBackground()
         }
         .buttonStyle(.plain)
         .disabled(disabled)
@@ -38,42 +50,53 @@ struct CockpitIconButton: View {
     }
 }
 
+extension View {
+    func mapButtonBackground() -> some View {
+        frame(width: 44, height: 44)
+            .background(CockpitTheme.sheet.opacity(0.96), in: Circle())
+            .shadow(color: .black.opacity(0.1), radius: 4, y: 2)
+            .contentShape(Circle())
+    }
+
+    func mapToolbar() -> some View {
+        padding(.horizontal, 20)
+            .padding(.top, 4)
+            .padding(.bottom, 8)
+            .background {
+                LinearGradient(colors: [CockpitTheme.canvas, CockpitTheme.canvas.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .padding(.bottom, -32)
+                    .ignoresSafeArea(edges: .top)
+                    .allowsHitTesting(false)
+            }
+    }
+}
+
+struct MapSizeButton: View {
+    @Binding var detent: MapDrawerDetent
+
+    var body: some View {
+        let enlarged = detent == .collapsed
+        CockpitIconButton(
+            systemImage: enlarged ? "arrow.down.right.and.arrow.up.left" : "arrow.up.right.and.arrow.down.left",
+            label: enlarged ? "Restore flight sheet" : "Expand map"
+        ) {
+            withAnimation(.snappy) { detent = enlarged ? .medium : .collapsed }
+        }
+    }
+}
+
 struct CockpitSectionHeader: View {
     let title: String
 
     var body: some View {
-        Text(title.uppercased())
-            .font(.system(size: 11, weight: .bold))
-            .tracking(0.8)
-            .foregroundStyle(CockpitTheme.dim)
+        Text(title)
+            .font(.headline)
+            .foregroundStyle(CockpitTheme.ink)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 2)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
-struct CockpitMetricCell: View {
-    let label: String
-    let value: String
-    var monospaced = true
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label.uppercased())
-                .font(.system(size: 10, weight: .semibold))
-                .tracking(0.5)
-                .foregroundStyle(CockpitTheme.dim)
-            Text(value)
-                .font(.system(size: 13, weight: .bold, design: monospaced ? .monospaced : .default))
-                .monospacedDigit()
-                .foregroundStyle(CockpitTheme.ink)
-                .lineLimit(nil)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// A (?) that explains `text` in a popover.
 struct CockpitHelpButton: View {
     let label: String
     let text: String
@@ -82,18 +105,17 @@ struct CockpitHelpButton: View {
     var body: some View {
         Button { isShowing = true } label: {
             Image(systemName: "questionmark.circle")
-                .font(.system(size: 11, weight: .semibold))
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(CockpitTheme.dim)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("About \(label)")
         .popover(isPresented: $isShowing) {
             Text(text)
-                .font(.footnote)
-                .lineLimit(nil)
+                .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(12)
                 .frame(width: 260)
+                .padding(14)
                 .presentationCompactAdaptation(.popover)
         }
     }
@@ -102,8 +124,8 @@ struct CockpitHelpButton: View {
 struct CockpitGrabber: View {
     var body: some View {
         Capsule()
-            .fill(Color.white.opacity(0.18))
-            .frame(width: 36, height: 4)
+            .fill(CockpitTheme.muted.opacity(0.32))
+            .frame(width: 40, height: 4)
             .padding(.top, 10)
             .padding(.bottom, 12)
     }

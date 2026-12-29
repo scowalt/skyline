@@ -14,7 +14,7 @@ struct WayfindingSection: View {
 
     var body: some View {
         let focused = plan.items.first(where: { $0.id == focusedID }) ?? plan.primary
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 CockpitSectionHeader(title: headerTitle)
                 if let target = focused?.poi ?? plan.context.endpoint.coordinate.map({
@@ -27,7 +27,7 @@ struct WayfindingSection: View {
                             Text("Open Maps")
                             Image(systemName: "arrow.up.right")
                         }
-                        .font(.system(size: 11, weight: .bold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(CockpitTheme.accent)
                     }
                     .buttonStyle(.plain)
@@ -107,16 +107,16 @@ struct WayfindingSection: View {
                     }
                 }
             }
-            .background(CockpitTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(CockpitTheme.hairline, lineWidth: 1))
+            .background(CockpitTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+            .clipShape(RoundedRectangle(cornerRadius: 16))
         }
     }
 
     private var headerTitle: String {
         let code = plan.context.endpoint.code
         let terminal = plan.context.endpoint.terminalKey.map { "T\($0)" }
-        let level = floorLevel.map { "L\($0)" }
-        let parts = ["Wayfinding", code, terminal, level].compactMap { $0 }
+        let level = plan.context.isAtAirport ? floorLevel.map { "L\($0)" } : nil
+        let parts = [code, terminal, level].compactMap { $0 }
         return parts.joined(separator: " · ")
     }
 
@@ -129,13 +129,13 @@ struct WayfindingSection: View {
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(tint)
                     Text(walk.isHere ? "At \(item.poi.title)" : "\(walk.timeLabel) walk to \(item.poi.title)")
-                        .font(.system(size: 15, weight: .heavy))
+                        .font(.headline)
                         .monospacedDigit()
                         .foregroundStyle(tint)
                 }
                 HStack(spacing: 4) {
                     Text("\(walk.distanceLabel) · \(walk.methodLabel)")
-                        .font(.system(size: 11))
+                        .font(.footnote)
                         .foregroundStyle(CockpitTheme.muted)
                     CockpitHelpButton(label: "walk estimate", text: walk.helpText)
                 }
@@ -145,12 +145,10 @@ struct WayfindingSection: View {
                 onShowMap(item)
             } label: {
                 Text("Map")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.callout.weight(.semibold))
                     .foregroundStyle(tint)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 5)
-                    .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(tint.opacity(0.35), lineWidth: 1))
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
@@ -172,7 +170,7 @@ struct WayfindingSection: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(item.poi.title)
-                            .font(.system(size: 13, weight: selected ? .bold : .semibold))
+                            .font(.subheadline.weight(selected ? .bold : .semibold))
                             .foregroundStyle(CockpitTheme.ink)
                         ForEach(item.poi.badges, id: \.self) { badge in
                             Text(badge)
@@ -182,9 +180,8 @@ struct WayfindingSection: View {
                     }
                     if let subtitle = item.poi.subtitle {
                         Text(subtitle)
-                            .font(.system(size: 11))
+                            .font(.footnote)
                             .foregroundStyle(CockpitTheme.muted)
-                            .lineLimit(1)
                     }
                 }
 
@@ -193,8 +190,7 @@ struct WayfindingSection: View {
                 if let walk = item.walk {
                     VStack(alignment: .trailing, spacing: 1) {
                         Text(walk.timeLabel)
-                            .font(.system(size: 12, weight: .bold, design: .monospaced))
-                            .monospacedDigit()
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
                             .foregroundStyle(selected ? tint : CockpitTheme.ink)
                         if !walk.isHere {
                             Text(walk.distanceLabel)

@@ -13,7 +13,7 @@ public struct FlightSummaryPresentation: Sendable {
         init(_ label: String, _ time: Date, at airport: Endpoint, locale: Locale) {
             self.label = label
             let style = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, timeZone: airport.timeZone ?? .current)
-            value = time.formatted(style.attributed)
+            value = time.formatted(style.attributedStyle)
         }
     }
 
