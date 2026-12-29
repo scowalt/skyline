@@ -16,6 +16,7 @@ public struct MapDrawerLayout: Sendable, Equatable {
     public let mediumTopY: Double
     public let collapsedVisibleHeight: Double
     public let topBarClearance: Double
+    public let mapOverlayClearance: Double
 
     public init(
         containerHeight: Double,
@@ -23,7 +24,8 @@ public struct MapDrawerLayout: Sendable, Equatable {
         bottomInset: Double,
         mediumTopY: Double,
         collapsedVisibleHeight: Double,
-        topBarClearance: Double = 56
+        topBarClearance: Double = 56,
+        mapOverlayClearance: Double = 0
     ) {
         self.containerHeight = max(containerHeight, 0)
         self.topInset = max(topInset, 0)
@@ -31,6 +33,7 @@ public struct MapDrawerLayout: Sendable, Equatable {
         self.mediumTopY = mediumTopY
         self.collapsedVisibleHeight = collapsedVisibleHeight
         self.topBarClearance = topBarClearance
+        self.mapOverlayClearance = max(0, mapOverlayClearance)
     }
 
     public func topY(for detent: MapDrawerDetent) -> Double {
@@ -126,13 +129,22 @@ public struct MapDrawerLayout: Sendable, Equatable {
         return min(raw, maxInset)
     }
 
-    /// Fraction of the constant map safe area that sits visibly above `detent`.
-    public func visibleMapFraction(for detent: MapDrawerDetent) -> Double {
-        let topSafe = topInset + topBarClearance
-        let fullHeight = max(1, topY(for: .collapsed) - topSafe)
-        let anchorDetent: MapDrawerDetent = detent == .expanded ? .medium : detent
-        let visibleHeight = max(0, topY(for: anchorDetent) - topSafe)
-        return min(max(visibleHeight / fullHeight, 0.18), 1.0)
+    private func mapBottomY(for detent: MapDrawerDetent) -> Double {
+        let drawer = topY(for: detent == .expanded ? .medium : detent)
+        return max(topY(for: .expanded) + 40, drawer - mapOverlayClearance)
+    }
+
+    /// Move the fixed map's center to the midpoint between the toolbar and the drawer controls.
+    public func mapLift(for detent: MapDrawerDetent) -> Double {
+        (topY(for: .collapsed) - mapBottomY(for: detent)) / 2
+    }
+
+    public func mapViewport(for detent: MapDrawerDetent, width: Double) -> CGSize {
+        CGSize(width: width, height: mapBottomY(for: detent) - topY(for: .expanded))
+    }
+
+    public func scrollBottomPadding(for detent: MapDrawerDetent) -> Double {
+        topY(for: detent) - topY(for: .expanded) + bottomInset
     }
 
     public func mapOverlayOpacity(currentTopY: Double) -> Double {

@@ -6,31 +6,29 @@ struct AirportMapView: View {
     let plan: WayfindingPlan
     let focusedID: String?
     let isSimulatedLocation: Bool
-    var visibleMapFraction: Double = 1.0
+    let viewport: CGSize
     var focusTrigger: Int = 0
     let onSelect: (String) -> Void
 
-    @State private var camera: MapCameraPosition
+    @State private var camera: MapCameraPosition = .automatic
 
-    init(
-        plan: WayfindingPlan,
-        focusedID: String?,
-        isSimulatedLocation: Bool,
-        visibleMapFraction: Double = 1.0,
-        focusTrigger: Int = 0,
-        onSelect: @escaping (String) -> Void
-    ) {
-        self.plan = plan
-        self.focusedID = focusedID
-        self.isSimulatedLocation = isSimulatedLocation
-        self.visibleMapFraction = visibleMapFraction
-        self.focusTrigger = focusTrigger
-        self.onSelect = onSelect
-        _camera = State(initialValue: Self.cameraPosition(for: plan, focusedID: focusedID, visibleFraction: visibleMapFraction))
+    private struct CameraFocus: Equatable {
+        let id: String?
+        let coordinate: GeoPoint?
+        let isAtAirport: Bool
+        let trigger: Int
+        let viewport: CGSize
     }
 
     var body: some View {
         let focused = plan.items.first(where: { $0.id == focusedID }) ?? plan.primary
+        let focus = CameraFocus(
+            id: focused?.id,
+            coordinate: focused?.poi.coordinate ?? plan.context.endpoint.coordinate,
+            isAtAirport: plan.context.isAtAirport,
+            trigger: focusTrigger,
+            viewport: viewport
+        )
         Map(position: $camera) {
             if !isSimulatedLocation, plan.context.isAtAirport {
                 UserAnnotation()
@@ -70,14 +68,9 @@ struct AirportMapView: View {
         .mapControls {
             MapCompass()
         }
-        .onChange(of: focusedID) { _, newID in
-            withAnimation(.easeInOut(duration: 0.35)) {
-                camera = Self.cameraPosition(for: plan, focusedID: newID, visibleFraction: visibleMapFraction)
-            }
-        }
-        .onChange(of: focusTrigger) { _, _ in
-            withAnimation(.easeInOut(duration: 0.35)) {
-                camera = Self.cameraPosition(for: plan, focusedID: focusedID, visibleFraction: visibleMapFraction)
+        .onChange(of: focus, initial: true) { old, new in
+            withAnimation(old == new ? nil : .easeInOut(duration: 0.35)) {
+                camera = cameraRect(focused: focused).camera(fitting: new.viewport)
             }
         }
     }
@@ -98,28 +91,27 @@ struct AirportMapView: View {
         .shadow(color: .black.opacity(0.15), radius: 3, y: 1)
     }
 
-    private static func cameraPosition(for plan: WayfindingPlan, focusedID: String?, visibleFraction: Double) -> MapCameraPosition {
+    private func cameraRect(focused: WayfindingItem?) -> MKMapRect {
         var coords: [CLLocationCoordinate2D] = []
         if let user = plan.context.userLocation {
             coords.append(user.clCoordinate)
         }
-        if let focused = plan.items.first(where: { $0.id == focusedID }) ?? plan.primary {
+        if let focused {
             coords.append(focused.poi.coordinate.clCoordinate)
         } else {
             coords.append(contentsOf: plan.items.map { $0.poi.coordinate.clCoordinate })
         }
         if coords.isEmpty, let center = plan.context.endpoint.coordinate {
-            return .rect(Self.squareRect(around: center.clCoordinate, meters: 900).framedForUpperViewport(visibleFraction: visibleFraction))
+            return Self.squareRect(around: center.clCoordinate, meters: 900)
         }
         if coords.count == 1 {
-            return .rect(Self.squareRect(around: coords[0], meters: 650).framedForUpperViewport(visibleFraction: visibleFraction))
+            return Self.squareRect(around: coords[0], meters: 650)
         }
         let points = coords.map(MKMapPoint.init)
         let rect = points.reduce(MKMapRect.null) { $0.union(MKMapRect(origin: $1, size: MKMapSize(width: 0, height: 0))) }
         let padX = max(rect.size.width * 0.45, 2200)
         let padY = max(rect.size.height * 0.55, 2200)
-        let padded = rect.insetBy(dx: -padX, dy: -padY)
-        return .rect(padded.framedForUpperViewport(visibleFraction: visibleFraction))
+        return rect.insetBy(dx: -padX, dy: -padY)
     }
 
     private static func squareRect(around coordinate: CLLocationCoordinate2D, meters: Double) -> MKMapRect {

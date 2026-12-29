@@ -57,13 +57,13 @@ struct FlightDetailView: View {
                     mediumTopY: 364,
                     collapsedVisibleHeight: 158,
                     onRefresh: { await model.refresh(flight: id) }
-                ) { visibleMapFraction in
+                ) { viewport in
                     if mapMode == .airport, let wayfinding {
                         AirportMapView(
                             plan: wayfinding,
                             focusedID: focusedPOIID,
                             isSimulatedLocation: model.location.isSimulated,
-                            visibleMapFraction: visibleMapFraction,
+                            viewport: viewport,
                             focusTrigger: mapFocusTrigger
                         ) { selectedID in
                             focusedPOIID = selectedID
@@ -73,7 +73,7 @@ struct FlightDetailView: View {
                             status: status,
                             inbound: inbound,
                             now: now,
-                            visibleMapFraction: visibleMapFraction
+                            viewport: viewport
                         )
                     }
                 } mapOverlay: {

@@ -82,14 +82,41 @@ private let detailLayout = MapDrawerLayout(
     #expect(detailLayout.targetDetent(from: .expanded, translation: 520, predictedEndTranslation: 560) == .collapsed)
 }
 
-@Test func collapsedBottomInsetAndVisibleMapFractionMatchViewportGeometry() {
+@Test func collapsedBottomInsetAndMapViewportMatchScreenGeometry() {
     #expect(detailLayout.collapsedBottomInset == 142)
-    #expect(detailLayout.visibleMapFraction(for: .collapsed) == 1.0)
+    #expect(detailLayout.mapViewport(for: .collapsed, width: 402).height == 614)
+    let medium = detailLayout.mapViewport(for: .medium, width: 402)
+    #expect(medium.width == 402)
+    #expect(medium.height == 127)
+    #expect(detailLayout.mapViewport(for: .expanded, width: 402) == medium)
+}
 
-    let mediumFraction = detailLayout.visibleMapFraction(for: .medium)
-    #expect(mediumFraction > 0.20)
-    #expect(mediumFraction < 0.22)
-    #expect(detailLayout.visibleMapFraction(for: .expanded) == mediumFraction)
+@Test func tallScreensFitTheRouteIntoTheActualSpaceAboveTheDrawer() {
+    let layout = MapDrawerLayout(
+        containerHeight: 1194, topInset: 24, bottomInset: 20,
+        mediumTopY: 245, collapsedVisibleHeight: 108
+    )
+    #expect(layout.mapViewport(for: .medium, width: 834).height == 165)
+}
+
+@Test func mapCenterAndScaleAccountForTheModeSwitchOnlyWhenPresent() {
+    let layout = MapDrawerLayout(
+        containerHeight: 874, topInset: 62, bottomInset: 34,
+        mediumTopY: 289, collapsedVisibleHeight: 108, mapOverlayClearance: 44
+    )
+    let center = (118.0 + 732) / 2
+    #expect(center - layout.mapLift(for: .medium) == (118.0 + 245) / 2)
+    #expect(center - layout.mapLift(for: .collapsed) == (118.0 + 688) / 2)
+    #expect(layout.mapViewport(for: .medium, width: 402) == detailLayout.mapViewport(for: .medium, width: 402))
+    #expect(layout.mapViewport(for: .collapsed, width: 402).height == 570)
+    #expect(layout.mapLift(for: .expanded) == layout.mapLift(for: .medium))
+    #expect(detailLayout.mapLift(for: .collapsed) == 0)
+    #expect(center - detailLayout.mapLift(for: .medium) == (118.0 + 245) / 2)
+}
+
+@Test func expandedDrawerDoesNotKeepMediumScrollClearance() {
+    #expect(detailLayout.scrollBottomPadding(for: .medium) == 161)
+    #expect(detailLayout.scrollBottomPadding(for: .expanded) == 34)
 }
 
 @Test func mapOverlayFadesOutBeforeReachingTopBar() {

@@ -129,14 +129,15 @@ struct FlightListView: View {
                 detent: $drawerDetent,
                 mediumTopY: 334,
                 collapsedVisibleHeight: 158,
+                scrollResetID: selectedFlightID,
                 onRefresh: refreshAction
-            ) { visibleMapFraction in
+            ) { viewport in
                 FlightsMapView(
                     flights: mapped,
                     selection: $selectedFlightID,
                     inbound: report,
                     now: model.now,
-                    visibleMapFraction: visibleMapFraction
+                    viewport: viewport
                 )
             } mapOverlay: {
                 MapSizeButton(detent: $drawerDetent)

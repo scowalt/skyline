@@ -1,15 +1,17 @@
 import SkylineCore
 import SwiftUI
 
-/// Interactive bottom drawer layered over a stationary full-screen map with collapsed, medium, and expanded detents.
+private nonisolated let mapOverlayGap: CGFloat = 12
+
 struct CockpitMapDrawer<MapContent: View, MapOverlay: View, HeaderContent: View, BodyContent: View>: View {
     private static var coordinateSpaceName: String { "CockpitMapDrawer" }
 
     @Binding var detent: MapDrawerDetent
     let mediumTopY: Double
     let collapsedVisibleHeight: Double
+    let scrollResetID: AnyHashable?
     var onRefresh: (@MainActor () async -> Void)? = nil
-    @ViewBuilder let map: (Double) -> MapContent
+    @ViewBuilder let map: (CGSize) -> MapContent
     @ViewBuilder let mapOverlay: () -> MapOverlay
     @ViewBuilder let header: () -> HeaderContent
     @ViewBuilder let bodyContent: () -> BodyContent
@@ -18,15 +20,17 @@ struct CockpitMapDrawer<MapContent: View, MapOverlay: View, HeaderContent: View,
         detent: Binding<MapDrawerDetent>,
         mediumTopY: Double,
         collapsedVisibleHeight: Double,
+        scrollResetID: AnyHashable? = nil,
         onRefresh: (@MainActor () async -> Void)? = nil,
-        @ViewBuilder map: @escaping (Double) -> MapContent,
-        @ViewBuilder mapOverlay: @escaping () -> MapOverlay = { EmptyView() },
+        @ViewBuilder map: @escaping (CGSize) -> MapContent,
+        @ViewBuilder mapOverlay: @escaping () -> MapOverlay,
         @ViewBuilder header: @escaping () -> HeaderContent = { EmptyView() },
         @ViewBuilder body: @escaping () -> BodyContent
     ) {
         _detent = detent
         self.mediumTopY = mediumTopY
         self.collapsedVisibleHeight = collapsedVisibleHeight
+        self.scrollResetID = scrollResetID
         self.onRefresh = onRefresh
         self.map = map
         self.mapOverlay = mapOverlay
@@ -46,19 +50,24 @@ struct CockpitMapDrawer<MapContent: View, MapOverlay: View, HeaderContent: View,
                     topInset: topInset,
                     bottomInset: bottomInset,
                     mediumTopY: mediumTopY,
-                    collapsedVisibleHeight: collapsedVisibleHeight
+                    collapsedVisibleHeight: collapsedVisibleHeight,
+                    mapOverlayClearance: 44 + mapOverlayGap
                 )
+                let extraDepth = layout.mapLift(for: .medium)
 
                 ZStack(alignment: .top) {
-                    map(layout.visibleMapFraction(for: detent))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .safeAreaPadding(.top, topInset + layout.topBarClearance)
-                        .safeAreaPadding(.bottom, layout.collapsedBottomInset)
+                    map(layout.mapViewport(for: detent, width: fullProxy.size.width))
+                        .safeAreaPadding(.top, layout.topY(for: .expanded))
+                        .safeAreaPadding(.bottom, layout.collapsedBottomInset + extraDepth)
+                        .frame(width: fullProxy.size.width, height: totalHeight + extraDepth)
+                        .offset(y: -layout.mapLift(for: detent))
+                        .animation(nil, value: detent)
 
                     DrawerSheetOverlay(
                         detent: $detent,
                         layout: layout,
                         coordinateSpaceName: Self.coordinateSpaceName,
+                        scrollResetID: scrollResetID,
                         onRefresh: onRefresh,
                         mapOverlay: mapOverlay,
                         header: header,
@@ -85,6 +94,7 @@ private struct DrawerSheetOverlay<MapOverlay: View, HeaderContent: View, BodyCon
     @Binding var detent: MapDrawerDetent
     let layout: MapDrawerLayout
     let coordinateSpaceName: String
+    let scrollResetID: AnyHashable?
     let onRefresh: (@MainActor () async -> Void)?
     @ViewBuilder let mapOverlay: () -> MapOverlay
     @ViewBuilder let header: () -> HeaderContent
@@ -99,7 +109,6 @@ private struct DrawerSheetOverlay<MapOverlay: View, HeaderContent: View, BodyCon
         let expandedTopY = layout.topY(for: .expanded)
         let currentTopY = layout.draggedTopY(from: detent, translation: Double(dragTranslation))
         let overlayOpacity = layout.mapOverlayOpacity(currentTopY: currentTopY)
-        let scrollBottomPadding = max(0, layout.topY(for: .medium) - expandedTopY) + layout.bottomInset
         let shape = UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28)
         let drawerHeight = max(0, layout.containerHeight - expandedTopY)
         let drag = dragGesture
@@ -135,7 +144,7 @@ private struct DrawerSheetOverlay<MapOverlay: View, HeaderContent: View, BodyCon
             .contentShape(Rectangle())
             .highPriorityGesture(drag)
 
-            scrollableBody(scrollBottomPadding: scrollBottomPadding)
+            scrollableBody
                 .highPriorityGesture(drag, isEnabled: detent == .collapsed)
         }
         .frame(maxWidth: .infinity)
@@ -150,7 +159,7 @@ private struct DrawerSheetOverlay<MapOverlay: View, HeaderContent: View, BodyCon
         .overlay(alignment: .topTrailing) {
             mapOverlay()
                 .padding(.trailing, 14)
-                .alignmentGuide(.top) { $0[.bottom] + 12 }
+                .alignmentGuide(.top) { $0[.bottom] + mapOverlayGap }
                 .opacity(overlayOpacity)
                 .allowsHitTesting(overlayOpacity > 0.2)
         }
@@ -170,16 +179,17 @@ private struct DrawerSheetOverlay<MapOverlay: View, HeaderContent: View, BodyCon
     }
 
     @ViewBuilder
-    private func scrollableBody(scrollBottomPadding: Double) -> some View {
+    private var scrollableBody: some View {
         let base = ScrollView {
             bodyContent()
         }
         .scrollDisabled(detent == .collapsed)
-        .contentMargins(.bottom, scrollBottomPadding, for: .automatic)
+        .contentMargins(.bottom, layout.scrollBottomPadding(for: detent), for: .automatic)
         .scrollPosition($scrollPosition)
         .onChange(of: detent) {
             if detent == .collapsed { scrollPosition.scrollTo(edge: .top) }
         }
+        .onChange(of: scrollResetID) { scrollPosition.scrollTo(edge: .top) }
 
         if let onRefresh {
             base.refreshable { await onRefresh() }
