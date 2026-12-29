@@ -102,12 +102,12 @@ private let detailLayout = MapDrawerLayout(
 @Test func mapCenterAndScaleAccountForTheModeSwitchOnlyWhenPresent() {
     let layout = MapDrawerLayout(
         containerHeight: 874, topInset: 62, bottomInset: 34,
-        mediumTopY: 245, collapsedVisibleHeight: 108, mapOverlayClearance: 44
+        mediumTopY: 289, collapsedVisibleHeight: 108, mapOverlayClearance: 44
     )
     let center = (118.0 + 732) / 2
-    #expect(center - layout.mapLift(for: .medium) == (118.0 + 201) / 2)
+    #expect(center - layout.mapLift(for: .medium) == (118.0 + 245) / 2)
     #expect(center - layout.mapLift(for: .collapsed) == (118.0 + 688) / 2)
-    #expect(layout.mapViewport(for: .medium, width: 402).height == 83)
+    #expect(layout.mapViewport(for: .medium, width: 402) == detailLayout.mapViewport(for: .medium, width: 402))
     #expect(layout.mapViewport(for: .collapsed, width: 402).height == 570)
     #expect(layout.mapLift(for: .expanded) == layout.mapLift(for: .medium))
     #expect(detailLayout.mapLift(for: .collapsed) == 0)

@@ -49,11 +49,12 @@ struct FlightDetailView: View {
             CockpitTheme.canvas.ignoresSafeArea()
 
             if let status = flight.status {
+                let switchHeight: Double = wayfinding == nil ? 0 : 44
                 CockpitMapDrawer(
                     detent: $drawerDetent,
-                    mediumTopY: 245,
+                    mediumTopY: 245 + switchHeight,
                     collapsedVisibleHeight: 108,
-                    mapOverlayClearance: wayfinding == nil ? 0 : 44,
+                    mapOverlayClearance: switchHeight,
                     onRefresh: { await model.refresh(flight: id) }
                 ) { viewport in
                     if mapMode == .airport, let wayfinding {
