@@ -1,140 +1,157 @@
 import SkylineCore
 import SwiftUI
 
-struct FlightHeroCard: View {
+struct FlightSummary: View {
+    enum Context { case home, detail }
+
     let flight: TrackedFlight
     let now: Date
+    let context: Context
+    @Environment(\.locale) private var locale
+    @ScaledMetric(relativeTo: .largeTitle) private var citySize: CGFloat = 40
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 6) {
-                AirlineLogo(code: flight.airlineCode, size: 22)
-                if let status = flight.status {
-                    Text((flight.movedLabel.map { [flight.displayIdent, $0] } ?? [flight.displayIdent, flight.airlineName, status.aircraftType]).compactMap { $0 }.joined(separator: " · "))
-                        .font(.system(size: 12))
-                        .foregroundStyle(CockpitTheme.muted)
-                        .lineLimit(1)
+        let presentation = FlightSummaryPresentation(flight: flight, now: now, locale: locale)
+        VStack(alignment: .leading, spacing: 0) {
+            header(presentation)
+            Rectangle()
+                .fill(CockpitTheme.hairline)
+                .frame(height: 1)
+                .padding(.top, 16)
+            flightLine {
+                Text(presentation.event.label)
+            } trailing: {
+                if let clock = presentation.event.clock {
+                    Text(clock).strikethrough(flight.status?.cancelled == true)
                 }
-                Spacer(minLength: 8)
-                Text(flight.headline(at: now))
-                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(headlineTint)
-                    .lineLimit(1)
-                    .layoutPriority(1)
             }
+            .font(.title3.weight(.semibold))
+            .foregroundStyle(presentation.event.isWarning ? CockpitTheme.red : CockpitTheme.accent)
+            .padding(.top, 13)
+            .accessibilityElement(children: .combine)
+            if !presentation.metrics.isEmpty {
+                FlightMetrics(metrics: presentation.metrics)
+                    .padding(.top, 17)
+            }
+        }
+        .foregroundStyle(CockpitTheme.ink)
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .contentShape(Rectangle())
+    }
 
-            if let status = flight.status {
-                HStack(alignment: .center, spacing: 10) {
-                    endpoint(status.origin, times: status.times.gateDeparture, alignment: .leading, boarding: status.phase(at: now) == .scheduled ? status.boardingClock : nil)
-                    RouteProgress(progress: status.progress(at: now), tint: progressTint(for: status))
-                    endpoint(status.destination, times: status.times.gateArrival, alignment: .trailing)
+    private func header(_ presentation: FlightSummaryPresentation) -> some View {
+        let title = Text(flight.status?.destination.displayCity ?? flight.displayIdent)
+            .font(.system(size: citySize, weight: .bold))
+            .tracking(-1)
+            .accessibilityAddTraits(.isHeader)
+        return VStack(alignment: .leading, spacing: 5) {
+            if context == .home {
+                HStack {
+                    title
+                    Spacer(minLength: 8)
+                    FlightDisclosure()
                 }
-
-                Rectangle()
-                    .fill(CockpitTheme.subtleHairline)
-                    .frame(height: 1)
-
-                HStack(spacing: 8) {
-                    CockpitMetricCell(label: "Dep Gate", value: status.origin.gate ?? "—")
-                    CockpitMetricCell(label: "Seat", value: flight.seat ?? "—")
-                    CockpitMetricCell(label: "Arr Gate", value: status.destination.gate ?? "—")
-                    CockpitMetricCell(label: "Bags", value: status.destination.baggageClaim ?? "—")
+                flightLine {
+                    HStack(spacing: 8) {
+                        AirlineLogo(code: flight.airlineCode, size: 21)
+                        if let status = flight.status {
+                            Text("\(flight.displayIdent)  ·  \(status.origin.code) to \(status.destination.code)")
+                        } else {
+                            Text(flight.airlineName)
+                        }
+                    }
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(CockpitTheme.muted)
+                } trailing: {
+                    if let delay = presentation.delay {
+                        delayText(delay)
+                    }
                 }
             } else {
-                Text("\(flight.flightDate.description) · waiting for the airline")
-                    .font(.footnote)
+                flightLine {
+                    title
+                } trailing: {
+                    if let delay = presentation.delay {
+                        delayText(delay)
+                    }
+                }
+                if let status = flight.status {
+                    Text("\(status.origin.displayCity) to \(status.destination.code)  ·  \(airlineTitle)")
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(CockpitTheme.muted)
+                }
+            }
+            if flight.status == nil {
+                Text(presentation.rowDetails)
+                    .font(.callout)
                     .foregroundStyle(CockpitTheme.muted)
             }
-        }
-        .padding(14)
-        .background(CockpitTheme.elevated, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(CockpitTheme.hairline, lineWidth: 1)
-        )
-    }
-
-    private var headlineTint: Color {
-        guard let status = flight.status else { return CockpitTheme.muted }
-        let delay = status.phase(at: now) == .enRoute ? status.times.gateArrival.delay : status.times.gateDeparture.delay
-        switch delay {
-        case .early, .onTime: return CockpitTheme.green
-        case .delayed(let m) where m < 15: return CockpitTheme.amber
-        case .delayed: return CockpitTheme.red
-        }
-    }
-
-    private func progressTint(for status: FlightStatus) -> Color {
-        switch status.phase(at: now) {
-        case .enRoute: CockpitTheme.accent
-        case .boarding, .taxiing: CockpitTheme.amber
-        case .landed, .arrived: CockpitTheme.green
-        case .cancelled, .diverted: CockpitTheme.red
-        case .scheduled: CockpitTheme.muted
-        }
-    }
-
-    /// Before boarding the origin leads with `boarding` and moves departure to a small line under it.
-    private func endpoint(_ endpoint: Endpoint, times: EventTimes, alignment: HorizontalAlignment, boarding: String? = nil) -> some View {
-        VStack(alignment: alignment, spacing: 3) {
-            Text(endpoint.code)
-                .font(.system(size: 28, weight: .heavy, design: .monospaced))
-                .foregroundStyle(CockpitTheme.ink)
-            if let city = endpoint.city {
-                Text(city)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(CockpitTheme.ink.opacity(0.8))
-                    .lineLimit(1)
+            if let moved = flight.movedLabel {
+                Label(moved, systemImage: "arrow.triangle.swap")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(CockpitTheme.amber)
             }
-            if let boarding {
-                HStack(spacing: 4) {
-                    Text("boards")
-                        .foregroundStyle(CockpitTheme.dim)
-                    Text(boarding)
-                        .foregroundStyle(CockpitTheme.ink)
+        }
+    }
+
+    private func delayText(_ delay: DelayStatus) -> some View {
+        Text(delay.summaryLabel)
+            .font(context == .home ? .subheadline.weight(.semibold) : .callout.weight(.semibold))
+            .foregroundStyle(delay.summaryColor)
+    }
+
+    private var airlineTitle: String {
+        switch flight.airlineCode {
+        case "DL": "Delta Air Lines"
+        case "AA", "UA", "WN": "\(flight.airlineName) Airlines"
+        default: flight.airlineName
+        }
+    }
+}
+
+private struct FlightMetrics: View {
+    let metrics: [FlightSummaryPresentation.Metric]
+    @ScaledMetric(relativeTo: .title2) private var valueSize: CGFloat = 26
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(metrics.indices, id: \.self) { index in
+                    if index > 0 { Spacer(minLength: 12) }
+                    cell(metrics[index])
                 }
-                .font(.system(size: 13, weight: .semibold).monospacedDigit())
-                .lineLimit(1)
-                .fixedSize()
-                HStack(spacing: 4) {
-                    Text("dep")
-                        .foregroundStyle(CockpitTheme.dim)
-                    eventTimes(endpoint, times)
+            }
+            Grid(alignment: .leading, horizontalSpacing: 32, verticalSpacing: 12) {
+                GridRow {
+                    ForEach(metrics.prefix(2), id: \.label) { cell($0) }
                 }
-                .font(.system(size: 11, weight: .medium).monospacedDigit())
-                .lineLimit(1)
-                .fixedSize()
-            } else {
-                eventTimes(endpoint, times)
-                    .font(.system(size: 13, weight: .semibold).monospacedDigit())
-                    .lineLimit(1)
-                    .fixedSize()
+                GridRow {
+                    ForEach(metrics.dropFirst(2), id: \.label) { cell($0) }
+                }
             }
-        }
-        // Centre on the rows the destination also has, so the codes and the route line stay level.
-        .alignmentGuide(VerticalAlignment.center) { d in
-            boarding == nil ? d[VerticalAlignment.center] : (d.height - 16) / 2
+            VStack(alignment: .leading, spacing: 12) {
+                ForEach(metrics, id: \.label) { cell($0) }
+            }
         }
     }
 
-    private func eventTimes(_ endpoint: Endpoint, _ times: EventTimes) -> some View {
-        HStack(spacing: 4) {
-            if times.delay != .onTime {
-                Text(endpoint.time(times.scheduled))
-                    .strikethrough()
-                    .foregroundStyle(CockpitTheme.dim)
+    private func cell(_ metric: FlightSummaryPresentation.Metric) -> some View {
+        var value = metric.value
+        if metrics.count == 4 {
+            for (field, range) in value.runs[\.dateField] where field == .amPM {
+                value[range].font = .footnote.weight(.semibold)
             }
-            Text(endpoint.time(times.best))
-                .foregroundStyle(delayColor(times.delay))
         }
-    }
-
-    private func delayColor(_ delay: DelayStatus) -> Color {
-        switch delay {
-        case .onTime, .early: CockpitTheme.green
-        case .delayed(let m) where m < 15: CockpitTheme.amber
-        case .delayed: CockpitTheme.red
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(metric.label)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(CockpitTheme.muted)
+            Text(value)
+                .font(.system(size: valueSize, weight: .semibold))
+                .tracking(-0.5)
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -142,126 +159,116 @@ struct FlightRowCard: View {
     let flight: TrackedFlight
     let now: Date
     var dimmed = false
+    @Environment(\.locale) private var locale
+    @ScaledMetric(relativeTo: .headline) private var citySize: CGFloat = 19
 
     var body: some View {
-        HStack(spacing: 12) {
+        let presentation = FlightSummaryPresentation(flight: flight, now: now, locale: locale)
+        HStack(alignment: .top, spacing: 12) {
             AirlineLogo(code: flight.airlineCode, size: 30)
+                .padding(.top, 5)
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    if let status = flight.status {
-                        Text("\(status.origin.code) → \(status.destination.code)")
-                            .font(.system(size: 17, weight: .heavy, design: .monospaced))
+                flightLine {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(flight.status?.destination.displayCity ?? flight.displayIdent)
+                            .font(.system(size: citySize, weight: .bold))
                             .foregroundStyle(CockpitTheme.ink)
-                    } else {
-                        Text(flight.displayIdent)
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(CockpitTheme.ink)
+                        if let status = flight.status {
+                            Text("\(status.origin.code) to \(status.destination.code)  ·  \(flight.displayIdent)")
+                        } else {
+                            Text(flight.airlineName)
+                        }
                     }
-                    if let phase = flight.phase(at: now) {
-                        Image(systemName: phase.symbolName)
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(phaseColor(phase))
-                            .accessibilityLabel(phase.label)
+                } trailing: {
+                    VStack(alignment: .trailing, spacing: 3) {
+                        if let clock = presentation.event.clock {
+                            Text(clock)
+                                .font(.callout.weight(.bold))
+                                .strikethrough(flight.status?.cancelled == true)
+                                .foregroundStyle(CockpitTheme.ink)
+                        }
+                        Text(presentation.event.rowLabel)
+                            .foregroundStyle(presentation.event.isWarning ? CockpitTheme.red : CockpitTheme.muted)
                     }
                 }
-                Text(subtitle)
-                    .font(.system(size: 11).monospacedDigit())
-                    .foregroundStyle(CockpitTheme.muted)
-                    .lineLimit(1)
-            }
-
-            Spacer(minLength: 8)
-
-            if let status = flight.status, status.phase(at: now) == .scheduled {
-                let departure = status.times.gateDeparture
-                VStack(alignment: .trailing, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text("Boards")
-                            .font(.system(size: 11))
-                            .foregroundStyle(CockpitTheme.dim)
-                        Text(status.boardingClock)
-                            .font(.system(size: 13, weight: .bold).monospacedDigit())
-                            .foregroundStyle(CockpitTheme.ink)
-                    }
-                    HStack(spacing: 0) {
-                        Text("\(status.origin.weekday(status.departure)) · dep ")
-                            .foregroundStyle(CockpitTheme.dim)
-                        Text(status.origin.time(departure.best))
-                            .foregroundStyle(departureTint(departure.delay))
-                    }
-                    .font(.system(size: 11).monospacedDigit())
-                }
-            } else if let status = flight.status {
-                let times = status.phase(at: now).isFinished ? status.times.gateArrival : status.times.gateDeparture
-                let endpoint = status.phase(at: now).isFinished ? status.destination : status.origin
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(endpoint.time(times.best))
-                        .font(.system(size: 13, weight: .bold).monospacedDigit())
-                        .foregroundStyle(timeColor(times.delay, finished: status.phase(at: now).isFinished))
-                    if times.delay != .onTime {
-                        Text(endpoint.time(times.scheduled))
-                            .font(.system(size: 11).monospacedDigit())
-                            .strikethrough()
-                            .foregroundStyle(CockpitTheme.dim)
-                    } else {
-                        Text(status.origin.day(status.departure))
-                            .font(.system(size: 11))
-                            .foregroundStyle(CockpitTheme.dim)
+                flightLine {
+                    Text(presentation.rowDetails)
+                } trailing: {
+                    if let delay = presentation.delay, delay != .onTime {
+                        Text(delay.summaryLabel).foregroundStyle(delay.summaryColor)
                     }
                 }
+                if let risk = presentation.inboundRisk {
+                    Label(risk, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(CockpitTheme.red)
+                }
+                if let moved = flight.movedLabel {
+                    Label(moved, systemImage: "arrow.triangle.swap")
+                        .foregroundStyle(CockpitTheme.amber)
+                }
             }
+            FlightDisclosure().padding(.top, 13)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(CockpitTheme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(CockpitTheme.subtleHairline, lineWidth: 1)
-        )
-        .opacity(dimmed ? 0.65 : 1)
+        .font(.footnote.weight(.medium))
+        .foregroundStyle(CockpitTheme.muted)
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .opacity(dimmed && !presentation.event.isWarning ? 0.8 : 1)
+        .contentShape(Rectangle())
     }
+}
 
-    private var subtitle: String {
-        guard let status = flight.status else {
-            return "\(flight.flightDate.description) · waiting for airline"
+private func flightLine<Leading: View, Trailing: View>(
+    @ViewBuilder _ leading: () -> Leading,
+    @ViewBuilder trailing: () -> Trailing
+) -> some View {
+    ViewThatFits(in: .horizontal) {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            leading()
+            Spacer(minLength: 10)
+            trailing()
         }
-        var parts: [String] = [flight.displayIdent]
-        if let moved = flight.movedLabel { parts.append(moved) }
-        if let city = status.destination.city { parts.insert(city, at: 0) }
-        if status.phase(at: now).isFinished {
-            parts.append(status.phase(at: now).label)
-            if let gate = status.destination.gate { parts.append("Gate \(gate)") }
-        } else {
-            if let gate = status.origin.gate { parts.append("Gate \(gate)") }
-            if let inbound = flight.inboundAssessment(at: now), case .likelyDelay(let minutes) = inbound.readiness.verdict {
-                parts.append("Inbound +\(minutes)m")
-            }
-            if let seat = flight.seat { parts.append("Seat \(seat)") }
-        }
-        return parts.joined(separator: " · ")
-    }
-
-    private func phaseColor(_ phase: FlightPhase) -> Color {
-        switch phase {
-        case .enRoute: CockpitTheme.accent
-        case .boarding, .taxiing: CockpitTheme.amber
-        case .landed, .arrived: CockpitTheme.green
-        case .cancelled, .diverted: CockpitTheme.red
-        case .scheduled: CockpitTheme.muted
+        VStack(alignment: .leading, spacing: 3) {
+            leading()
+            trailing()
         }
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
+}
 
-    private func departureTint(_ delay: DelayStatus) -> Color {
-        if case .delayed = delay { CockpitTheme.amber } else { CockpitTheme.dim }
+private struct FlightDisclosure: View {
+    var body: some View {
+        Image(systemName: "chevron.right")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(CockpitTheme.muted)
+            .accessibilityHidden(true)
+    }
+}
+
+private extension DelayStatus {
+    var summaryLabel: String {
+        switch self {
+        case .early(let minutes) where minutes < 60: "\(minutes) min early"
+        case .delayed(let minutes) where minutes < 60: "\(minutes) min late"
+        default: label
+        }
     }
 
-    private func timeColor(_ delay: DelayStatus, finished: Bool) -> Color {
-        if finished { return CockpitTheme.ink }
-        switch delay {
-        case .onTime, .early: return CockpitTheme.ink
-        case .delayed(let m) where m < 15: return CockpitTheme.amber
-        case .delayed: return CockpitTheme.amber
+    var summaryColor: Color {
+        switch self {
+        case .onTime, .early: CockpitTheme.green
+        case .delayed(let minutes) where minutes < 15: CockpitTheme.amber
+        case .delayed: CockpitTheme.red
         }
+    }
+}
+
+struct FlightHeroCard: View {
+    let flight: TrackedFlight
+    let now: Date
+
+    var body: some View {
+        FlightSummary(flight: flight, now: now, context: .home)
     }
 }
 
@@ -274,7 +281,7 @@ struct RouteProgress: View {
             let width = proxy.size.width
             let clamped = min(max(progress, 0), 1)
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.14)).frame(height: 3)
+                Capsule().fill(CockpitTheme.hairline).frame(height: 3)
                 Capsule().fill(tint).frame(width: max(width * clamped, 0), height: 3)
                 Image(systemName: "airplane")
                     .font(.system(size: 12, weight: .semibold))
@@ -296,15 +303,15 @@ struct AirlineLogo: View {
     var body: some View {
         AsyncImage(url: url) { phase in
             if let image = phase.image {
-                image.resizable().scaledToFit().padding(size * 0.12)
+                image.resizable().scaledToFit()
             } else {
                 Text(code ?? "")
-                    .font(.system(size: size * 0.36, weight: .bold, design: .monospaced))
-                    .foregroundStyle(Color.black.opacity(0.6))
+                    .font(.system(size: size * 0.36, weight: .bold))
+                    .foregroundStyle(CockpitTheme.muted)
             }
         }
         .frame(width: size, height: size)
-        .background(Color.white, in: RoundedRectangle(cornerRadius: size * 0.25, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.18, style: .continuous))
         .accessibilityHidden(true)
     }
 
