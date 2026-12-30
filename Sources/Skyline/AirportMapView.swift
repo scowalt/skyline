@@ -101,6 +101,9 @@ struct AirportMapView: View {
         } else {
             coords.append(contentsOf: plan.items.map { $0.poi.coordinate.clCoordinate })
         }
+        if coords.isEmpty, let layout = AirportLayoutStore.layout(for: plan.context.endpoint.code) {
+            coords = layout.gates.map { $0.coordinate.clCoordinate }
+        }
         if coords.isEmpty, let center = plan.context.endpoint.coordinate {
             return Self.squareRect(around: center.clCoordinate, meters: 900)
         }
