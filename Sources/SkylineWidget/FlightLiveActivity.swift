@@ -8,8 +8,6 @@ struct FlightLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FlightActivityAttributes.self) { context in
             LockScreenActivityView(attributes: context.attributes, state: context.state, isStale: context.isStale)
-                .activityBackgroundTint(Color(red: 0.11, green: 0.11, blue: 0.12))
-                .activitySystemActionForegroundColor(.white)
                 .widgetURL(URL(string: "skyline://flight/\(context.attributes.flightID)"))
         } dynamicIsland: { context in
             let state = context.state
@@ -128,7 +126,7 @@ private struct ActivityStatusLine: View {
                 if let claim = state.baggageClaim { Text("Bags \(claim)").bold() } else if let gate = state.arrivalGate { Text("Gate \(gate)").bold() }
             }
         case .cancelled:
-            Text("Flight cancelled").foregroundStyle(.red)
+            Text("Flight cancelled").foregroundStyle(FlightColors.red)
         }
     }
 }
@@ -211,7 +209,7 @@ struct LockScreenActivityView: View {
                     .lineLimit(1)
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FlightColors.sheet)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
             .background(bannerColor(presentation.bannerTone))
@@ -261,9 +259,9 @@ struct LockScreenActivityView: View {
 
     private func inboundTint(_ verdict: InboundReadiness.Verdict) -> Color {
         switch verdict {
-        case .atGate, .onTrack: Color(red: 0.49, green: 0.89, blue: 0.63)
-        case .likelyDelay: Color(red: 1, green: 0.72, blue: 0.3)
-        case .cancelled: Color(red: 1, green: 0.42, blue: 0.42)
+        case .atGate, .onTrack: FlightColors.green
+        case .likelyDelay: FlightColors.amber
+        case .cancelled: FlightColors.red
         }
     }
 
@@ -277,10 +275,10 @@ struct LockScreenActivityView: View {
 
     private func bannerColor(_ tone: LockScreenPresentation.BannerTone) -> Color {
         switch tone {
-        case .green: Color(red: 0.22, green: 0.46, blue: 0.26)
-        case .blue: Color(red: 0.12, green: 0.35, blue: 0.66)
-        case .amber: Color(red: 0.72, green: 0.45, blue: 0.08)
-        case .red: Color(red: 0.72, green: 0.18, blue: 0.18)
+        case .green: FlightColors.green
+        case .blue: FlightColors.accent
+        case .amber: FlightColors.amber
+        case .red: FlightColors.red
         }
     }
 }

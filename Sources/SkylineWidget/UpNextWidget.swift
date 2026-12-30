@@ -73,7 +73,7 @@ struct UpNextWidgetView: View {
                 EmptyFlightView(family: family, message: emptyMessage(entry.flight))
             }
         }
-        .containerBackground(.fill.tertiary, for: .widget)
+        .containerBackground(FlightColors.sheet, for: .widget)
         .widgetURL(entry.flight.flatMap { URL(string: "skyline://flight/\($0.id.rawValue)") })
     }
 

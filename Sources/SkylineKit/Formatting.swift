@@ -38,9 +38,9 @@ extension FlightStatus {
 extension DelayStatus {
     public var tint: Color {
         switch self {
-        case .onTime, .early: .green
-        case .delayed(let minutes) where minutes < 15: .yellow
-        case .delayed: .red
+        case .onTime, .early: FlightColors.green
+        case .delayed(let minutes) where minutes < 15: FlightColors.amber
+        case .delayed: FlightColors.red
         }
     }
 }
@@ -48,11 +48,11 @@ extension DelayStatus {
 extension FlightPhase {
     public var tint: Color {
         switch self {
-        case .scheduled: .secondary
-        case .boarding, .taxiing: .orange
-        case .enRoute: .blue
-        case .landed, .arrived: .green
-        case .cancelled, .diverted: .red
+        case .scheduled: FlightColors.muted
+        case .boarding, .taxiing: FlightColors.amber
+        case .enRoute: FlightColors.accent
+        case .landed, .arrived: FlightColors.green
+        case .cancelled, .diverted: FlightColors.red
         }
     }
 }
