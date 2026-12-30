@@ -69,14 +69,22 @@ def check_summary(ui, title, event):
     failures.append(f"{title} is missing {event} and its clock")
 
 
-def visible(ui, *markers):
+def marker_key(marker):
+    return ("Button" if marker in ("Select UA 431", "F14") else "Group", marker)
+
+
+def visible(ui, *markers, flight=None):
     _, y, _, h = ui["Button", "Back" if ("Button", "Back") in ui else "Settings"]
     top = y + h
+    if flight:
+        _, y, _, h = ui["StaticText", flight]
+        top = max(top, y + h)
     size_button = "Restore flight sheet" if ui["drawer"] == "collapsed" else "Expand map"
     bottom = ui["Button", size_button][1]
+    if bottom < top:
+        failures.append(f"{size_button} overlaps the toolbar at y={bottom}..{top}")
     for marker in markers:
-        kind = "Button" if marker in ("Select UA 431", "F14") else "Group"
-        _, y, _, h = ui[kind, marker]
+        _, y, _, h = ui[marker_key(marker)]
         if y < top or y + h > bottom:
             failures.append(f"{marker} at y={y}..{y+h} outside visible map y={top}..{bottom} ({ui['drawer']})")
 
@@ -111,16 +119,26 @@ visible(launch(("Group", "AUS"), "-open", "flt_demo_aa2299"), "ORD", "AUS")
 size_command = 'xcrun simctl ui "$SIM" content_size'
 original_size = subprocess.check_output([sim, "exec", size_command], text=True).strip()
 try:
-    for size in ("large", "extra-extra-extra-large"):
+    for size in ("large", "extra-extra-extra-large", "accessibility-extra-extra-extra-large"):
         subprocess.run([sim, "exec", f"{size_command} {size}"], check=True)
-        offline = launch(("StaticText", "Offline. Showing your last update."), "-offline")
+        offline = launch(("Heading", "New York"), "-offline")
+        if not any(key[0] == "StaticText" and key[1].startswith("Offline") for key in offline):
+            failures.append(f"Home lost the offline warning at {size}")
         check_summary(tap(offline, "Expand map", "collapsed"), "New York", "At the gate in")
-    for flight, title, event in (
-        ("ua431", "Chicago", "Boarding in"), ("dl2410", "New York", "At the gate in"),
-        ("aa2299", "Austin", "Boarding in ~"), ("wn1402", "Oakland", "Arrived at gate"),
-    ):
-        detail = launch(("Heading", title), "-open", f"flt_demo_{flight}")
-        check_summary(tap(detail, handle, "collapsed"), title, event)
+        if size == "large":
+            continue
+        for ident, title, event, markers in (
+            ("UA 431", "Chicago", "Boarding in", ("F14", "You")),
+            ("WN 1402", "Oakland", "Arrived at gate", ("LAS", "OAK")),
+            ("DL 2410", "New York", "At the gate in", ("SEA", "JFK")),
+            ("AA 2299", "Austin", "Boarding in ~", ("ORD", "AUS")),
+        ):
+            flight = ident.lower().replace(" ", "")
+            detail = launch(marker_key(markers[0]), "-open", f"flt_demo_{flight}")
+            visible(detail, *markers, flight=ident)
+            collapsed = tap(detail, handle, "collapsed")
+            visible(collapsed, *markers, flight=ident)
+            check_summary(collapsed, title, event)
 finally:
     subprocess.run([sim, "exec", f"{size_command} {original_size}"], check=True)
 
