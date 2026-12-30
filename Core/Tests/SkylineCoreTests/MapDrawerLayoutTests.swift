@@ -35,6 +35,18 @@ private let detailLayout = MapDrawerLayout(
 
     #expect(expanded < medium)
     #expect(medium < collapsed)
+    #expect(collapsed <= 360 - 20 - 72)
+}
+
+@Test func oversizedSummaryKeepsTheMapAndControlsAboveTheDrawer() {
+    let layout = MapDrawerLayout(
+        containerHeight: 874, topInset: 62, bottomInset: 34,
+        mediumTopY: 364, collapsedVisibleHeight: 664, mapOverlayClearance: 56
+    )
+    #expect(layout.topY(for: .medium) == 364)
+    #expect(layout.topY(for: .collapsed) == 404)
+    #expect(layout.mapViewport(for: .medium, width: 402).height == 190)
+    #expect(layout.mapViewport(for: .collapsed, width: 402).height == 230)
 }
 
 @Test func draggedTopYFollowsFingerWithinBoundsAndRubberBandsPastEdges() {

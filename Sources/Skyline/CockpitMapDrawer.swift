@@ -1,41 +1,59 @@
 import SkylineCore
 import SwiftUI
 
-struct CockpitMapDrawer<MapContent: View, MapOverlay: View, HeaderContent: View, BodyContent: View>: View {
+private nonisolated let mapOverlayGap: CGFloat = 12
+private nonisolated let grabberHeight: CGFloat = 44
+
+private nonisolated struct CollapsedContentBottom: PreferenceKey {
+    static let coordinateSpaceName = "CockpitMapDrawerContent"
+    static let defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+extension View {
+    func collapsedDrawerBottom() -> some View {
+        background {
+            GeometryReader { proxy in
+                Color.clear.preference(
+                    key: CollapsedContentBottom.self,
+                    value: proxy.frame(in: .named(CollapsedContentBottom.coordinateSpaceName)).maxY
+                )
+            }
+        }
+    }
+}
+
+struct CockpitMapDrawer<MapContent: View, MapOverlay: View, BodyContent: View>: View {
     private static var coordinateSpaceName: String { "CockpitMapDrawer" }
 
     @Binding var detent: MapDrawerDetent
     let mediumTopY: Double
-    let collapsedVisibleHeight: Double
-    let mapOverlayClearance: Double
     let scrollResetID: AnyHashable?
     var onRefresh: (@MainActor () async -> Void)? = nil
     @ViewBuilder let map: (CGSize) -> MapContent
     @ViewBuilder let mapOverlay: () -> MapOverlay
-    @ViewBuilder let header: () -> HeaderContent
     @ViewBuilder let bodyContent: () -> BodyContent
+
+    @State private var collapsedContentHeight: CGFloat = 0
 
     init(
         detent: Binding<MapDrawerDetent>,
         mediumTopY: Double,
-        collapsedVisibleHeight: Double,
-        mapOverlayClearance: Double = 0,
         scrollResetID: AnyHashable? = nil,
         onRefresh: (@MainActor () async -> Void)? = nil,
         @ViewBuilder map: @escaping (CGSize) -> MapContent,
-        @ViewBuilder mapOverlay: @escaping () -> MapOverlay = { EmptyView() },
-        @ViewBuilder header: @escaping () -> HeaderContent = { EmptyView() },
+        @ViewBuilder mapOverlay: @escaping () -> MapOverlay,
         @ViewBuilder body: @escaping () -> BodyContent
     ) {
         _detent = detent
         self.mediumTopY = mediumTopY
-        self.collapsedVisibleHeight = collapsedVisibleHeight
-        self.mapOverlayClearance = mapOverlayClearance
         self.scrollResetID = scrollResetID
         self.onRefresh = onRefresh
         self.map = map
         self.mapOverlay = mapOverlay
-        self.header = header
         self.bodyContent = body
     }
 
@@ -51,8 +69,8 @@ struct CockpitMapDrawer<MapContent: View, MapOverlay: View, HeaderContent: View,
                     topInset: topInset,
                     bottomInset: bottomInset,
                     mediumTopY: mediumTopY,
-                    collapsedVisibleHeight: collapsedVisibleHeight,
-                    mapOverlayClearance: mapOverlayClearance
+                    collapsedVisibleHeight: Double(grabberHeight + collapsedContentHeight),
+                    mapOverlayClearance: 44 + mapOverlayGap
                 )
                 let extraDepth = layout.mapLift(for: .medium)
 
@@ -71,9 +89,9 @@ struct CockpitMapDrawer<MapContent: View, MapOverlay: View, HeaderContent: View,
                         scrollResetID: scrollResetID,
                         onRefresh: onRefresh,
                         mapOverlay: mapOverlay,
-                        header: header,
                         bodyContent: bodyContent
                     )
+                    .onPreferenceChange(CollapsedContentBottom.self) { collapsedContentHeight = $0 }
                 }
                 .frame(width: fullProxy.size.width, height: fullProxy.size.height, alignment: .top)
                 .coordinateSpace(.named(Self.coordinateSpaceName))
@@ -84,7 +102,7 @@ struct CockpitMapDrawer<MapContent: View, MapOverlay: View, HeaderContent: View,
 }
 
 /// Owns live drag translation separately from the map layer so dragging never re-evaluates MapKit.
-private struct DrawerSheetOverlay<MapOverlay: View, HeaderContent: View, BodyContent: View>: View {
+private struct DrawerSheetOverlay<MapOverlay: View, BodyContent: View>: View {
     private enum DragAxis {
         case vertical
         case horizontal
@@ -98,7 +116,6 @@ private struct DrawerSheetOverlay<MapOverlay: View, HeaderContent: View, BodyCon
     let scrollResetID: AnyHashable?
     let onRefresh: (@MainActor () async -> Void)?
     @ViewBuilder let mapOverlay: () -> MapOverlay
-    @ViewBuilder let header: () -> HeaderContent
     @ViewBuilder let bodyContent: () -> BodyContent
 
     @State private var scrollPosition = ScrollPosition(edge: .top)
@@ -106,47 +123,51 @@ private struct DrawerSheetOverlay<MapOverlay: View, HeaderContent: View, BodyCon
     @State private var dragAxis: DragAxis?
     @GestureState private var isDragging = false
 
+    private var dragFromBody: Bool {
+        let measuredTop = layout.containerHeight - layout.bottomInset - layout.collapsedVisibleHeight
+        return detent == .collapsed && layout.topY(for: .collapsed) <= measuredTop
+    }
+
     var body: some View {
         let expandedTopY = layout.topY(for: .expanded)
         let currentTopY = layout.draggedTopY(from: detent, translation: Double(dragTranslation))
         let overlayOpacity = layout.mapOverlayOpacity(currentTopY: currentTopY)
-        let shape = UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28)
         let drawerHeight = max(0, layout.containerHeight - expandedTopY)
+        let contentHeight = layout.collapsedVisibleHeight - grabberHeight
+        let revealed = max(0, layout.topY(for: .collapsed) - currentTopY)
         let drag = dragGesture
 
         VStack(spacing: 0) {
-            VStack(spacing: 0) {
-                Button {
-                    withAnimation(Self.snapAnimation) {
-                        detent = layout.nextDetentOnGrabberTap(from: detent)
-                    }
-                } label: {
-                    CockpitGrabber()
-                        .frame(maxWidth: .infinity, minHeight: HeaderContent.self == EmptyView.self ? 44 : 28)
-                        .contentShape(Rectangle())
+            Button {
+                withAnimation(Self.snapAnimation) {
+                    detent = layout.nextDetentOnGrabberTap(from: detent)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Map drawer handle")
-                .accessibilityValue(detent.rawValue)
-                .accessibilityHint("Drag up or down to resize the map drawer, or tap to toggle.")
-                .accessibilityAction(named: "Collapse drawer") {
-                    withAnimation(Self.snapAnimation) { detent = .collapsed }
-                }
-                .accessibilityAction(named: "Reset drawer") {
-                    withAnimation(Self.snapAnimation) { detent = .medium }
-                }
-                .accessibilityAction(named: "Expand drawer") {
-                    withAnimation(Self.snapAnimation) { detent = .expanded }
-                }
-
-                header()
+            } label: {
+                CockpitGrabber()
+                    .frame(maxWidth: .infinity, minHeight: grabberHeight)
+                    .contentShape(Rectangle())
             }
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .accessibilityLabel("Map drawer handle")
+            .accessibilityValue(detent.rawValue)
+            .accessibilityHint("Drag up or down to resize the map drawer, or tap to toggle.")
+            .accessibilityAction(named: "Collapse drawer") {
+                withAnimation(Self.snapAnimation) { detent = .collapsed }
+            }
+            .accessibilityAction(named: "Reset drawer") {
+                withAnimation(Self.snapAnimation) { detent = .medium }
+            }
+            .accessibilityAction(named: "Expand drawer") {
+                withAnimation(Self.snapAnimation) { detent = .expanded }
+            }
             .highPriorityGesture(drag)
 
             scrollableBody
-                .highPriorityGesture(drag, isEnabled: detent == .collapsed)
+                .mask(alignment: .top) {
+                    Rectangle().frame(height: contentHeight + 2 * revealed)
+                }
+                .highPriorityGesture(drag, isEnabled: dragFromBody)
         }
         .frame(maxWidth: .infinity)
         .frame(height: drawerHeight, alignment: .top)
@@ -154,14 +175,14 @@ private struct DrawerSheetOverlay<MapOverlay: View, HeaderContent: View, BodyCon
         .background(
             shape
                 .fill(CockpitTheme.sheet)
-                .overlay(shape.stroke(CockpitTheme.hairline, lineWidth: 1))
                 .padding(.bottom, -80)
-                .shadow(color: Color.black.opacity(0.35), radius: 14, y: -4)
+                .shadow(color: CockpitTheme.ink.opacity(0.10), radius: 12, y: -2)
         )
         .overlay(alignment: .topTrailing) {
             mapOverlay()
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .padding(.trailing, 14)
-                .alignmentGuide(.top) { $0[.bottom] + 12 }
+                .alignmentGuide(.top) { $0[.bottom] + mapOverlayGap }
                 .opacity(overlayOpacity)
                 .allowsHitTesting(overlayOpacity > 0.2)
         }
@@ -184,11 +205,12 @@ private struct DrawerSheetOverlay<MapOverlay: View, HeaderContent: View, BodyCon
     private var scrollableBody: some View {
         let base = ScrollView {
             bodyContent()
+                .coordinateSpace(.named(CollapsedContentBottom.coordinateSpaceName))
         }
-        .scrollDisabled(detent == .collapsed)
+        .scrollDisabled(dragFromBody)
         .contentMargins(.bottom, layout.scrollBottomPadding(for: detent), for: .automatic)
         .scrollPosition($scrollPosition)
-        .onChange(of: detent) {
+        .onChange(of: detent == .collapsed ? dragFromBody : nil) {
             if detent == .collapsed { scrollPosition.scrollTo(edge: .top) }
         }
         .onChange(of: scrollResetID) { scrollPosition.scrollTo(edge: .top) }

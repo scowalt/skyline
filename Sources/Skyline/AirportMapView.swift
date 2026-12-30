@@ -88,7 +88,7 @@ struct AirportMapView: View {
         .padding(.vertical, selected ? 4 : 3)
         .background(selected ? tint : CockpitTheme.canvas.opacity(0.9), in: Capsule())
         .overlay(Capsule().stroke(tint, lineWidth: selected ? 2 : 1.5))
-        .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
+        .shadow(color: .black.opacity(0.15), radius: 3, y: 1)
     }
 
     private func cameraRect(focused: WayfindingItem?) -> MKMapRect {
@@ -139,7 +139,7 @@ extension AirportPOIKind {
         case .gate: CockpitTheme.accent
         case .security: CockpitTheme.amber
         case .lounge: CockpitTheme.green
-        case .baggage: Color(red: 167 / 255, green: 139 / 255, blue: 250 / 255)
+        case .baggage: CockpitTheme.accent
         }
     }
 }

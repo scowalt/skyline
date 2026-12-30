@@ -49,7 +49,7 @@ struct SkylineApp: App {
     var body: some Scene {
         WindowGroup {
             FlightListView(model: model)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(.light)
                 .tint(CockpitTheme.accent)
                 .task {
                     delegate.model = model

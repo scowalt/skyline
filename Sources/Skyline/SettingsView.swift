@@ -55,7 +55,6 @@ struct SettingsView: View {
                 Text("Skyline forgets the URL and token. Flights stay on the Worker.")
             }
         }
-        .preferredColorScheme(.dark)
     }
 
     @ViewBuilder

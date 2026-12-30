@@ -4,6 +4,7 @@ import SwiftUI
 
 struct FlightListView: View {
     @Bindable var model: AppModel
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var isSearching = false
     @State private var isShowingSettings = false
     @State private var selectedFlightID: FlightID?
@@ -28,31 +29,57 @@ struct FlightListView: View {
         }
     }
 
-    @ViewBuilder
     private var content: some View {
-        if !model.isConfigured {
-            unconfiguredView
-        } else if model.flights.isEmpty, model.isRefreshing {
-            ProgressView()
-                .tint(CockpitTheme.accent)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if model.flights.isEmpty {
-            emptyView
-        } else {
-            cockpitHome
+        ZStack(alignment: .top) {
+            if !model.isConfigured {
+                ContentUnavailableView {
+                    Label("Connect Skyline", systemImage: "antenna.radiowaves.left.and.right")
+                } description: {
+                    Text("Add your Worker URL and API token to load flights.")
+                } actions: {
+                    Button("Open Settings") { isShowingSettings = true }
+                        .buttonStyle(.borderedProminent)
+                }
+            } else if model.flights.isEmpty, model.isRefreshing {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if model.flights.isEmpty {
+                ContentUnavailableView {
+                    Label("No Flights", systemImage: "airplane")
+                } description: {
+                    Text(model.issue?.message ?? "Add a flight by number, or let ScoBot add it from your confirmation email.")
+                } actions: {
+                    Button("Add Flight") { isSearching = true }
+                        .buttonStyle(.borderedProminent)
+                }
+            } else {
+                flights
+            }
+
+            HStack(spacing: 10) {
+                Text("Skyline")
+                    .font(.title.bold())
+                    .foregroundStyle(CockpitTheme.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                CockpitIconButton(systemImage: "gearshape", label: "Settings") {
+                    isShowingSettings = true
+                }
+                CockpitIconButton(systemImage: "plus", label: "Add flight", tint: CockpitTheme.accent, disabled: !model.isConfigured) {
+                    isSearching = true
+                }
+            }
+            .mapToolbar()
         }
     }
 
-    private var cockpitHome: some View {
+    @ViewBuilder
+    private var flights: some View {
         let sections = model.sections
         let mapped = sections.active + sections.upcoming
         let selected = mapped.first { $0.id == selectedFlightID }
-        let hero = selected ?? sections.active.first ?? sections.upcoming.first
-        let showsMap = mapped.contains { $0.status?.origin.coordinate != nil && $0.status?.destination.coordinate != nil }
-        let inbound = InboundReport(selected?.inboundAssessment(at: model.now), at: model.now)
-        let remainingActive = sections.active.filter { $0.id != hero?.id }
-        let remainingUpcoming = sections.upcoming.filter { $0.id != hero?.id }
-
+        let hero = selected ?? mapped.first
+        let inbound = hero?.inboundAssessment(at: model.now)
+        let report = selected == nil ? nil : InboundReport(inbound, at: model.now)
         let refreshAction: @MainActor () async -> Void = {
             if let hero, let status = hero.status, AppModel.wantsLiveActivity(status, at: .now) {
                 await model.refresh(flight: hero.id)
@@ -60,152 +87,117 @@ struct FlightListView: View {
                 await model.refresh()
             }
         }
-
-        return ZStack(alignment: .top) {
-            if showsMap {
-                CockpitMapDrawer(
-                    detent: $drawerDetent,
-                    mediumTopY: 340,
-                    collapsedVisibleHeight: 148,
-                    scrollResetID: selectedFlightID,
-                    onRefresh: refreshAction
-                ) { viewport in
-                    FlightsMapView(
-                        flights: mapped,
-                        selection: $selectedFlightID,
-                        inbound: inbound,
-                        now: model.now,
-                        viewport: viewport
-                    )
-                } body: {
-                    drawerCards(
-                        hero: hero,
-                        inbound: inbound,
-                        remainingActive: remainingActive,
-                        remainingUpcoming: remainingUpcoming,
-                        past: sections.past
-                    )
-                    .padding(.horizontal, 14)
-                    .padding(.bottom, 28)
-                    .frame(maxWidth: .infinity)
-                }
-            } else {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        CockpitTheme.canvas.frame(height: 110)
-
-                        drawerCards(
-                            hero: hero,
-                            remainingActive: remainingActive,
-                            remainingUpcoming: remainingUpcoming,
-                            past: sections.past
-                        )
-                        .padding(.horizontal, 14)
-                        .padding(.top, 16)
-                        .padding(.bottom, 28)
-                        .frame(maxWidth: .infinity)
-                        .background(CockpitTheme.sheet)
-                        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24))
-                        .overlay(
-                            UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
-                                .stroke(CockpitTheme.hairline, lineWidth: 1)
-                        )
-                    }
-                }
-                .ignoresSafeArea(edges: .top)
-                .refreshable { await refreshAction() }
-            }
-
-            floatingTopBar
-        }
-    }
-
-    private func drawerCards(
-        hero: TrackedFlight?,
-        inbound: InboundReport? = nil,
-        remainingActive: [TrackedFlight],
-        remainingUpcoming: [TrackedFlight],
-        past: [TrackedFlight]
-    ) -> some View {
-        VStack(spacing: 12) {
+        let notice = notice
+        let sheet = VStack(alignment: .leading, spacing: 18) {
             if let notice {
-                HStack(spacing: 8) {
-                    Image(systemName: notice.icon)
-                        .foregroundStyle(CockpitTheme.amber)
-                    Text(notice.text)
-                        .font(.footnote)
-                        .foregroundStyle(CockpitTheme.ink)
-                    Spacer()
-                }
-                .padding(10)
-                .background(CockpitTheme.amber.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(CockpitTheme.amber.opacity(0.32), lineWidth: 1))
+                noticeLabel(notice.summary ?? notice.text, icon: notice.icon)
             }
-
             if let hero {
                 NavigationLink(value: hero.id) {
-                    FlightHeroCard(flight: hero, now: model.now, inbound: inbound)
+                    VStack(alignment: .leading, spacing: 18) {
+                        FlightSummary(flight: hero, now: model.now, context: .home)
+                        if let status = hero.status {
+                            if let inbound {
+                                InboundCard(assessment: inbound, departure: status, showsDetails: false, report: report)
+                            }
+                            gateWalk(for: status)
+                        }
+                    }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .contextMenu { deleteMenu(for: hero) }
             }
-
-            flightSection("Now", flights: remainingActive)
-            flightSection("Upcoming", flights: remainingUpcoming)
-            flightSection("Recent", flights: past, dimmed: true)
-
+            if let notice, notice.summary != nil {
+                noticeLabel(notice.text, icon: notice.icon)
+            }
+            flightSection("Now", flights: sections.active.filter { $0.id != hero?.id })
+            flightSection("Upcoming", flights: sections.upcoming.filter { $0.id != hero?.id })
+            flightSection("Recent", flights: sections.past, dimmed: true)
             if let fetchedAt = model.fetchedAt {
                 Text(model.isDemo ? "Demo data" : "Updated \(fetchedAt, style: .relative) ago")
-                    .font(.caption2)
-                    .foregroundStyle(CockpitTheme.dim)
-                    .padding(.top, 8)
+                    .font(.footnote)
+                    .foregroundStyle(CockpitTheme.muted)
+                    .frame(maxWidth: .infinity)
             }
+        }
+        .padding(.horizontal, 22)
+        .padding(.bottom, 24)
+        .frame(maxWidth: .infinity)
+        .onAppear { model.location.startUpdating() }
+
+        if mapped.contains(where: { $0.status?.origin.coordinate != nil && $0.status?.destination.coordinate != nil }) {
+            CockpitMapDrawer(
+                detent: $drawerDetent,
+                mediumTopY: 334,
+                scrollResetID: selectedFlightID,
+                onRefresh: refreshAction
+            ) { viewport in
+                FlightsMapView(
+                    flights: mapped,
+                    selection: $selectedFlightID,
+                    inbound: report,
+                    now: model.now,
+                    viewport: viewport
+                )
+            } mapOverlay: {
+                MapSizeButton(detent: $drawerDetent)
+            } body: {
+                sheet
+            }
+        } else {
+            ScrollView { sheet.padding(.top, 16) }
+                .background(CockpitTheme.sheet)
+                .padding(.top, 56)
+                .refreshable { await refreshAction() }
         }
     }
 
-    private var notice: (icon: String, text: String)? {
+    @ViewBuilder
+    private func gateWalk(for status: FlightStatus) -> some View {
+        if status.phase(at: model.now).isPreDeparture,
+           let location = model.location.currentLocation,
+           AirportContext.resolve(for: status, userLocation: location, at: model.now)?.isAtAirport == true,
+           let plan = Wayfinding.plan(for: status, userLocation: location, at: model.now),
+           plan.context.role == .departure,
+           let gate = plan.primary, gate.poi.kind == .gate, let walk = gate.walk {
+            HStack {
+                Label(walk.isHere ? "At \(gate.poi.title)" : "\(walk.timeLabel) walk to gate", systemImage: "map")
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(CockpitTheme.accent)
+                Spacer(minLength: 4)
+                if let terminal = status.origin.terminalKey { Text("Terminal \(terminal)") }
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+            }
+            .font(.subheadline)
+            .foregroundStyle(CockpitTheme.muted)
+        }
+    }
+
+    private func noticeLabel(_ text: String, icon: String) -> some View {
+        Label(text, systemImage: icon)
+            .font(.subheadline)
+            .foregroundStyle(CockpitTheme.amber)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var notice: (icon: String, text: String, summary: String?)? {
         let waiting = model.outbox.changes.count
         let pending = waiting == 0 ? nil : "\(waiting) \(waiting == 1 ? "change" : "changes") will sync when you're back online."
         if !model.isOnline || model.issue == .offline {
-            return ("wifi.slash", ["Offline. Showing your last update.", pending].compactMap { $0 }.joined(separator: " "))
+            let text = ["Offline. Showing your last update.", pending].compactMap { $0 }.joined(separator: " ")
+            return ("wifi.slash", text, dynamicTypeSize.isAccessibilitySize ? "Offline" : nil)
         }
-        if let issue = model.issue { return ("exclamationmark.triangle.fill", issue.message) }
+        if let issue = model.issue { return ("exclamationmark.triangle.fill", issue.message, nil) }
         return nil
-    }
-
-    private var floatingTopBar: some View {
-        HStack {
-            CockpitIconButton(systemImage: "gearshape", label: "Settings") {
-                isShowingSettings = true
-            }
-            Spacer()
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(notice == nil ? CockpitTheme.green : CockpitTheme.amber)
-                    .frame(width: 7, height: 7)
-                Text("Skyline")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(CockpitTheme.ink)
-            }
-            .padding(.horizontal, 13)
-            .padding(.vertical, 7)
-            .background(CockpitTheme.canvas.opacity(0.78), in: Capsule())
-            .overlay(Capsule().stroke(CockpitTheme.hairline, lineWidth: 1))
-            Spacer()
-            CockpitIconButton(systemImage: "plus", label: "Add flight", disabled: !model.isConfigured) {
-                isSearching = true
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
     }
 
     @ViewBuilder
     private func flightSection(_ title: String, flights: [TrackedFlight], dimmed: Bool = false) -> some View {
         if !flights.isEmpty {
-            VStack(spacing: 7) {
+            VStack(alignment: .leading, spacing: 12) {
+                Divider()
                 CockpitSectionHeader(title: title)
-                    .padding(.top, 4)
                 ForEach(flights) { flight in
                     NavigationLink(value: flight.id) {
                         FlightRowCard(flight: flight, now: model.now, dimmed: dimmed)
@@ -217,38 +209,9 @@ struct FlightListView: View {
         }
     }
 
-    @ViewBuilder
     private func deleteMenu(for flight: TrackedFlight) -> some View {
         Button("Stop Tracking", systemImage: "trash", role: .destructive) {
             Task { await model.delete(flight.id) }
-        }
-    }
-
-    private var unconfiguredView: some View {
-        ZStack(alignment: .top) {
-            ContentUnavailableView {
-                Label("Connect Skyline", systemImage: "antenna.radiowaves.left.and.right")
-            } description: {
-                Text("Add your Worker URL and API token to load flights.")
-            } actions: {
-                Button("Open Settings") { isShowingSettings = true }
-                    .buttonStyle(.borderedProminent)
-            }
-            floatingTopBar
-        }
-    }
-
-    private var emptyView: some View {
-        ZStack(alignment: .top) {
-            ContentUnavailableView {
-                Label("No Flights", systemImage: "airplane")
-            } description: {
-                Text(model.issue?.message ?? "Add a flight by number, or let ScoBot add it from your confirmation email.")
-            } actions: {
-                Button("Add Flight") { isSearching = true }
-                    .buttonStyle(.borderedProminent)
-            }
-            floatingTopBar
         }
     }
 }

@@ -49,6 +49,7 @@ struct FlightsMapView: View {
     var body: some View {
         let routes = routes
         let selected = routes.first { $0.id == selection }
+        let highlightedRoute = selected ?? routes.first
         let inboundRoute = inbound.map { InboundRoute(assessment: $0.assessment) }
         let frame = RouteMapFrame(
             path: (selected?.path ?? routes.flatMap(\.path)) + (inboundRoute?.path ?? []),
@@ -58,22 +59,20 @@ struct FlightsMapView: View {
         )
         Map(position: $position) {
             ForEach(routes) { route in
-                let isSelected = route.id == selection
+                let highlighted = route.id == highlightedRoute?.id
                 MapPolyline(coordinates: route.path.map(\.clCoordinate), contourStyle: .geodesic)
                     .stroke(
-                        isSelected ? CockpitTheme.accent : CockpitTheme.accent.opacity(selection == nil ? 0.55 : 0.2),
-                        style: StrokeStyle(lineWidth: isSelected ? 3 : 2, dash: isSelected ? [] : [5, 4])
+                        highlighted ? CockpitTheme.accent : CockpitTheme.muted.opacity(0.7),
+                        style: StrokeStyle(lineWidth: highlighted ? 3 : 1.5, dash: highlighted ? [] : [4, 4])
                     )
             }
             if let inboundRoute { inboundRoute }
             ForEach(airports(for: routes)) { airport in
-                let highlighted = selected.map { $0.status.origin.code == airport.code || $0.status.destination.code == airport.code } ?? true
+                let highlighted = highlightedRoute.map { $0.status.origin.code == airport.code || $0.status.destination.code == airport.code } ?? true
                 Annotation(airport.code, coordinate: airport.coordinate.clCoordinate) {
-                    Circle()
-                        .fill(CockpitTheme.canvas)
-                        .stroke(highlighted ? CockpitTheme.accent : CockpitTheme.muted, lineWidth: 2.5)
-                        .frame(width: 9, height: 9)
+                    AirportMarker(code: airport.code, highlighted: highlighted)
                 }
+                .annotationTitles(highlighted ? .hidden : .automatic)
             }
             ForEach(routes) { route in
                 let report = route.id == selection ? inbound : nil
@@ -83,18 +82,13 @@ struct FlightsMapView: View {
                     Button {
                         withAnimation(.snappy) { selection = selection == route.id ? nil : route.id }
                     } label: {
-                        if let report {
-                            report.marker
-                                .frame(width: 44, height: 44)
-                                .contentShape(Circle())
-                        } else {
-                            planeMarker(heading: fix.heading, isSelected: route.id == selection, dimmed: selection != nil && route.id != selection)
-                        }
+                        routeMarker(route, heading: fix.heading, highlighted: route.id == highlightedRoute?.id, report: report)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Select \(route.flight.displayIdent)")
                     .accessibilityValue(report?.label ?? "")
                 }
+                .annotationTitles(.hidden)
             }
         }
         .routeMap(position: $position, frame: frame, report: inbound)
@@ -113,16 +107,24 @@ struct FlightsMapView: View {
         }
     }
 
-    private func planeMarker(heading: Double, isSelected: Bool, dimmed: Bool) -> some View {
-        Image(systemName: "airplane")
-            .font(.system(size: isSelected ? 14 : 11, weight: .bold))
-            .foregroundStyle(CockpitTheme.canvas)
-            .padding(isSelected ? 7 : 5)
-            .background(CockpitTheme.accent, in: Circle())
-            .overlay(Circle().stroke(CockpitTheme.accent.opacity(isSelected ? 0.35 : 0), lineWidth: 5))
-            .rotationEffect(.degrees(heading - 90))
-            .opacity(dimmed ? 0.45 : 1)
-            .padding(8)
-            .contentShape(Circle())
+    private func routeMarker(_ route: Route, heading: Double, highlighted: Bool, report: InboundReport?) -> some View {
+        Group {
+            if let report {
+                report.marker
+            } else if route.status.phase(at: now).isPreDeparture {
+                Text(route.flight.displayIdent)
+                    .font(.caption2.bold())
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .foregroundStyle(highlighted ? CockpitTheme.accent : CockpitTheme.muted)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 4)
+                    .background(CockpitTheme.sheet, in: Capsule())
+                    .fixedSize()
+            } else {
+                PlaneMarker(heading: heading, highlighted: highlighted)
+            }
+        }
+        .frame(minWidth: 44, minHeight: 44)
+        .contentShape(Rectangle())
     }
 }
