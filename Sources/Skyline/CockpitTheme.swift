@@ -1,34 +1,8 @@
 import SkylineCore
+import SkylineKit
 import SwiftUI
-import UIKit
 
-enum CockpitTheme {
-    static let canvas = color(0xF0F5F9, dark: 0x0A0D12)
-    static let sheet = color(0xFFFFFF, dark: 0x10151F)
-    static let surface = color(0xF5F8FB, dark: 0x141A26)
-    static let elevated = color(0xFFFFFF, dark: 0x171E2C)
-    static let hairline = color(0xD4DFE8, dark: 0x303847)
-    static let subtleHairline = hairline.opacity(0.7)
-    static let ink = color(0x0B1F36, dark: 0xF2F5FA)
-    static let muted = color(0x53667B, dark: 0x9CA8BC)
-    static let dim = color(0x5C7085, dark: 0x8C98AD)
-    static let accent = color(0x154DDE, dark: 0x38BDF8)
-    static let green = color(0x087453, dark: 0x34D399)
-    static let amber = color(0x985000, dark: 0xFBBF24)
-    static let red = color(0xB4371A, dark: 0xF87171)
-
-    private static func color(_ light: Int, dark: Int) -> Color {
-        Color(uiColor: UIColor { @Sendable traits in
-            let rgb = traits.userInterfaceStyle == .dark ? dark : light
-            return UIColor(
-                red: CGFloat((rgb >> 16) & 255) / 255,
-                green: CGFloat((rgb >> 8) & 255) / 255,
-                blue: CGFloat(rgb & 255) / 255,
-                alpha: 1
-            )
-        })
-    }
-}
+typealias CockpitTheme = FlightColors
 
 struct CockpitIconButton: View {
     let systemImage: String
