@@ -6,6 +6,7 @@ struct SearchView: View {
     /// Set when rebooking: the search picks the flight this one moves to.
     var moving: TrackedFlight? = nil
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var ident = ""
     @State private var day = Date.now
     @State private var matches: [FlightStatus] = []
@@ -21,9 +22,12 @@ struct SearchView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 12) {
-                    HStack(spacing: 8) {
+                    let searchLayout = dynamicTypeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                        : AnyLayout(HStackLayout(spacing: 8))
+                    searchLayout {
                         TextField("UA 431", text: $ident)
-                            .font(.system(size: 15, weight: .bold, design: .monospaced))
+                            .font(.system(.subheadline, design: .monospaced, weight: .bold))
                             .textInputAutocapitalization(.characters)
                             .autocorrectionDisabled()
                             .submitLabel(.search)
