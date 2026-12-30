@@ -33,6 +33,7 @@ struct FlightLiveActivity: Widget {
                         ActivityProgress(state: state)
                         ActivityStatusLine(attributes: context.attributes, state: state)
                             .font(.caption)
+                            .padding(.horizontal, 12) // clears the island's rounded bottom corners
                     }
                 }
             } compactLeading: {
