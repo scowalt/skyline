@@ -29,6 +29,7 @@ struct FlightSummary: View {
             .foregroundStyle(presentation.event.isWarning ? CockpitTheme.red : CockpitTheme.accent)
             .padding(.top, 13)
             .accessibilityElement(children: .combine)
+            .collapsedDrawerBottom()
             if !presentation.metrics.isEmpty {
                 FlightMetrics(metrics: presentation.metrics)
                     .padding(.top, 17)
@@ -218,7 +219,7 @@ struct FlightRowCard: View {
     }
 }
 
-private func flightLine<Leading: View, Trailing: View>(
+func flightLine<Leading: View, Trailing: View>(
     @ViewBuilder _ leading: () -> Leading,
     @ViewBuilder trailing: () -> Trailing
 ) -> some View {

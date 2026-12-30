@@ -128,7 +128,6 @@ struct FlightListView: View {
             CockpitMapDrawer(
                 detent: $drawerDetent,
                 mediumTopY: 334,
-                collapsedVisibleHeight: 158,
                 scrollResetID: selectedFlightID,
                 onRefresh: refreshAction
             ) { viewport in

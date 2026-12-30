@@ -55,7 +55,6 @@ struct FlightDetailView: View {
                 CockpitMapDrawer(
                     detent: $drawerDetent,
                     mediumTopY: 364,
-                    collapsedVisibleHeight: 158,
                     onRefresh: { await model.refresh(flight: id) }
                 ) { viewport in
                     if mapMode == .airport, let wayfinding {

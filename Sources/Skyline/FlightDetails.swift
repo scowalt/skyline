@@ -72,16 +72,28 @@ struct FlightSchedule: View {
         let place = [airport.terminalKey.map { "Terminal \($0)" }, airport.gate.map { "Gate \($0)" }].compactMap { $0 }
         return VStack(alignment: .leading, spacing: 6) {
             Text("\(airport.code) · \(airport.day(gate.best))").font(.headline)
-            LabeledContent(place.isEmpty ? "Gate" : place.joined(separator: " · ")) {
-                if gate.delay != .onTime {
-                    Text(airport.time(gate.scheduled)).strikethrough().foregroundStyle(CockpitTheme.muted)
+            flightLine {
+                Text(place.isEmpty ? "Gate" : place.joined(separator: " · "))
+            } trailing: {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { gateClocks(airport, gate) }
+                    VStack(alignment: .leading, spacing: 3) { gateClocks(airport, gate) }
                 }
-                Text(airport.time(gate.best)).bold().foregroundStyle(CockpitTheme.ink)
+                .layoutPriority(1)
             }
+            .accessibilityElement(children: .combine)
             LabeledContent(event, value: airport.time(runway.best))
                 .font(.subheadline)
                 .foregroundStyle(CockpitTheme.muted)
         }
         .monospacedDigit()
+    }
+
+    @ViewBuilder
+    private func gateClocks(_ airport: Endpoint, _ gate: EventTimes) -> some View {
+        if gate.delay != .onTime {
+            Text(airport.time(gate.scheduled)).strikethrough().foregroundStyle(CockpitTheme.muted)
+        }
+        Text(airport.time(gate.best)).bold().foregroundStyle(CockpitTheme.ink)
     }
 }
