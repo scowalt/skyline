@@ -4,6 +4,7 @@ import SwiftUI
 
 struct FlightListView: View {
     @Bindable var model: AppModel
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var isSearching = false
     @State private var isShowingSettings = false
     @State private var selectedFlightID: FlightID?
@@ -86,12 +87,10 @@ struct FlightListView: View {
                 await model.refresh()
             }
         }
+        let notice = notice
         let sheet = VStack(alignment: .leading, spacing: 18) {
             if let notice {
-                Label(notice.text, systemImage: notice.icon)
-                    .font(.subheadline)
-                    .foregroundStyle(CockpitTheme.amber)
-                    .fixedSize(horizontal: false, vertical: true)
+                noticeLabel(notice.summary ?? notice.text, icon: notice.icon)
             }
             if let hero {
                 NavigationLink(value: hero.id) {
@@ -108,6 +107,9 @@ struct FlightListView: View {
                 }
                 .buttonStyle(.plain)
                 .contextMenu { deleteMenu(for: hero) }
+            }
+            if let notice, notice.summary != nil {
+                noticeLabel(notice.text, icon: notice.icon)
             }
             flightSection("Now", flights: sections.active.filter { $0.id != hero?.id })
             flightSection("Upcoming", flights: sections.upcoming.filter { $0.id != hero?.id })
@@ -172,13 +174,21 @@ struct FlightListView: View {
         }
     }
 
-    private var notice: (icon: String, text: String)? {
+    private func noticeLabel(_ text: String, icon: String) -> some View {
+        Label(text, systemImage: icon)
+            .font(.subheadline)
+            .foregroundStyle(CockpitTheme.amber)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var notice: (icon: String, text: String, summary: String?)? {
         let waiting = model.outbox.changes.count
         let pending = waiting == 0 ? nil : "\(waiting) \(waiting == 1 ? "change" : "changes") will sync when you're back online."
         if !model.isOnline || model.issue == .offline {
-            return ("wifi.slash", ["Offline. Showing your last update.", pending].compactMap { $0 }.joined(separator: " "))
+            let text = ["Offline. Showing your last update.", pending].compactMap { $0 }.joined(separator: " ")
+            return ("wifi.slash", text, dynamicTypeSize.isAccessibilitySize ? "Offline" : nil)
         }
-        if let issue = model.issue { return ("exclamationmark.triangle.fill", issue.message) }
+        if let issue = model.issue { return ("exclamationmark.triangle.fill", issue.message, nil) }
         return nil
     }
 

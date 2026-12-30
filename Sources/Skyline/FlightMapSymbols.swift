@@ -13,6 +13,7 @@ struct AirportMarker: View {
                 if highlighted {
                     Text(code)
                         .font(.caption.bold())
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .foregroundStyle(CockpitTheme.sheet)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 4)

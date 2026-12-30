@@ -114,6 +114,7 @@ struct FlightsMapView: View {
             } else if route.status.phase(at: now).isPreDeparture {
                 Text(route.flight.displayIdent)
                     .font(.caption2.bold())
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(highlighted ? CockpitTheme.accent : CockpitTheme.muted)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 4)

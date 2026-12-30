@@ -150,12 +150,16 @@ struct FlightDetailView: View {
             Spacer()
             HStack(spacing: 7) {
                 AirlineLogo(code: flight.airlineCode, size: 24)
-                Text(flight.displayIdent).font(.headline)
+                Text(flight.displayIdent)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
             .foregroundStyle(CockpitTheme.ink)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .background(.regularMaterial, in: Capsule())
+            .accessibilityShowsLargeContentViewer { Text(flight.displayIdent) }
             Spacer()
             Menu {
                 if !model.isPending(id), !Outbox.isLocal(id) {

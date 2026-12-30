@@ -59,7 +59,8 @@ extension View {
     }
 
     func mapToolbar() -> some View {
-        padding(.horizontal, 20)
+        dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .padding(.horizontal, 20)
             .padding(.top, 4)
             .padding(.bottom, 8)
             .background {

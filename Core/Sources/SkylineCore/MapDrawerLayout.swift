@@ -38,17 +38,16 @@ public struct MapDrawerLayout: Sendable, Equatable {
 
     public func topY(for detent: MapDrawerDetent) -> Double {
         let expanded = topInset + topBarClearance
-        let minCollapsedHeight = max(collapsedVisibleHeight + bottomInset, bottomInset + 72)
-        let collapsed = max(expanded + 80, containerHeight - minCollapsedHeight)
+        let maxCollapsedY = containerHeight - bottomInset - 72
+        let medium = max(expanded + 40, min(mediumTopY, maxCollapsedY - 40))
         switch detent {
         case .expanded:
             return expanded
         case .collapsed:
-            return collapsed
+            let measured = containerHeight - bottomInset - collapsedVisibleHeight
+            return max(medium + 40, min(measured, maxCollapsedY))
         case .medium:
-            let lower = expanded + 40
-            let upper = max(lower, collapsed - 40)
-            return min(max(mediumTopY, lower), upper)
+            return medium
         }
     }
 

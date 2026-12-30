@@ -7,13 +7,35 @@ struct FlightSummary: View {
     let flight: TrackedFlight
     let now: Date
     let context: Context
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.locale) private var locale
     @ScaledMetric(relativeTo: .largeTitle) private var citySize: CGFloat = 40
 
     var body: some View {
         let presentation = FlightSummaryPresentation(flight: flight, now: now, locale: locale)
+        let title = Text(flight.status?.destination.displayCity ?? flight.displayIdent)
+            .font(.system(size: citySize, weight: .bold))
+            .tracking(-1)
+            .accessibilityAddTraits(.isHeader)
         VStack(alignment: .leading, spacing: 0) {
-            header(presentation)
+            VStack(alignment: .leading, spacing: 5) {
+                if context == .home {
+                    HStack {
+                        title
+                        Spacer(minLength: 8)
+                        FlightDisclosure()
+                    }
+                } else if dynamicTypeSize.isAccessibilitySize {
+                    title
+                } else {
+                    flightLine {
+                        title
+                    } trailing: {
+                        if let delay = presentation.delay { delayText(delay) }
+                    }
+                }
+                if !dynamicTypeSize.isAccessibilitySize { details(presentation) }
+            }
             Rectangle()
                 .fill(CockpitTheme.hairline)
                 .frame(height: 1)
@@ -30,6 +52,10 @@ struct FlightSummary: View {
             .padding(.top, 13)
             .accessibilityElement(children: .combine)
             .collapsedDrawerBottom()
+            if dynamicTypeSize.isAccessibilitySize {
+                details(presentation)
+                    .padding(.top, 17)
+            }
             if !presentation.metrics.isEmpty {
                 FlightMetrics(metrics: presentation.metrics)
                     .padding(.top, 17)
@@ -41,18 +67,9 @@ struct FlightSummary: View {
         .contentShape(Rectangle())
     }
 
-    private func header(_ presentation: FlightSummaryPresentation) -> some View {
-        let title = Text(flight.status?.destination.displayCity ?? flight.displayIdent)
-            .font(.system(size: citySize, weight: .bold))
-            .tracking(-1)
-            .accessibilityAddTraits(.isHeader)
-        return VStack(alignment: .leading, spacing: 5) {
+    private func details(_ presentation: FlightSummaryPresentation) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
             if context == .home {
-                HStack {
-                    title
-                    Spacer(minLength: 8)
-                    FlightDisclosure()
-                }
                 flightLine {
                     HStack(spacing: 8) {
                         AirlineLogo(code: flight.airlineCode, size: 21)
@@ -70,12 +87,8 @@ struct FlightSummary: View {
                     }
                 }
             } else {
-                flightLine {
-                    title
-                } trailing: {
-                    if let delay = presentation.delay {
-                        delayText(delay)
-                    }
+                if dynamicTypeSize.isAccessibilitySize, let delay = presentation.delay {
+                    delayText(delay)
                 }
                 if let status = flight.status {
                     Text("\(status.origin.displayCity) to \(status.destination.code)  ·  \(airlineTitle)")

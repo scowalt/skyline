@@ -154,7 +154,6 @@ struct SearchView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
         .onChange(of: ident) { offlineIdent = nil }
         .onChange(of: day) { offlineIdent = nil }
     }

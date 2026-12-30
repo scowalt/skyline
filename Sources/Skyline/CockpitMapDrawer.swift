@@ -123,6 +123,11 @@ private struct DrawerSheetOverlay<MapOverlay: View, BodyContent: View>: View {
     @State private var dragAxis: DragAxis?
     @GestureState private var isDragging = false
 
+    private var dragFromBody: Bool {
+        let measuredTop = layout.containerHeight - layout.bottomInset - layout.collapsedVisibleHeight
+        return detent == .collapsed && layout.topY(for: .collapsed) <= measuredTop
+    }
+
     var body: some View {
         let expandedTopY = layout.topY(for: .expanded)
         let currentTopY = layout.draggedTopY(from: detent, translation: Double(dragTranslation))
@@ -162,7 +167,7 @@ private struct DrawerSheetOverlay<MapOverlay: View, BodyContent: View>: View {
                 .mask(alignment: .top) {
                     Rectangle().frame(height: contentHeight + 2 * revealed)
                 }
-                .highPriorityGesture(drag, isEnabled: detent == .collapsed)
+                .highPriorityGesture(drag, isEnabled: dragFromBody)
         }
         .frame(maxWidth: .infinity)
         .frame(height: drawerHeight, alignment: .top)
@@ -175,6 +180,7 @@ private struct DrawerSheetOverlay<MapOverlay: View, BodyContent: View>: View {
         )
         .overlay(alignment: .topTrailing) {
             mapOverlay()
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .padding(.trailing, 14)
                 .alignmentGuide(.top) { $0[.bottom] + mapOverlayGap }
                 .opacity(overlayOpacity)
@@ -201,10 +207,10 @@ private struct DrawerSheetOverlay<MapOverlay: View, BodyContent: View>: View {
             bodyContent()
                 .coordinateSpace(.named(CollapsedContentBottom.coordinateSpaceName))
         }
-        .scrollDisabled(detent == .collapsed)
+        .scrollDisabled(dragFromBody)
         .contentMargins(.bottom, layout.scrollBottomPadding(for: detent), for: .automatic)
         .scrollPosition($scrollPosition)
-        .onChange(of: detent) {
+        .onChange(of: detent == .collapsed ? dragFromBody : nil) {
             if detent == .collapsed { scrollPosition.scrollTo(edge: .top) }
         }
         .onChange(of: scrollResetID) { scrollPosition.scrollTo(edge: .top) }
