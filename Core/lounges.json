@@ -625,12 +625,13 @@
     "airport": "MSP",
     "name": "PGA MSP Lounge",
     "terminal": "1",
-    "location": "Terminal 1",
+    "location": "Terminal 1, Concourse E",
     "networks": [
+      "amex",
       "priorityPass"
     ],
     "amexRequiresAirline": null,
-    "source": "https://www.prioritypass.com/en-GB/lounges/united-states-of-america/minneapolis-saint-paul-international",
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/MSP/",
     "internationalOnly": false
   },
   {
@@ -809,6 +810,19 @@
     "location": "Concourse E",
     "networks": [
       "amex"
+    ],
+    "amexRequiresAirline": null,
+    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/ATL/",
+    "internationalOnly": false
+  },
+  {
+    "airport": "ATL",
+    "name": "Poppin",
+    "terminal": null,
+    "location": "Concourse F",
+    "networks": [
+      "amex",
+      "priorityPass"
     ],
     "amexRequiresAirline": null,
     "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/ATL/",
@@ -1045,19 +1059,6 @@
   },
   {
     "airport": "JFK",
-    "name": "Korean Air KAL Business Class Lounge",
-    "terminal": "1",
-    "location": "Terminal 1",
-    "networks": [
-      "amex",
-      "priorityPass"
-    ],
-    "amexRequiresAirline": null,
-    "source": "https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/JFK/",
-    "internationalOnly": true
-  },
-  {
-    "airport": "JFK",
     "name": "The Centurion Lounge",
     "terminal": "4",
     "location": "Terminal 4",
@@ -1156,9 +1157,9 @@
   },
   {
     "airport": "BOS",
-    "name": "Delta Sky Club (Gate A6)",
+    "name": "Delta Sky Club (Gate A7)",
     "terminal": "A",
-    "location": "Main Terminal, Gate A6",
+    "location": "Main Terminal, Gate A7",
     "networks": [
       "amex"
     ],

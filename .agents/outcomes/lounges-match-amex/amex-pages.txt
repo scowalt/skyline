@@ -9,21 +9,22 @@ ATL | Delta Sky Club | Concourse T
 ATL | Minute Suites (Gate B24) | Concourse B
 ATL | Minute Suites | Concourse E
 ATL | Minute Suites | Concourse F
+ATL | Poppin | Concourse F
 ATL | The Centurion Lounge | Concourse E
 ATL | The Club ATL | Concourse F
 AUS | Delta Sky Club | Main Terminal
 BOS | Air France Lounge | Terminal E
 BOS | Delta Sky Club (Gate A18) | Satellite Terminal A
-BOS | Delta Sky Club (Gate A6) | Main Terminal
+BOS | Delta Sky Club (Gate A7) | Main Terminal
 BOS | Delta Sky Club | Terminal E
-BOS | The Centurion Lounge | Terminal C
+BOS | The Centurion Lounge (Coming Soon) | Terminal C
 BOS | The Lounge | Terminal C
 BWI | Minute Suites | Main Terminal, Concourse C
 BWI | The Club BWI | Main Terminal, Concourse D
 CLT | Delta Sky Club | Main Terminal, Concourse A
 CLT | Minute Suites (Concourse D/E Connector) | Main Terminal, Concourse D/E
 CLT | Minute Suites (Main Atrium) | Main Terminal
-CLT | Sidecar by the Centurion Lounge | Main Terminal, Concourse A
+CLT | Sidecar by the Centurion Lounge (Coming Soon) | Main Terminal, Concourse A
 CLT | The Centurion Lounge | Main Terminal, Concourse D/E
 CLT | The Club CLT | Main Terminal, Concourse A
 DCA | Delta Sky Club | Terminal 2, Concourse B
@@ -45,7 +46,7 @@ DTW | Delta Sky Club | McNamara Terminal, Concourse C
 DTW | Lufthansa Lounge | Evans Terminal
 EWR | Delta Sky Club | Terminal A
 EWR | Minute Suites | Terminal C
-EWR | The Centurion Lounge | Terminal A
+EWR | The Centurion Lounge (Coming Soon) | Terminal A
 HNL | Delta Sky Club | Terminal 2
 HNL | Hawaiian Airlines Premier Club | Terminal 1
 HNL | IASS Hawaii Lounge | Terminal 2
@@ -61,7 +62,7 @@ JFK | Air France Lounge | Terminal 1
 JFK | Air India Lounge | Terminal 4
 JFK | Delta Sky Club (Concourse A) | Terminal 4
 JFK | Delta Sky Club (Concourse B) | Terminal 4
-JFK | Korean Air KAL Business Class Lounge | Terminal 1
+JFK | Korean Air Lounge (Temporarily Closed) | Terminal 1
 JFK | Lufthansa Business Lounge | Terminal 1
 JFK | Minute Suites | Terminal 4
 JFK | Minute Suites | Terminal 8
@@ -92,6 +93,7 @@ MSP | Delta Sky Club | Terminal 1, Concourse C
 MSP | Delta Sky Club | Terminal 1, Concourse F/G
 MSP | Delta Sky Club | Terminal 1, Concourse G
 MSP | Escape Lounge | Terminal 1, Concourse E
+MSP | PGA MSP Lounge | Terminal 1, Concourse E
 MSP | Portal Lounge | Terminal 1, Concourse C/D
 OAK | Escape Lounges | Terminal 1
 ORD | Air France Lounge | Terminal 5
